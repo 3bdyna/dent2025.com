@@ -150,7 +150,7 @@ if (in_array($action, $AI_MASTER_ACTIONS, true)) {
         echo json_encode(['success' => false, 'message' => 'Unauthorized: edit_basic_subject or admin permission required.']);
         exit;
     }
-} elseif ($action === 'save_chapter_order' || $action === 'append_chapter_order') {
+} elseif ($action === 'save_chapter_order' || $action === 'append_chapter_order' || $action === 'ai_suggest_chapter_order') {
     $ai_pass = ai_exam_read_passkey();
     if (!ai_exam_caller_has_any_quiz_perm($ai_pass, ['edit_basic_subject', 'edit_core_subject'])) {
         http_response_code(403);
@@ -2832,6 +2832,136 @@ if ($action === 'append_chapter_order') {
         }
     }
     sendResponse(true, ['folder_id' => $folderId, 'file_id' => $fileId, 'appended' => !$exists, 'count' => count($items)]);
+}
+
+// --- ACTION 1.8: AI AUTO-ORDER SUGGESTION (Uses syllabus + cached text_cache + Gemini cascade) ---
+if ($action === 'ai_suggest_chapter_order') {
+    $pass = ai_exam_read_passkey();
+    $folderId = preg_replace('/[^a-zA-Z0-9_-]/', '', (string)($JSON_INPUT['folder_id'] ?? $_POST['folder_id'] ?? $_GET['folder_id'] ?? ''));
+    $matFolderId = preg_replace('/[^a-zA-Z0-9_-]/', '', (string)($JSON_INPUT['materials_folder_id'] ?? $_POST['materials_folder_id'] ?? ''));
+    $subjectName = trim((string)($JSON_INPUT['subject_name'] ?? ''));
+    if ($folderId === '') {
+        sendResponse(false, 'Missing valid folder_id.');
+    }
+    if (!dent2025_check_folder_rbac($pass, $folderId, $JSON_INPUT['specialty'] ?? null, $JSON_INPUT['year'] ?? null, $JSON_INPUT['semester'] ?? null)) {
+        http_response_code(403);
+        sendResponse(false, 'Unauthorized for this subject context.');
+    }
+    if (empty($API_KEYS)) {
+        sendResponse(false, 'No Gemini API keys configured.');
+    }
+
+    // Look up materials_folder_id & subject name from DB if not provided
+    if (($matFolderId === '' || $subjectName === '') && function_exists('getAiExamPDO')) {
+        try {
+            $pdo = getAiExamPDO();
+            if ($pdo) {
+                $tableSubs = getAiExamSubjectsTable($pdo);
+                $stmt = $pdo->prepare("SELECT name, materials_folder_id FROM {$tableSubs} WHERE chapters_folder_id = ? LIMIT 1");
+                $stmt->execute([$folderId]);
+                $row = $stmt->fetch(PDO::FETCH_ASSOC);
+                if ($row) {
+                    if ($subjectName === '') $subjectName = (string)($row['name'] ?? '');
+                    if ($matFolderId === '') $matFolderId = preg_replace('/[^a-zA-Z0-9_-]/', '', (string)($row['materials_folder_id'] ?? ''));
+                }
+            }
+        } catch (Throwable $e) {}
+    }
+
+    $files = fetchDriveFolderCached($folderId, true);
+    if (!is_array($files) || count($files) === 0) {
+        sendResponse(false, 'No files found in this folder.');
+    }
+
+    $fileSummaries = [];
+    $validIds = [];
+    foreach ($files as $f) {
+        $fid = preg_replace('/[^a-zA-Z0-9_-]/', '', (string)($f['id'] ?? ''));
+        if ($fid === '') continue;
+        $validIds[$fid] = $f;
+        $cachedTxt = getLocalDocumentTextCache($fid);
+        $snippet = '';
+        if (is_string($cachedTxt) && $cachedTxt !== '') {
+            $snippet = mb_substr(preg_replace('/\s+/u', ' ', trim($cachedTxt)), 0, 350, 'UTF-8');
+        }
+        $fileSummaries[] = [
+            'file_id' => $fid,
+            'name' => (string)($f['name'] ?? ''),
+            'snippet' => $snippet,
+        ];
+    }
+
+    $syllabusContext = '';
+    if ($matFolderId !== '') {
+        $matFiles = fetchDriveFolderCached($matFolderId, false);
+        if (is_array($matFiles)) {
+            foreach ($matFiles as $mf) {
+                $mName = (string)($mf['name'] ?? '');
+                if (preg_match('/(specification|distribution|schedule|outline|syllabus|plan)/i', $mName)) {
+                    $mfid = preg_replace('/[^a-zA-Z0-9_-]/', '', (string)($mf['id'] ?? ''));
+                    $mTxt = $mfid ? getLocalDocumentTextCache($mfid) : null;
+                    if (is_string($mTxt) && $mTxt !== '') {
+                        $syllabusContext .= "\n--- Syllabus: {$mName} ---\n" . mb_substr(preg_replace('/\s+/u', ' ', trim($mTxt)), 0, 2500, 'UTF-8');
+                        if (strlen($syllabusContext) > 4000) break;
+                    }
+                }
+            }
+        }
+    }
+
+    $prompt = "You are organizing university medical/dental course lecture chapters into their TRUE chronological teaching order (NOT upload date).\n"
+        . "Subject: " . ($subjectName ?: 'Unknown') . "\n"
+        . ($syllabusContext !== '' ? "Official Syllabus / Schedule Context:\n{$syllabusContext}\n\n" : "")
+        . "Rules:\n"
+        . "1. Include EVERY file_id from the input list exactly once.\n"
+        . "2. Place Practical / TBL / CBL / Study Guide files immediately after their matching Theory lecture.\n"
+        . "3. Assign confidence: 'high' (matches syllabus or explicit lecture number), 'medium' (inferred from topic/series), or 'low' (uncertain).\n"
+        . "4. Provide a very brief reason (<= 10 words).\n"
+        . "Return ONLY valid JSON: {\"ordered\": [{\"file_id\": \"...\", \"confidence\": \"high|medium|low\", \"reason\": \"...\"}]}\n\n"
+        . "Files:\n" . json_encode($fileSummaries, JSON_UNESCAPED_UNICODE);
+
+    $payload = [
+        'contents' => [['parts' => [['text' => $prompt]]]],
+        'generationConfig' => [
+            'temperature' => 0.1,
+            'responseMimeType' => 'application/json',
+        ],
+    ];
+    $modelsToTry = !empty($GEMINI_MODELS) ? $GEMINI_MODELS : ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-lite-latest', 'gemini-3-flash-preview', 'gemini-3.8-flash'];
+    $cascade = callGeminiCascade($payload, $API_KEYS, $modelsToTry, 0, 45, true);
+    if (empty($cascade['success'])) {
+        sendResponse(false, 'AI ordering failed: ' . ($cascade['error'] ?? 'Unknown Gemini error'));
+    }
+
+    $rawText = $cascade['json']['candidates'][0]['content']['parts'][0]['text'] ?? '';
+    $parsed = json_decode($rawText, true);
+    if (!is_array($parsed) && preg_match('/\{[\s\S]*\}/', $rawText, $jm)) {
+        $parsed = json_decode($jm[0], true);
+    }
+    $rawOrdered = (is_array($parsed) && isset($parsed['ordered']) && is_array($parsed['ordered'])) ? $parsed['ordered'] : [];
+
+    $final = [];
+    $seen = [];
+    foreach ($rawOrdered as $row) {
+        if (!is_array($row)) continue;
+        $fid = preg_replace('/[^a-zA-Z0-9_-]/', '', (string)($row['file_id'] ?? ''));
+        if ($fid === '' || !isset($validIds[$fid]) || isset($seen[$fid])) continue;
+        $seen[$fid] = true;
+        $conf = strtolower(trim((string)($row['confidence'] ?? 'medium')));
+        if (!in_array($conf, ['high', 'medium', 'low'], true)) $conf = 'medium';
+        $final[] = [
+            'file_id' => $fid,
+            'confidence' => $conf,
+            'reason' => trim((string)($row['reason'] ?? '')),
+        ];
+    }
+    foreach ($validIds as $fid => $f) {
+        if (!isset($seen[$fid])) {
+            $final[] = ['file_id' => $fid, 'confidence' => 'low', 'reason' => 'Not ranked by AI'];
+        }
+    }
+
+    sendResponse(true, ['ordered' => $final, 'model' => $cascade['model'] ?? '']);
 }
 
 function sanitizeGeminiImagePayload($imageInput) {

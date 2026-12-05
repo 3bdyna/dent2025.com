@@ -2621,6 +2621,14 @@ window.AdminApp = {
             const newBadge = it.is_new
                 ? `<span class="px-1.5 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/25 text-[10px] shrink-0">جديد</span>`
                 : '';
+            const aiConfMap = {
+                high: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/25',
+                medium: 'bg-amber-500/15 text-amber-300 border-amber-500/25',
+                low: 'bg-red-500/15 text-red-300 border-red-500/25'
+            };
+            const aiBadge = it.ai_confidence
+                ? `<span class="px-1.5 py-0.5 rounded-lg border text-[10px] shrink-0 ${aiConfMap[it.ai_confidence] || aiConfMap.medium}" title="${this.escapeHtml(it.ai_reason || '')}">AI: ${this.escapeHtml(it.ai_confidence)}</span>`
+                : '';
             const hiddenBadge = it.hidden
                 ? `<span class="px-1.5 py-0.5 rounded-lg bg-zinc-700/60 text-zinc-300 border border-zinc-600/50 text-[10px] shrink-0">مخفي</span>`
                 : '';
@@ -2638,7 +2646,7 @@ window.AdminApp = {
                     <div class="flex-1 min-w-0 space-y-1">
                         <div class="flex items-center gap-1.5 min-w-0">
                             <span class="text-[11px] text-zinc-400 truncate" dir="ltr" title="${this.escapeHtml(it.name)}">${this.escapeHtml(it.name)}</span>
-                            ${newBadge}${hiddenBadge}
+                            ${newBadge}${aiBadge}${hiddenBadge}
                         </div>
                         <input type="text"
                                value="${this.escapeHtml(it.display_name)}"
@@ -2704,6 +2712,66 @@ window.AdminApp = {
             this._chapterOrderState.items[idx].hidden = !this._chapterOrderState.items[idx].hidden;
             this.renderChapterOrderList();
         }
+    },
+
+    aiSuggestChapterOrder() {
+        const st = this._chapterOrderState;
+        if (!st || !st.folderId) return;
+        const sub = (this.subjectsData || []).find(item => item.id == st.subId);
+        const spec = document.getElementById('sub-specialty')?.value || '';
+        const year = document.getElementById('sub-year')?.value || '';
+        const sem = document.getElementById('sub-sem')?.value || '';
+        const btn = document.getElementById('chapter-order-ai-btn');
+        if (btn) btn.disabled = true;
+        this.showLoading(true);
+
+        fetch(this.aiExamUrl('ai_suggest_chapter_order'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Admin-Pass': this.pass || '' },
+            body: JSON.stringify({
+                password: this.pass,
+                folder_id: st.folderId,
+                materials_folder_id: (sub && sub.materials_folder_id) || '',
+                subject_name: st.subjectName || '',
+                specialty: spec,
+                year: year,
+                semester: sem
+            })
+        })
+        .then(r => r.json())
+        .then(res => {
+            this.showLoading(false);
+            if (btn) btn.disabled = false;
+            if (!res || !res.success || !res.data || !Array.isArray(res.data.ordered)) {
+                this.showToast((res && res.message) || 'فشل الترتيب التلقائي', true);
+                return;
+            }
+            const byId = new Map(st.items.map(it => [it.file_id, it]));
+            const nextItems = [];
+            for (const row of res.data.ordered) {
+                const existing = byId.get(row.file_id);
+                if (existing) {
+                    nextItems.push({
+                        ...existing,
+                        ai_confidence: row.confidence || 'medium',
+                        ai_reason: row.reason || ''
+                    });
+                    byId.delete(row.file_id);
+                }
+            }
+            for (const leftover of byId.values()) {
+                nextItems.push(leftover);
+            }
+            st.items = nextItems;
+            this.renderChapterOrderList();
+            this.showToast('تم اقتراح الترتيب بالذكاء الاصطناعي — راجعه ثم اضغط حفظ الترتيب');
+        })
+        .catch(err => {
+            this.showLoading(false);
+            if (btn) btn.disabled = false;
+            console.error('aiSuggestChapterOrder error:', err);
+            this.showToast('خطأ في الاتصال بالخادم', true);
+        });
     },
 
     saveChapterOrder() {

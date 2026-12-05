@@ -2180,6 +2180,10 @@
      <p class="text-[11px] text-gray-400 mt-0.5">اسحب الملفات أو استخدم الأسهم للترتيب. يمكنك تعديل اسم العرض أو إخفاء الملفات المكررة بدون تعديل Google Drive.</p>
     </div>
     <div class="flex items-center gap-1.5 shrink-0">
+     <button type="button" id="chapter-order-ai-btn" onclick="AdminApp.aiSuggestChapterOrder()" class="btn btn-secondary text-xs py-1.5 px-2.5 flex items-center gap-1" title="ترتيب تلقائي بالذكاء الاصطناعي باستخدام الخطة الدراسية">
+      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+      <span>ترتيب AI</span>
+     </button>
      <button type="button" onclick="AdminApp.reloadChapterOrderModal(true)" class="btn btn-secondary text-xs py-1.5 px-2.5 flex items-center gap-1" title="تحديث من Google Drive">
       <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
       <span>تحديث</span>
