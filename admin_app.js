@@ -2424,7 +2424,8 @@ window.AdminApp = {
                                 <span class="break-words min-w-0">توزيع الدرجات: <strong class="text-gray-200 font-medium break-words">${safeMarks}</strong></span>
                             </div>
                         </div>
-                        <div class="grid grid-cols-3 gap-1.5 w-full sm:w-auto shrink-0 pt-1 sm:pt-0">
+                        <div class="grid grid-cols-2 sm:flex sm:flex-wrap gap-1.5 w-full sm:w-auto shrink-0 pt-1 sm:pt-0">
+                            ${sub.chapters_folder_id ? `<button onclick="AdminApp.openChapterOrderModal(${safeSubId})" class="btn btn-secondary text-xs py-1.5 px-2.5 flex items-center justify-center gap-1" title="ترتيب الشباتر وإخفاء المكرر"><svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h10"></path></svg><span>الترتيب</span></button>` : ''}
                             <button onclick="AdminApp.openAddLinkModal(${safeSubId})" class="btn btn-secondary text-xs py-1.5 px-2.5 flex items-center justify-center gap-1">+ رابط</button>
                             <button onclick="AdminApp.openEditSubjectModal(${safeSubId})" class="btn btn-primary text-xs py-1.5 px-2.5 flex items-center justify-center gap-1">تعديل</button>
                             <button onclick="AdminApp.deleteSubject(${safeSubId})" class="btn btn-danger text-xs py-1.5 px-2.5 flex items-center justify-center gap-1">حذف</button>
@@ -2548,6 +2549,201 @@ window.AdminApp = {
         .catch(e => {
             this.showLoading(false);
             console.error('saveNewSubject error:', e);
+            this.showToast('خطأ في الاتصال بالخادم', true);
+        });
+    },
+
+    _chapterOrderState: { subId: null, folderId: '', subjectName: '', items: [], dragIdx: null },
+
+    openChapterOrderModal(subId) {
+        const sub = (this.subjectsData || []).find(item => item.id == subId);
+        if (!sub || !sub.chapters_folder_id) {
+            this.showToast('لا يوجد مجلد شباتر مرتبط بهذه المادة', true);
+            return;
+        }
+        this._chapterOrderState = {
+            subId: sub.id,
+            folderId: String(sub.chapters_folder_id).trim(),
+            subjectName: sub.name || '',
+            items: [],
+            dragIdx: null
+        };
+        const titleEl = document.getElementById('chapter-order-subject-name');
+        if (titleEl) titleEl.textContent = sub.name || '';
+        this.openModal('chapter-order-modal');
+        this.reloadChapterOrderModal(false);
+    },
+
+    reloadChapterOrderModal(forceRefresh = false) {
+        const st = this._chapterOrderState;
+        const listEl = document.getElementById('chapter-order-list');
+        if (!st || !st.folderId || !listEl) return;
+
+        listEl.innerHTML = `<div class="p-6 text-center text-xs text-gray-400">جاري تحميل قائمة الشباتر من Google Drive...</div>`;
+        const url = this.aiExamUrl('list_chapters') +
+            `&folder_id=${encodeURIComponent(st.folderId)}&include_hidden=1` +
+            (forceRefresh ? '&refresh=1' : '');
+
+        fetch(url, { headers: { 'X-Admin-Pass': this.pass || '' } })
+            .then(r => r.json())
+            .then(res => {
+                if (!res || !res.success || !Array.isArray(res.data)) {
+                    listEl.innerHTML = `<div class="p-6 text-center text-xs text-red-400">${this.escapeHtml((res && res.message) || 'تعذر تحميل الشباتر')}</div>`;
+                    return;
+                }
+                st.items = res.data.map(f => ({
+                    file_id: String(f.id || ''),
+                    name: String(f.name || ''),
+                    display_name: String(f.display_name || ''),
+                    hidden: !!f.hidden,
+                    is_new: !!f.is_new
+                }));
+                this.renderChapterOrderList();
+            })
+            .catch(err => {
+                console.error('reloadChapterOrderModal error:', err);
+                listEl.innerHTML = `<div class="p-6 text-center text-xs text-red-400">خطأ في الاتصال بالخادم</div>`;
+            });
+    },
+
+    renderChapterOrderList() {
+        const st = this._chapterOrderState;
+        const listEl = document.getElementById('chapter-order-list');
+        if (!listEl) return;
+        if (!st.items.length) {
+            listEl.innerHTML = `<div class="p-6 text-center text-xs text-gray-400">المجلد فارغ حالياً.</div>`;
+            return;
+        }
+        listEl.innerHTML = st.items.map((it, idx) => {
+            const num = String(idx + 1).padStart(2, '0');
+            const origClean = it.name.replace(/\.[^/.]{1,6}$/, '');
+            const rowOpacity = it.hidden ? 'opacity-50 border-dashed border-zinc-700' : 'border-white/10';
+            const newBadge = it.is_new
+                ? `<span class="px-1.5 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/25 text-[10px] shrink-0">جديد</span>`
+                : '';
+            const hiddenBadge = it.hidden
+                ? `<span class="px-1.5 py-0.5 rounded-lg bg-zinc-700/60 text-zinc-300 border border-zinc-600/50 text-[10px] shrink-0">مخفي</span>`
+                : '';
+            return `
+                <div class="flex items-center gap-2 p-2.5 rounded-lg bg-black/35 border ${rowOpacity} transition"
+                     draggable="true"
+                     data-idx="${idx}"
+                     ondragstart="AdminApp._onChapterDragStart(event, ${idx})"
+                     ondragover="AdminApp._onChapterDragOver(event)"
+                     ondrop="AdminApp._onChapterDrop(event, ${idx})">
+                    <div class="cursor-grab text-zinc-500 hover:text-zinc-200 px-1 shrink-0 select-none" title="اسحب لإعادة الترتيب">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9h8M8 15h8"></path></svg>
+                    </div>
+                    <span class="font-mono text-xs text-zinc-400 bg-zinc-800/80 border border-white/10 rounded-lg px-2 py-1 shrink-0">${num}</span>
+                    <div class="flex-1 min-w-0 space-y-1">
+                        <div class="flex items-center gap-1.5 min-w-0">
+                            <span class="text-[11px] text-zinc-400 truncate" dir="ltr" title="${this.escapeHtml(it.name)}">${this.escapeHtml(it.name)}</span>
+                            ${newBadge}${hiddenBadge}
+                        </div>
+                        <input type="text"
+                               value="${this.escapeHtml(it.display_name)}"
+                               placeholder="${this.escapeHtml(origClean)}"
+                               oninput="AdminApp.updateChapterDisplayName(${idx}, this.value)"
+                               class="input-field text-xs py-1 px-2 w-full"
+                               dir="auto" />
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button type="button" onclick="AdminApp.moveChapterOrderItem(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} class="p-1.5 rounded-lg bg-zinc-800/80 hover:bg-zinc-700 text-zinc-200 disabled:opacity-30 border border-white/10" title="أعلى">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7"></path></svg>
+                        </button>
+                        <button type="button" onclick="AdminApp.moveChapterOrderItem(${idx}, 1)" ${idx === st.items.length - 1 ? 'disabled' : ''} class="p-1.5 rounded-lg bg-zinc-800/80 hover:bg-zinc-700 text-zinc-200 disabled:opacity-30 border border-white/10" title="أسفل">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                        </button>
+                        <button type="button" onclick="AdminApp.toggleChapterHidden(${idx})" class="p-1.5 rounded-lg ${it.hidden ? 'bg-zinc-700 text-white' : 'bg-zinc-800/80 text-zinc-400 hover:text-white'} border border-white/10" title="${it.hidden ? 'إظهار للطلاب' : 'إخفاء عن الطلاب'}">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="${it.hidden ? 'M15 12a3 3 0 11-6 0 3 3 0 016 0z M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z' : 'M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21'}"></path></svg>
+                        </button>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    },
+
+    _onChapterDragStart(e, idx) {
+        this._chapterOrderState.dragIdx = idx;
+        if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+    },
+
+    _onChapterDragOver(e) {
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+    },
+
+    _onChapterDrop(e, targetIdx) {
+        e.preventDefault();
+        const fromIdx = this._chapterOrderState.dragIdx;
+        this._chapterOrderState.dragIdx = null;
+        if (fromIdx === null || fromIdx === targetIdx) return;
+        const arr = this._chapterOrderState.items;
+        const [moved] = arr.splice(fromIdx, 1);
+        arr.splice(targetIdx, 0, moved);
+        this.renderChapterOrderList();
+    },
+
+    moveChapterOrderItem(idx, delta) {
+        const arr = this._chapterOrderState.items;
+        const target = idx + delta;
+        if (target < 0 || target >= arr.length) return;
+        const [moved] = arr.splice(idx, 1);
+        arr.splice(target, 0, moved);
+        this.renderChapterOrderList();
+    },
+
+    updateChapterDisplayName(idx, val) {
+        if (this._chapterOrderState.items[idx]) {
+            this._chapterOrderState.items[idx].display_name = String(val || '');
+        }
+    },
+
+    toggleChapterHidden(idx) {
+        if (this._chapterOrderState.items[idx]) {
+            this._chapterOrderState.items[idx].hidden = !this._chapterOrderState.items[idx].hidden;
+            this.renderChapterOrderList();
+        }
+    },
+
+    saveChapterOrder() {
+        const st = this._chapterOrderState;
+        if (!st || !st.folderId) return;
+        const spec = document.getElementById('sub-specialty')?.value || '';
+        const year = document.getElementById('sub-year')?.value || '';
+        const sem = document.getElementById('sub-sem')?.value || '';
+
+        this.showLoading(true);
+        fetch(this.aiExamUrl('save_chapter_order'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Admin-Pass': this.pass || '' },
+            body: JSON.stringify({
+                password: this.pass,
+                folder_id: st.folderId,
+                specialty: spec,
+                year: year,
+                semester: sem,
+                items: st.items.map(it => ({
+                    file_id: it.file_id,
+                    display_name: (it.display_name || '').trim(),
+                    hidden: !!it.hidden
+                }))
+            })
+        })
+        .then(r => r.json())
+        .then(res => {
+            this.showLoading(false);
+            if (res && res.success) {
+                try { sessionStorage.removeItem(`dent2025_drive_folder_${st.folderId}`); } catch (e) {}
+                this.showToast('تم حفظ ترتيب الشباتر بنجاح');
+                this.closeModal('chapter-order-modal');
+            } else {
+                this.showToast((res && res.message) || 'فشل حفظ الترتيب', true);
+            }
+        })
+        .catch(err => {
+            this.showLoading(false);
+            console.error('saveChapterOrder error:', err);
             this.showToast('خطأ في الاتصال بالخادم', true);
         });
     },

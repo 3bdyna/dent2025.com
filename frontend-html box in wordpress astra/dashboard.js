@@ -675,11 +675,18 @@ function dentChapterSortKey(fileName) {
 
 function dentSortChapterFiles(files, descending = false) {
     const sorted = [...files].sort((a, b) => {
-        const keyA = dentChapterSortKey(a.name);
-        const keyB = dentChapterSortKey(b.name);
+        const hasA = typeof a.order_index === 'number' && !Number.isNaN(a.order_index);
+        const hasB = typeof b.order_index === 'number' && !Number.isNaN(b.order_index);
+        if (hasA && hasB) return a.order_index - b.order_index;
+        if (hasA) return -1;
+        if (hasB) return 1;
+        const nameA = a.display_name || a.name || '';
+        const nameB = b.display_name || b.name || '';
+        const keyA = dentChapterSortKey(nameA);
+        const keyB = dentChapterSortKey(nameB);
         const cmp = keyA.localeCompare(keyB, undefined, { numeric: true, sensitivity: 'base' });
         if (cmp !== 0) return cmp;
-        return String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true, sensitivity: 'base' });
+        return String(nameA).localeCompare(String(nameB), undefined, { numeric: true, sensitivity: 'base' });
     });
     return descending ? sorted.reverse() : sorted;
 }
@@ -693,17 +700,20 @@ function dentBuildNativeFileItemsHtml(items) {
         const dotIdx = rawName.lastIndexOf('.');
         const rawExt = (dotIdx > 0 && rawName.length - dotIdx <= 7) ? rawName.slice(dotIdx + 1) : '';
         const safeExt = rawExt.replace(/[^a-zA-Z0-9]/g, '').slice(0, 4).toUpperCase();
-        const displayName = (dotIdx > 0 && rawExt) ? rawName.slice(0, dotIdx) : rawName;
+        const fallbackTitle = (dotIdx > 0 && rawExt) ? rawName.slice(0, dotIdx) : rawName;
+        const displayName = (f.display_name && String(f.display_name).trim()) ? String(f.display_name).trim() : fallbackTitle;
         const safeFileId = encodeURIComponent(String(f.id || '').replace(/[^a-zA-Z0-9_-]/g, ''));
         const rawViewUrl = f.url || `https://drive.google.com/file/d/${safeFileId}/view`;
         const viewUrl = dentEscapeHtml(dentSafeUrl(rawViewUrl));
         const downloadUrl = dentEscapeHtml(`https://drive.google.com/uc?export=download&id=${safeFileId}`);
         const extTag = safeExt ? `<span class="dent-file-ext-tag">${safeExt}</span>` : '';
+        const newTag = f.is_new ? `<span class="dent-file-ext-tag" style="background: rgba(16, 185, 129, 0.12); color: #a7f3d0; border-color: rgba(16, 185, 129, 0.25);">جديد</span>` : '';
+        const subTags = `${extTag}${newTag}`;
         return `
             <div class="dent-file-item">
                 <a href="${viewUrl}" target="_blank" rel="noopener noreferrer" class="dent-file-link" title="${dentEscapeHtml(rawName)}">
                     <span class="dent-file-title">${dentEscapeHtml(displayName)}</span>
-                    ${extTag ? `<span class="dent-file-sub">${extTag}</span>` : ''}
+                    ${subTags ? `<span class="dent-file-sub">${subTags}</span>` : ''}
                 </a>
                 <div class="dent-file-actions">
                     <a href="${viewUrl}" target="_blank" rel="noopener noreferrer" class="dent-file-btn dent-file-preview-btn" title="معاينة">
@@ -744,7 +754,7 @@ function dentRefreshNativeFilesView(containerId) {
 
     const q = state.query.trim().toLowerCase();
     const filtered = q
-        ? state.files.filter(f => String(f.name || '').toLowerCase().includes(q))
+        ? state.files.filter(f => String(f.name || '').toLowerCase().includes(q) || String(f.display_name || '').toLowerCase().includes(q))
         : state.files;
     const ordered = dentSortChapterFiles(filtered, state.descending);
 

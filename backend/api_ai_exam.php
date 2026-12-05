@@ -150,6 +150,14 @@ if (in_array($action, $AI_MASTER_ACTIONS, true)) {
         echo json_encode(['success' => false, 'message' => 'Unauthorized: edit_basic_subject or admin permission required.']);
         exit;
     }
+} elseif ($action === 'save_chapter_order' || $action === 'append_chapter_order') {
+    $ai_pass = ai_exam_read_passkey();
+    if (!ai_exam_caller_has_any_quiz_perm($ai_pass, ['edit_basic_subject', 'edit_core_subject'])) {
+        http_response_code(403);
+        header('Content-Type: application/json');
+        echo json_encode(['success' => false, 'message' => 'Unauthorized: edit_basic_subject or admin permission required.']);
+        exit;
+    }
 } elseif ($action === 'save') {
     $ai_pass = ai_exam_read_passkey();
     $ai_info = !empty($ai_pass) ? dent2025_get_passkey_info($ai_pass) : null;
@@ -2604,23 +2612,226 @@ function fetchDriveFolderCached($folderId, $forceRefresh = false, &$scrapeOk = n
     return [];
 }
 
+// --- CHAPTER ORDER REGISTRY HELPERS (fileId-keyed, survives manual Drive uploads & renames) ---
+function dent2025_chapter_orders_path() {
+    $dir = dirname(__DIR__) . '/dent2025_study_data';
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0755, true);
+    }
+    return $dir . '/chapter_orders.json';
+}
+
+function dent2025_load_chapter_orders() {
+    $path = dent2025_chapter_orders_path();
+    if (!file_exists($path)) return [];
+    $raw = @file_get_contents($path);
+    if (!$raw) return [];
+    $decoded = json_decode($raw, true);
+    return is_array($decoded) ? $decoded : [];
+}
+
+function dent2025_save_chapter_orders($orders) {
+    $path = dent2025_chapter_orders_path();
+    $json = json_encode($orders, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    if ($json === false) return false;
+    $tmp = $path . '.tmp.' . getmypid() . '.' . mt_rand(1000, 9999);
+    if (@file_put_contents($tmp, $json, LOCK_EX) === false) {
+        return false;
+    }
+    if (!@rename($tmp, $path)) {
+        @unlink($tmp);
+        return @file_put_contents($path, $json, LOCK_EX) !== false;
+    }
+    return true;
+}
+
+function dent2025_apply_chapter_order($folderId, $files, $includeHidden = false) {
+    if (!is_array($files)) return [];
+    $orders = dent2025_load_chapter_orders();
+    $entry = $orders[$folderId] ?? null;
+    $items = (is_array($entry) && isset($entry['items']) && is_array($entry['items'])) ? $entry['items'] : [];
+    $hasCuratedOrder = count($items) > 0;
+
+    $metaById = [];
+    foreach ($items as $idx => $it) {
+        if (!is_array($it)) continue;
+        $fid = trim((string)($it['file_id'] ?? ''));
+        if ($fid === '') continue;
+        $metaById[$fid] = [
+            'order_index' => $idx,
+            'display_name' => trim((string)($it['display_name'] ?? '')),
+            'hidden' => !empty($it['hidden']),
+        ];
+    }
+
+    $result = [];
+    foreach ($files as $f) {
+        if (!is_array($f)) continue;
+        $fid = trim((string)($f['id'] ?? ''));
+        if ($fid !== '' && isset($metaById[$fid])) {
+            $m = $metaById[$fid];
+            if (!$includeHidden && $m['hidden']) {
+                continue;
+            }
+            $f['order_index'] = $m['order_index'];
+            $f['display_name'] = $m['display_name'];
+            $f['hidden'] = $m['hidden'];
+            $f['is_new'] = false;
+        } else {
+            $f['order_index'] = null;
+            $f['display_name'] = '';
+            $f['hidden'] = false;
+            $f['is_new'] = $hasCuratedOrder;
+        }
+        $result[] = $f;
+    }
+
+    usort($result, function($a, $b) {
+        $oa = $a['order_index'];
+        $ob = $b['order_index'];
+        if ($oa !== null && $ob !== null) return $oa <=> $ob;
+        if ($oa !== null) return -1;
+        if ($ob !== null) return 1;
+        return strnatcasecmp((string)($a['name'] ?? ''), (string)($b['name'] ?? ''));
+    });
+
+    return $result;
+}
+
+function dent2025_check_folder_rbac($pass, $folderId, $reqSpec = null, $reqYear = null, $reqSem = null) {
+    if (dent2025_check_rbac_permission($pass, 'manage_passwords')) {
+        return true;
+    }
+    $spec = $reqSpec ? strtolower(trim((string)$reqSpec)) : null;
+    $year = ($reqYear !== null && $reqYear !== '') ? intval($reqYear) : null;
+    $sem = ($reqSem !== null && $reqSem !== '') ? intval($reqSem) : null;
+    if (($spec === null || $year === null || $sem === null) && function_exists('getAiExamPDO')) {
+        try {
+            $pdo = getAiExamPDO();
+            if ($pdo) {
+                $tableSubs = getAiExamSubjectsTable($pdo);
+                $stmt = $pdo->prepare("SELECT specialty, year, semester FROM {$tableSubs} WHERE chapters_folder_id = ? OR materials_folder_id = ? LIMIT 1");
+                $stmt->execute([$folderId, $folderId]);
+                $row = $stmt->fetch(PDO::FETCH_ASSOC);
+                if ($row) {
+                    $spec = strtolower(trim((string)($row['specialty'] ?? '')));
+                    $year = isset($row['year']) ? intval($row['year']) : null;
+                    $sem = isset($row['semester']) ? intval($row['semester']) : null;
+                }
+            }
+        } catch (Throwable $e) {}
+    }
+    return ai_exam_has_quiz_permission($pass, ['edit_basic_subject', 'edit_core_subject'], $spec, $year, $sem);
+}
+
 // --- ACTION 1.5: LIST CHAPTERS NATIVELY FROM GOOGLE DRIVE ---
 if ($action === 'list_chapters') {
     $folderId = $_GET['folder_id'] ?? '';
     $forceRefresh = !empty($_GET['refresh']) || !empty($_GET['nocache']);
+    $wantHidden = !empty($_GET['include_hidden']);
     
     if (preg_match('/folders\/([a-zA-Z0-9_-]+)/', $folderId, $matches)) {
         $folderId = $matches[1];
     } elseif (preg_match('/id=([a-zA-Z0-9_-]+)/', $folderId, $matches)) {
         $folderId = $matches[1];
     }
+    $folderId = preg_replace('/[^a-zA-Z0-9_-]/', '', (string)$folderId);
     
     if (empty($folderId)) {
         sendResponse(false, "No valid folder ID provided.");
     }
+
+    $includeHidden = false;
+    if ($wantHidden) {
+        $pass = ai_exam_read_passkey();
+        if (ai_exam_caller_has_any_quiz_perm($pass, ['edit_basic_subject', 'edit_core_subject'])) {
+            $includeHidden = true;
+        }
+    }
     
     $files = fetchDriveFolderCached($folderId, $forceRefresh);
-    sendResponse(true, $files);
+    $ordered = dent2025_apply_chapter_order($folderId, $files, $includeHidden);
+    sendResponse(true, $ordered);
+}
+
+// --- ACTION 1.6: SAVE CHAPTER ORDER (Admin + Scoped Subject Leaders) ---
+if ($action === 'save_chapter_order') {
+    $pass = ai_exam_read_passkey();
+    $folderId = preg_replace('/[^a-zA-Z0-9_-]/', '', (string)($JSON_INPUT['folder_id'] ?? $_POST['folder_id'] ?? ''));
+    if ($folderId === '') {
+        sendResponse(false, 'Missing valid folder_id.');
+    }
+    if (!dent2025_check_folder_rbac($pass, $folderId, $JSON_INPUT['specialty'] ?? null, $JSON_INPUT['year'] ?? null, $JSON_INPUT['semester'] ?? null)) {
+        http_response_code(403);
+        sendResponse(false, 'Unauthorized for this subject context.');
+    }
+    $rawItems = $JSON_INPUT['items'] ?? null;
+    if (!is_array($rawItems)) {
+        sendResponse(false, 'Missing items array.');
+    }
+    $cleanItems = [];
+    $seen = [];
+    foreach ($rawItems as $it) {
+        if (!is_array($it)) continue;
+        $fid = preg_replace('/[^a-zA-Z0-9_-]/', '', (string)($it['file_id'] ?? ''));
+        if ($fid === '' || isset($seen[$fid])) continue;
+        $seen[$fid] = true;
+        $disp = trim((string)($it['display_name'] ?? ''));
+        if (mb_strlen($disp, 'UTF-8') > 200) {
+            $disp = mb_substr($disp, 0, 200, 'UTF-8');
+        }
+        $cleanItems[] = [
+            'file_id' => $fid,
+            'display_name' => $disp,
+            'hidden' => !empty($it['hidden']),
+        ];
+    }
+    $info = dent2025_get_passkey_info($pass);
+    $actor = $info['label'] ?? ($info['role'] ?? 'admin');
+    $orders = dent2025_load_chapter_orders();
+    $orders[$folderId] = [
+        'updated_at' => date('c'),
+        'updated_by' => $actor,
+        'items' => $cleanItems,
+    ];
+    if (!dent2025_save_chapter_orders($orders)) {
+        sendResponse(false, 'Failed to write chapter_orders.json.');
+    }
+    sendResponse(true, ['folder_id' => $folderId, 'count' => count($cleanItems)]);
+}
+
+// --- ACTION 1.7: APPEND SINGLE CHAPTER TO ORDER (Bot / Webhook helper) ---
+if ($action === 'append_chapter_order') {
+    $pass = ai_exam_read_passkey();
+    $folderId = preg_replace('/[^a-zA-Z0-9_-]/', '', (string)($JSON_INPUT['folder_id'] ?? $_POST['folder_id'] ?? ''));
+    $fileId = preg_replace('/[^a-zA-Z0-9_-]/', '', (string)($JSON_INPUT['file_id'] ?? $_POST['file_id'] ?? ''));
+    if ($folderId === '' || $fileId === '') {
+        sendResponse(false, 'Missing folder_id or file_id.');
+    }
+    if (!dent2025_check_folder_rbac($pass, $folderId, $JSON_INPUT['specialty'] ?? null, $JSON_INPUT['year'] ?? null, $JSON_INPUT['semester'] ?? null)) {
+        http_response_code(403);
+        sendResponse(false, 'Unauthorized for this subject context.');
+    }
+    $disp = trim((string)($JSON_INPUT['display_name'] ?? ''));
+    $orders = dent2025_load_chapter_orders();
+    $items = (isset($orders[$folderId]['items']) && is_array($orders[$folderId]['items'])) ? $orders[$folderId]['items'] : [];
+    $exists = false;
+    foreach ($items as $it) {
+        if (($it['file_id'] ?? '') === $fileId) { $exists = true; break; }
+    }
+    if (!$exists) {
+        $items[] = ['file_id' => $fileId, 'display_name' => $disp, 'hidden' => false];
+        $info = dent2025_get_passkey_info($pass);
+        $orders[$folderId] = [
+            'updated_at' => date('c'),
+            'updated_by' => $info['label'] ?? ($info['role'] ?? 'bot'),
+            'items' => $items,
+        ];
+        if (!dent2025_save_chapter_orders($orders)) {
+            sendResponse(false, 'Failed to write chapter_orders.json.');
+        }
+    }
+    sendResponse(true, ['folder_id' => $folderId, 'file_id' => $fileId, 'appended' => !$exists, 'count' => count($items)]);
 }
 
 function sanitizeGeminiImagePayload($imageInput) {

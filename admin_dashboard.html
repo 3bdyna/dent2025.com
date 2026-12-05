@@ -2171,6 +2171,30 @@
  </div>
  </div>
 
+ <!-- 4.5. Chapter Order Modal -->
+ <div id="chapter-order-modal" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-sm hidden overflow-y-auto p-0 sm:p-4">
+  <div class="glass p-4 sm:p-6 rounded-t-2xl sm:rounded-2xl w-full max-w-2xl max-h-[92dvh] sm:max-h-[90vh] flex flex-col border border-white/10 shadow-2xl">
+   <div class="flex justify-between items-center pb-3 border-b border-white/10 shrink-0 gap-2">
+    <div class="min-w-0">
+     <h3 class="text-base sm:text-lg font-bold text-white truncate">ترتيب الشباتر — <span id="chapter-order-subject-name" class="text-zinc-300"></span></h3>
+     <p class="text-[11px] text-gray-400 mt-0.5">اسحب الملفات أو استخدم الأسهم للترتيب. يمكنك تعديل اسم العرض أو إخفاء الملفات المكررة بدون تعديل Google Drive.</p>
+    </div>
+    <div class="flex items-center gap-1.5 shrink-0">
+     <button type="button" onclick="AdminApp.reloadChapterOrderModal(true)" class="btn btn-secondary text-xs py-1.5 px-2.5 flex items-center gap-1" title="تحديث من Google Drive">
+      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+      <span>تحديث</span>
+     </button>
+     <button type="button" onclick="AdminApp.closeModal('chapter-order-modal')" class="text-gray-400 hover:text-white text-2xl font-bold p-1">&times;</button>
+    </div>
+   </div>
+   <div id="chapter-order-list" class="space-y-2 text-right overflow-y-auto flex-1 py-3 pr-1 custom-scrollbar"></div>
+   <div class="flex gap-2.5 sm:gap-3 pt-3 border-t border-white/10 shrink-0">
+    <button type="button" onclick="AdminApp.saveChapterOrder()" class="btn btn-primary flex-1 py-2.5">حفظ الترتيب</button>
+    <button type="button" onclick="AdminApp.closeModal('chapter-order-modal')" class="btn btn-secondary py-2.5 px-5">إلغاء</button>
+   </div>
+  </div>
+ </div>
+
  <!-- 5. Add Link Modal -->
  <div id="add-link-modal" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-sm hidden overflow-y-auto p-0 sm:p-4">
  <div class="glass p-4 sm:p-6 rounded-t-2xl sm:rounded-2xl w-full max-w-md max-h-[92dvh] sm:max-h-[90vh] flex flex-col border border-white/10 shadow-2xl">
