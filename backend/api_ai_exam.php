@@ -430,10 +430,12 @@ function assessCachedTextQuality($content, $meta = []) {
     $sample = (strlen($trimmed) > 200000)
         ? (function_exists('mb_substr') ? mb_substr($trimmed, 0, 100000, 'UTF-8') : substr($trimmed, 0, 100000))
         : $trimmed;
+    // Strip ubiquitous scanner app footers so CamScanner-stamped image PDFs aren't mistaken for text PDFs
+    $sampleForWords = preg_replace('/\bScanned\s+(?:by|with)\s+(?:CamScanner|Adobe\s*Scan|Genius\s*Scan|Microsoft\s*Lens|Tiny\s*Scanner)\b/i', ' ', $sample);
     $wordMatches = [];
-    $pmOk = @preg_match_all('/[A-Za-z\x{0600}-\x{06FF}\x{0750}-\x{077F}\x{FB50}-\x{FDFF}\x{FE70}-\x{FEFF}]{2,}/u', $sample, $wordMatches);
+    $pmOk = @preg_match_all('/[A-Za-z\x{0600}-\x{06FF}\x{0750}-\x{077F}\x{FB50}-\x{FDFF}\x{FE70}-\x{FEFF}]{2,}/u', $sampleForWords, $wordMatches);
     if ($pmOk === false) {
-        $asciiSample = @iconv('UTF-8', 'UTF-8//IGNORE', $sample) ?: $sample;
+        $asciiSample = @iconv('UTF-8', 'UTF-8//IGNORE', $sampleForWords) ?: $sampleForWords;
         @preg_match_all('/[A-Za-z\x{0600}-\x{06FF}]{2,}/u', $asciiSample, $wordMatches);
     }
     $sampleWordCount = count($wordMatches[0] ?? []);
@@ -492,6 +494,17 @@ function assessCachedTextQuality($content, $meta = []) {
         return [
             'health_status' => 'broken_corrupt',
             'reason' => "نسبة الكلمات الحقيقية منخفضة جداً ({$wordCount} كلمة)",
+            'word_count' => $wordCount,
+            'char_count' => $charCount,
+            'pages_total' => $pagesTotal,
+            'pages_with_text' => $pagesWithText
+        ];
+    }
+
+    if ($pagesTotal !== null && $pagesTotal >= 3 && $wordCount < ($pagesTotal * 6)) {
+        return [
+            'health_status' => 'partial_warning',
+            'reason' => "محتوى نصي قليل جداً مقارنة بعدد الصفحات ({$wordCount} كلمة في {$pagesTotal} صفحة — غالباً مستند مصوّر)",
             'word_count' => $wordCount,
             'char_count' => $charCount,
             'pages_total' => $pagesTotal,
@@ -2009,10 +2022,10 @@ function performDriveExtraction($driveLink, $meta = []) {
     $quality = assessCachedTextQuality($extractedText, $extractionDetails);
     $isSparseScannedPdf = $isPdfFile
         && $quality['pages_total'] !== null
-        && $quality['pages_total'] >= 5
-        && $quality['pages_with_text'] !== null
-        && ($quality['pages_with_text'] / max(1, $quality['pages_total'])) < 0.25
-        && $quality['word_count'] < 300;
+        && (
+            ($quality['pages_total'] >= 5 && $quality['pages_with_text'] !== null && ($quality['pages_with_text'] / max(1, $quality['pages_total'])) < 0.25 && $quality['word_count'] < 300)
+            || ($quality['pages_total'] >= 3 && $quality['word_count'] < ($quality['pages_total'] * 6))
+        );
     if (!in_array($quality['health_status'], ['broken_empty', 'broken_corrupt'], true) && !$isSparseScannedPdf) {
         @unlink($tempPdf);
         if (!empty($fileId)) {

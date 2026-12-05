@@ -753,6 +753,9 @@ $corruptCacheFile = __DIR__ . '/../backend/gemini_keys_data/text_cache/corrupt_t
 file_put_contents($corruptCacheFile, str_repeat('!', 3000));
 assert_test("getLocalDocumentTextCache rejects corrupt binary cache files so they auto-reextract", getLocalDocumentTextCache('corrupt_test_id') === null);
 @unlink($corruptCacheFile);
+$camScannerText = str_repeat("Scanned by CamScanner\n\n\f", 25);
+$camQ = assessCachedTextQuality($camScannerText, ['pages_total' => 25, 'pages_with_text' => 25]);
+assert_test("assessCachedTextQuality strips CamScanner watermark and flags as broken_corrupt", $camQ['health_status'] === 'broken_corrupt' && $camQ['word_count'] === 0);
 
 // -----------------------------------------------------------------------------
 // SUMMARY REPORT
