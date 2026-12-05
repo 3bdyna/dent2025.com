@@ -26,10 +26,10 @@ Medical & Dental academic portal (**Pre-Med Y1**, **Medicine Y2–6**, **Dentist
 ## 4. Critical Architecture Invariants (DO NOT BREAK)
 - **Critical WordPress Page Slugs (NEVER change slugs or titles in WordPress):**
   - Page `622` → `wolcome` (`landing page` — `dashboard.js` redirect target)
-  - Page `22` → static front (`الصفحة الرئيسية`)
-  - Page `940` → `المقررات-والاختبارات` (Courses & Quizzes)
-  - Page `942` → `التقويم-الدراسي` (Schedule timeline)
-  - Page `943` → `جدول-الدراسي` (Weekly timetable)
+  - Page `941` → `home` (static front `الصفحة الرئيسية` at `/`)
+  - Page `940` → `courses` (Courses & Quizzes)
+  - Page `942` → `calendar` (Schedule timeline)
+  - Page `943` → `schedule` (Weekly timetable)
 - **Shared RBAC Auth (`dent2025_rbac.php` + `dent2025_passwords.json`):** ALL backends (`dent2025_api.php`, `announcements_api.php`, `schedule_backend.php`, `history_api.php`, `polls_api.php`, `backend/api_ai_exam.php`) share this RBAC engine + Cloudflare-aware IP brute-force lockout (`CF-Connecting-IP`, 5-fail lockout). Always use `window.dentPromptPin()` (`dent_pin_modal.js`) instead of browser `prompt()`.
 - **Multi-Specialty Switch (`DENT_MULTI_SPECIALTY_MODE`):** Persisted in WordPress options via `dent2025_api.php` (`?action=portal_settings` / `?action=save_portal_settings`). **Never** edit `dashboard.js` to toggle modes—use the Admin Dashboard UI or API.
 - **Storage Prefix:** All `localStorage`/`sessionStorage` keys must use the `dent2025_` prefix (root key: `dent2025_selection`).

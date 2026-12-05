@@ -530,7 +530,7 @@ Generated Date: 2026-11-02
 ================================================================================\n\n`;
 
 quizzes.forEach((q, idx) => {
-    const link = `https://dent2025.com/المقررات-والاختبارات/?quiz_id=${q.id}`;
+    const link = `https://dent2025.com/courses/?quiz_id=${q.id}`;
     txtContent += `[${idx + 1}] ${q.cleanTitle}\n`;
     txtContent += `    Subject: ${q.subject}\n`;
     txtContent += `    Questions: ${q.questionsCount} Qs\n`;
@@ -539,7 +539,7 @@ quizzes.forEach((q, idx) => {
 });
 
 txtContent += `================================================================================
-Direct Platform Portal: https://dent2025.com/المقررات-والاختبارات/
+Direct Platform Portal: https://dent2025.com/courses/
 ================================================================================\n`;
 
 const txtPath = path.join(outDir, 'Dent2025_Dentistry_Y3S1_Exams_Backup_Links.txt');

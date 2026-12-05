@@ -54,16 +54,16 @@ Installed at `wp-content/plugins/dent2025-loader/dent2025-loader.php`.
 - **SSR Tomorrow Alert:** `dent2025_prerender_tomorrow_alert` pre-renders `calendar_tomorrow_alert.html` for default cohort (`Asia/Riyadh`) for zero CLS.
 - **`wp_footer` Injections:** Kinetic Grid (p:5; `<style id="dent-kinetic-grid-style">` split to `wp_head` p:999), Study Timer banner (p:20, non-welcome pages; `study_timer.js` lazy-loaded unless active session), Analytics tracker (p:30, `defer fetchpriority="low"`).
 - **`wp_head` Injections:** Speculation Rules API (4 core URLs), hover/touch prefetcher (`#dent-instant-nav`), early logo swap (`#dent-instant-logo`), inline `window.DENT_MULTI_SPECIALTY_MODE` (`#dent-portal-config`), compact header CLS CSS (`#dent-compact-header-css`), inlined Astra `main.min.css`, Drive preconnect on subpages, emoji neutralization, self-hosted `fonts.css` (no external Google Fonts), Open Graph/Twitter cards (`/logos/og_share_preview.jpg`).
-- **URL Rewrites & Cron:** `/quiz/<id>`, `/q/<id>`, `/?quiz=<id>`, `/?q=<id>` → `/المقررات-والاختبارات/?quiz_id=<id>`. Daily noon AST cron (`dent2025_daily_noon`) warms `backend/api_ai_exam.php?action=cron_sync`.
+- **URL Rewrites & Cron:** Legacy Arabic slugs (`/المقررات-والاختبارات/`, `/التقويم-الدراسي/`, `/جدول-الدراسي/`, `/الصفحة-الرئيسية/`) 301-redirect to English slugs; `/quiz/<id>`, `/q/<id>`, `/?quiz=<id>`, `/?q=<id>` → `/courses/?quiz_id=<id>`. Daily noon AST cron (`dent2025_daily_noon`) warms `backend/api_ai_exam.php?action=cron_sync`.
 
 ## 3. Page-by-Page Mapping Matrix
 | WordPress Page | Slug | Shortcodes | Auto-Loaded Scripts |
 |---|---|---|---|
 | `landing page` (622) | `wolcome` | `[dent_component file="landing_page.html"]` | None |
-| `الصفحة الرئيسية` (22) | *(front)* | `study_timer_banner_widget.html`, `gpa_calculator_elegant.txt`, `absence_calculator.html`, `admin_controls_main.html`, `weekly_meme.html` (opt: `calendar_tomorrow_alert.html`, `[dent_poll]`) | `study_timer.js`, `dent_pin_modal.js`, `dashboard.js`, footer `kinetic_grid.html` + `analytics_tracker.js` |
-| `التقويم الدراسي` (942) | `التقويم-الدراسي` | `schedule_markup.html`, `schedule_script.js`, `admin_schedule_lock.html` | `dent_pin_modal.js`, footer study timer |
-| `المقررات والاختبارات` (940) | `المقررات-والاختبارات` | `chapters_dynamic.html`, `quiz_app.html`, `admin_controls.html` | `dashboard.js`, `dent_pin_modal.js`, footer study timer |
-| `الجدول الدراسي` (943) | `جدول-الدراسي` | `admin_classes_lock.html`, `<div id="dent-classes-target"></div>` | `dent_pin_modal.js`, `dashboard.js`, footer study timer |
+| `الصفحة الرئيسية` (941) | `home` *(front `/`)* | `study_timer_banner_widget.html`, `gpa_calculator_elegant.txt`, `absence_calculator.html`, `admin_controls_main.html`, `weekly_meme.html` (opt: `calendar_tomorrow_alert.html`, `[dent_poll]`) | `study_timer.js`, `dent_pin_modal.js`, `dashboard.js`, footer `kinetic_grid.html` + `analytics_tracker.js` |
+| `التقويم الدراسي` (942) | `calendar` | `schedule_markup.html`, `schedule_script.js`, `admin_schedule_lock.html` | `dent_pin_modal.js`, footer study timer |
+| `المقررات والاختبارات` (940) | `courses` | `chapters_dynamic.html`, `quiz_app.html`, `admin_controls.html` | `dashboard.js`, `dent_pin_modal.js`, footer study timer |
+| `الجدول الدراسي` (943) | `schedule` | `admin_classes_lock.html`, `<div id="dent-classes-target"></div>` | `dent_pin_modal.js`, `dashboard.js`, footer study timer |
 
 ## 4. Backend APIs & RBAC
 - **Shared RBAC (`dent2025_rbac.php` + `dent2025_passwords.json`):** `dent2025_check_rbac_permission($pass, $permission, $specialty, $year, $semester)`. Contexts use `{specialty}_{year}_{semester}` (Pre-Med normalized to `year=1`). Permissions: `add_subject`, `delete_subject`, `edit_core_subject`, `edit_basic_subject`, `global_events`, `semester_events`, `global_announcements`, `semester_announcements`, `timetable`, `manage_passwords`. Lockout state in `dent2025_study_data/auth_rate_limits.json` (`flock`, 5 failures → 300s exponential backoff, IP via `CF-Connecting-IP`).
