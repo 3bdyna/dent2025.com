@@ -18,8 +18,7 @@ if (php_sapi_name() === 'cli') {
         exit;
     }
     if ($token !== '') {
-        $info = dent2025_get_passkey_info($token);
-        $auth_ok = ($info !== null);
+        $auth_ok = dent2025_check_rbac_permission($token, 'manage_passwords');
     }
 }
 if (!$auth_ok) {

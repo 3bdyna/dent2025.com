@@ -15,7 +15,7 @@ header('Content-Type: application/json');
 header('Cache-Control: no-cache, must-revalidate, max-age=0'); // Prevent browser/CDN caching
 
 $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
-if (in_array($origin, ['https://dent2025.com', 'https://www.dent2025.com'], true) || (strpos($origin, 'localhost') !== false)) {
+if (in_array($origin, ['https://dent2025.com', 'https://www.dent2025.com'], true) || preg_match('/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/', $origin)) {
     header("Access-Control-Allow-Origin: $origin");
 } else {
     header('Access-Control-Allow-Origin: https://dent2025.com');
@@ -139,6 +139,9 @@ if ($action === 'get_classes') {
     }
     $specialty = sanitize_text_field($_GET['specialty'] ?? '');
     $year = isset($_GET['year']) ? intval($_GET['year']) : null;
+    if (strtolower(trim($specialty)) === 'pre-med' && ($year === 0 || $year === 1)) {
+        $year = 1;
+    }
     $semester = isset($_GET['semester']) ? intval($_GET['semester']) : null;
     
     $file_path = dirname(__FILE__) . '/dent2025_classes.json';
@@ -158,8 +161,13 @@ if ($action === 'get_classes') {
     
     $filtered = [];
     foreach ($classes as $c) {
-        $matchSpec = strtolower(trim($c['specialty'] ?? '')) === strtolower(trim($specialty));
-        $matchYear = ($year === null || intval($c['year'] ?? 0) === $year);
+        $cSpec = strtolower(trim($c['specialty'] ?? ''));
+        $cYear = intval($c['year'] ?? 0);
+        if ($cSpec === 'pre-med' && $cYear === 0) {
+            $cYear = 1;
+        }
+        $matchSpec = $cSpec === strtolower(trim($specialty));
+        $matchYear = ($year === null || $cYear === $year);
         $matchSem = ($semester === null || intval($c['semester'] ?? 0) === $semester);
         if ($matchSpec && $matchYear && $matchSem) {
             $filtered[] = $c;
@@ -546,38 +554,44 @@ if ($action === 'save_portal_settings') {
 
 if ($action === 'manage_passwords') {
     if (!dent2025_check_rbac_permission($password, 'manage_passwords')) {
+        http_response_code(403);
         echo json_encode(["success" => false, "message" => "Unauthorized: manage_passwords permission required."]);
         exit;
     }
+    $actor_info = function_exists('dent2025_get_passkey_info') ? dent2025_get_passkey_info($password, false) : null;
+    $actor_label = $actor_info['label'] ?? 'إدارة الصلاحيات';
     $sub_action = $input['sub_action'] ?? ($input['type'] ?? 'list');
     if ($sub_action === 'add') {
-        $entry = $input['entry'] ?? $input;
-        $res = dent2025_add_password($entry);
+        $entry = $input['entry'] ?? array_diff_key($input, array_flip(['password', 'sub_action', 'type', 'action']));
+        $res = dent2025_add_password($entry, $actor_label);
         if ($res) {
             echo json_encode(["success" => true, "message" => "Password added successfully", "data" => dent2025_load_passwords()]);
         } else {
-            echo json_encode(["success" => false, "message" => "Failed to add password"]);
+            http_response_code(400);
+            echo json_encode(["success" => false, "message" => "Failed to add password (empty or duplicate passkey)"]);
         }
         exit;
     }
     if ($sub_action === 'edit' || $sub_action === 'update') {
         $id = $input['id'] ?? ($input['entry']['id'] ?? '');
         $updates = $input['updates'] ?? ($input['entry'] ?? []);
-        $res = dent2025_update_password($id, $updates);
+        $res = dent2025_update_password($id, $updates, $actor_label);
         if ($res) {
             echo json_encode(["success" => true, "message" => "Password updated successfully", "data" => dent2025_load_passwords()]);
         } else {
-            echo json_encode(["success" => false, "message" => "Failed to update password"]);
+            http_response_code(400);
+            echo json_encode(["success" => false, "message" => "Failed to update password (empty or duplicate passkey)"]);
         }
         exit;
     }
     if ($sub_action === 'delete') {
         $id = $input['id'] ?? ($input['entry']['id'] ?? '');
-        $res = dent2025_delete_password($id);
+        $res = dent2025_delete_password($id, $actor_label);
         if ($res) {
             echo json_encode(["success" => true, "message" => "Password deleted successfully", "data" => dent2025_load_passwords()]);
         } else {
-            echo json_encode(["success" => false, "message" => "Failed to delete password"]);
+            http_response_code(400);
+            echo json_encode(["success" => false, "message" => "Cannot delete password (not found or last master key)"]);
         }
         exit;
     }
@@ -587,6 +601,7 @@ if ($action === 'manage_passwords') {
 
 if ($action === 'get_passwords') {
     if (!dent2025_check_rbac_permission($password, 'manage_passwords')) {
+        http_response_code(403);
         echo json_encode(["success" => false, "message" => "Unauthorized: manage_passwords permission required."]);
         exit;
     }
@@ -596,10 +611,13 @@ if ($action === 'get_passwords') {
 
 if ($action === 'save_password') {
     if (!dent2025_check_rbac_permission($password, 'manage_passwords')) {
+        http_response_code(403);
         echo json_encode(["success" => false, "message" => "Unauthorized: manage_passwords permission required."]);
         exit;
     }
-    $entry = $input['entry'] ?? $input;
+    $actor_info = function_exists('dent2025_get_passkey_info') ? dent2025_get_passkey_info($password, false) : null;
+    $actor_label = $actor_info['label'] ?? 'إدارة الصلاحيات';
+    $entry = $input['entry'] ?? array_diff_key($input, array_flip(['password', 'sub_action', 'type', 'action']));
     $id = $input['id'] ?? ($entry['id'] ?? '');
 
     $existing = dent2025_load_passwords();
@@ -614,44 +632,46 @@ if ($action === 'save_password') {
     }
 
     if ($found) {
-        $res = dent2025_update_password($id, $entry);
+        $res = dent2025_update_password($id, $entry, $actor_label);
     } else {
-        $res = dent2025_add_password($entry);
+        $res = dent2025_add_password($entry, $actor_label);
     }
 
     if ($res) {
         echo json_encode(["success" => true, "message" => "Password saved successfully", "data" => dent2025_load_passwords()]);
     } else {
-        echo json_encode(["success" => false, "message" => "Failed to save password"]);
+        http_response_code(400);
+        echo json_encode(["success" => false, "message" => "Failed to save password (empty or duplicate passkey)"]);
     }
     exit;
 }
 
 if ($action === 'delete_password') {
     if (!dent2025_check_rbac_permission($password, 'manage_passwords')) {
+        http_response_code(403);
         echo json_encode(["success" => false, "message" => "Unauthorized: manage_passwords permission required."]);
         exit;
     }
+    $actor_info = function_exists('dent2025_get_passkey_info') ? dent2025_get_passkey_info($password, false) : null;
+    $actor_label = $actor_info['label'] ?? 'إدارة الصلاحيات';
     $id = $input['id'] ?? ($input['entry']['id'] ?? '');
-    $res = dent2025_delete_password($id);
+    $res = dent2025_delete_password($id, $actor_label);
     if ($res) {
         echo json_encode(["success" => true, "message" => "Password deleted successfully", "data" => dent2025_load_passwords()]);
     } else {
-        echo json_encode(["success" => false, "message" => "Failed to delete password"]);
+        http_response_code(400);
+        echo json_encode(["success" => false, "message" => "Cannot delete password (not found or last master key)"]);
     }
     exit;
 }
 
 if ($action === 'save_classes') {
-    $specialty = $input['specialty'] ?? null;
+    $specialty = sanitize_text_field($input['specialty'] ?? '');
     $year = isset($input['year']) ? intval($input['year']) : null;
-    if ($specialty === 'pre-med' && ($year === 0 || $year === 1)) { $year = 1; }
+    if (strtolower(trim($specialty)) === 'pre-med' && ($year === 0 || $year === 1)) { $year = 1; }
     $semester = isset($input['semester']) ? intval($input['semester']) : null;
 
-    if (!dent2025_check_rbac_permission($password, 'timetable', $specialty, $year, $semester)) {
-        echo json_encode(["success" => false, "message" => "Access Denied. Insufficient timetable permissions."]);
-        exit;
-    }
+    $sub_action = $input['sub_action'] ?? 'add';
 
     $file_path = dirname(__FILE__) . '/dent2025_classes.json';
     $classes = [];
@@ -663,34 +683,78 @@ if ($action === 'save_classes') {
         }
     }
 
-    $sub_action = $input['sub_action'] ?? 'add';
-    
+    $audit_subject = sanitize_text_field($input['subject'] ?? '');
+
     if ($sub_action === 'add') {
+        if (!dent2025_check_rbac_permission($password, 'timetable', $specialty, $year, $semester)) {
+            http_response_code(403);
+            echo json_encode(["success" => false, "message" => "Access Denied. Insufficient timetable permissions."]);
+            exit;
+        }
+        $dayVal = sanitize_text_field($input['day'] ?? '');
+        if ($specialty === '' || $audit_subject === '' || $dayVal === '') {
+            http_response_code(400);
+            echo json_encode(["success" => false, "message" => "Specialty, day, and subject are required."]);
+            exit;
+        }
         $new_class = [
             'id' => uniqid('class_'),
-            'specialty' => sanitize_text_field($input['specialty'] ?? ''),
-            'year' => intval($input['year'] ?? 0),
-            'semester' => intval($input['semester'] ?? 0),
-            'day' => sanitize_text_field($input['day'] ?? ''),
+            'specialty' => $specialty,
+            'year' => intval($year ?? 0),
+            'semester' => intval($semester ?? 0),
+            'day' => $dayVal,
             'group_name' => sanitize_text_field($input['group_name'] ?? ''),
-            'subject' => sanitize_text_field($input['subject'] ?? ''),
+            'subject' => $audit_subject,
             'start_time' => sanitize_text_field($input['start_time'] ?? ''),
             'end_time' => sanitize_text_field($input['end_time'] ?? ''),
             'type' => sanitize_text_field($input['type'] ?? '')
         ];
         $classes[] = $new_class;
     } else if ($sub_action === 'delete') {
-        $id_to_delete = $input['class_id'] ?? '';
+        $id_to_delete = sanitize_text_field($input['class_id'] ?? '');
+        $target_class = null;
+        foreach ($classes as $c) {
+            if (($c['id'] ?? '') === $id_to_delete) {
+                $target_class = $c;
+                break;
+            }
+        }
+        if (!$target_class) {
+            http_response_code(404);
+            echo json_encode(["success" => false, "message" => "Class not found."]);
+            exit;
+        }
+        $target_spec = $target_class['specialty'] ?? '';
+        $target_year = isset($target_class['year']) ? intval($target_class['year']) : null;
+        if (strtolower(trim($target_spec)) === 'pre-med' && $target_year === 0) {
+            $target_year = 1;
+        }
+        $target_sem = isset($target_class['semester']) ? intval($target_class['semester']) : null;
+        if (!dent2025_check_rbac_permission($password, 'timetable', $target_spec, $target_year, $target_sem)) {
+            http_response_code(403);
+            echo json_encode(["success" => false, "message" => "Access Denied. Cannot delete class outside your permitted cohort."]);
+            exit;
+        }
+        $audit_subject = $target_class['subject'] ?? $id_to_delete;
         $classes = array_filter($classes, function($c) use ($id_to_delete) {
-            return $c['id'] !== $id_to_delete;
+            return ($c['id'] ?? '') !== $id_to_delete;
         });
         $classes = array_values($classes); // Reindex
     }
 
-    file_put_contents($file_path, json_encode($classes, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE), LOCK_EX);
-    $pass_info = function_exists('dent2025_get_passkey_info') ? dent2025_get_passkey_info($password) : null;
+    if (function_exists('dent2025_safe_atomic_save_json')) {
+        $saved = dent2025_safe_atomic_save_json($file_path, $classes);
+    } else {
+        $saved = file_put_contents($file_path, json_encode($classes, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE), LOCK_EX) !== false;
+    }
+    if (!$saved) {
+        http_response_code(500);
+        echo json_encode(["success" => false, "message" => "Failed to save classes file."]);
+        exit;
+    }
+    $pass_info = function_exists('dent2025_get_passkey_info') ? dent2025_get_passkey_info($password, false) : null;
     if (function_exists('dent2025_record_audit_event')) {
-        dent2025_record_audit_event('classes', $sub_action === 'delete' ? 'delete' : 'add', ($sub_action === 'delete' ? 'حذف حصة من الجدول الدراسي' : 'إضافة حصة للجدول الدراسي: ') . ($input['subject'] ?? ''), $pass_info['label'] ?? '');
+        dent2025_record_audit_event('classes', $sub_action === 'delete' ? 'delete' : 'add', ($sub_action === 'delete' ? 'حذف حصة من الجدول الدراسي: ' : 'إضافة حصة للجدول الدراسي: ') . $audit_subject, $pass_info['label'] ?? '');
     }
     echo json_encode(["success" => true, "message" => "Classes updated successfully."]);
     exit;
@@ -755,12 +819,17 @@ if ($action === 'add') {
     $db = $ctx['db'];
     $table_subs = str_replace('`', '', $ctx['table_subs']);
 
-    $db->insert($table_subs, [
+    $inserted = $db->insert($table_subs, [
         'specialty' => $specialty, 'year' => $year, 'semester' => $semester,
         'name' => $name, 'doctor' => sanitize_text_field($input['doctor'] ?? ''),
         'hours' => sanitize_text_field($input['hours'] ?? ''), 'marks' => sanitize_text_field($input['marks'] ?? ''),
-        'chapters_folder_id' => $gas_data['chaptersFolderId'], 'materials_folder_id' => $gas_data['materialsFolderId']
+        'chapters_folder_id' => $gas_data['chaptersFolderId'] ?? '', 'materials_folder_id' => $gas_data['materialsFolderId'] ?? ''
     ]);
+    if ($inserted === false) {
+        http_response_code(500);
+        echo json_encode(["success" => false, "message" => "Failed to insert subject into database."]);
+        exit;
+    }
 
     dent2025_clear_cache();
 
@@ -798,9 +867,9 @@ if ($action === 'edit') {
     }
 
     // Core changes (name, chapters_folder_id, materials_folder_id) require edit_core_subject
-    $name_changed = isset($input['name']) && trim($input['name']) !== '' && trim($input['name']) !== $row->name;
-    $chap_changed = isset($input['chapters_folder_id']) && $input['chapters_folder_id'] !== $row->chapters_folder_id;
-    $mat_changed = isset($input['materials_folder_id']) && $input['materials_folder_id'] !== $row->materials_folder_id;
+    $name_changed = isset($input['name']) && trim($input['name']) !== '' && trim($input['name']) !== (string)($row->name ?? '');
+    $chap_changed = isset($input['chapters_folder_id']) && trim((string)$input['chapters_folder_id']) !== (string)($row->chapters_folder_id ?? '');
+    $mat_changed = isset($input['materials_folder_id']) && trim((string)$input['materials_folder_id']) !== (string)($row->materials_folder_id ?? '');
 
     if (($name_changed || $chap_changed || $mat_changed) && !$has_core_perm) {
         echo json_encode(["success" => false, "message" => "صلاحية غير كافية لتعديل اسم المادة أو مجلدات درايف (تتطلب صلاحية edit_core_subject)."]);
@@ -879,17 +948,27 @@ if ($action === 'delete') {
     $ctx = dent2025_db();
     $db = $ctx['db'];
     $table_subs = $ctx['table_subs'];
+    $table_links = $ctx['table_links'];
     $row = $db->get_row($db->prepare("SELECT specialty, year, semester FROM {$table_subs} WHERE id = %d", $id));
-    $specialty = $row ? $row->specialty : ($input['specialty'] ?? null);
-    $year = $row ? $row->year : ($input['year'] ?? null);
-    $semester = $row ? $row->semester : ($input['semester'] ?? null);
+    if (!$row) {
+        http_response_code(404);
+        echo json_encode(["success" => false, "message" => "المادة غير موجودة."]);
+        exit;
+    }
 
-    if (!dent2025_check_rbac_permission($password, 'delete_subject', $specialty, $year, $semester)) {
+    if (!dent2025_check_rbac_permission($password, 'delete_subject', $row->specialty, $row->year, $row->semester)) {
+        http_response_code(403);
         echo json_encode(["success" => false, "message" => "صلاحية غير كافية: حذف المواد يتطلب صلاحيات delete_subject."]);
         exit;
     }
-    
-    $db->query($db->prepare("DELETE FROM {$table_subs} WHERE id = %d", $id));
+
+    $db->query($db->prepare("DELETE FROM {$table_links} WHERE subject_id = %d", $id));
+    $deleted_res = $db->query($db->prepare("DELETE FROM {$table_subs} WHERE id = %d", $id));
+    if ($deleted_res === false) {
+        http_response_code(500);
+        echo json_encode(["success" => false, "message" => "Failed to delete subject from database."]);
+        exit;
+    }
     
     dent2025_clear_cache();
     
@@ -906,6 +985,11 @@ if ($action === 'add_link') {
     $subject_id = intval($input['subject_id'] ?? 0);
     $url = esc_url_raw($input['url'] ?? '');
     $title = sanitize_text_field($input['title'] ?? '');
+    if ($subject_id <= 0 || trim($url) === '' || trim($title) === '') {
+        http_response_code(400);
+        echo json_encode(["success" => false, "message" => "Subject ID, valid URL, and link title are required."]);
+        exit;
+    }
     
     $ctx = dent2025_db();
     $db = $ctx['db'];
@@ -914,12 +998,14 @@ if ($action === 'add_link') {
 
     $row = $db->get_row($db->prepare("SELECT specialty, year, semester FROM {$table_subs} WHERE id = %d", $subject_id));
     if (!$row) {
+        http_response_code(404);
         echo json_encode(["success" => false, "message" => "Subject not found"]);
         exit;
     }
     
     if (!dent2025_check_rbac_permission($password, 'edit_basic_subject', $row->specialty, $row->year, $row->semester) &&
         !dent2025_check_rbac_permission($password, 'edit_core_subject', $row->specialty, $row->year, $row->semester)) {
+        http_response_code(403);
         echo json_encode(["success" => false, "message" => "Unauthorized"]);
         exit;
     }
@@ -934,6 +1020,11 @@ if ($action === 'add_link') {
     }
     
     $inserted = $db->query($db->prepare("INSERT INTO {$table_links} (subject_id, url, title, type) VALUES (%d, %s, %s, %s)", $subject_id, $url, $title, $type));
+    if ($inserted === false) {
+        http_response_code(500);
+        echo json_encode(["success" => false, "message" => "Failed to save link to database"]);
+        exit;
+    }
     
     dent2025_clear_cache();
 
@@ -955,6 +1046,7 @@ if ($action === 'delete_link') {
 
     $link = $db->get_row($db->prepare("SELECT subject_id FROM {$table_links} WHERE id = %d", $link_id));
     if (!$link) {
+        http_response_code(404);
         echo json_encode(["success" => false, "message" => "Link not found"]);
         exit;
     }
@@ -962,11 +1054,17 @@ if ($action === 'delete_link') {
     $row = $db->get_row($db->prepare("SELECT specialty, year, semester FROM {$table_subs} WHERE id = %d", $link->subject_id));
     if (!$row || (!dent2025_check_rbac_permission($password, 'edit_basic_subject', $row->specialty, $row->year, $row->semester) &&
         !dent2025_check_rbac_permission($password, 'edit_core_subject', $row->specialty, $row->year, $row->semester))) {
+        http_response_code(403);
         echo json_encode(["success" => false, "message" => "Unauthorized"]);
         exit;
     }
     
-    $db->query($db->prepare("DELETE FROM {$table_links} WHERE id = %d", $link_id));
+    $del_link_res = $db->query($db->prepare("DELETE FROM {$table_links} WHERE id = %d", $link_id));
+    if ($del_link_res === false) {
+        http_response_code(500);
+        echo json_encode(["success" => false, "message" => "Failed to delete link"]);
+        exit;
+    }
     dent2025_clear_cache();
 
     $pass_info = function_exists('dent2025_get_passkey_info') ? dent2025_get_passkey_info($password) : null;
@@ -981,6 +1079,11 @@ if ($action === 'delete_link') {
 if ($action === 'edit_link') {
     $link_id = intval($input['link_id'] ?? 0);
     $title = sanitize_text_field($input['title'] ?? '');
+    if ($link_id <= 0 || trim($title) === '') {
+        http_response_code(400);
+        echo json_encode(["success" => false, "message" => "Link ID and title are required"]);
+        exit;
+    }
     $ctx = dent2025_db();
     $db = $ctx['db'];
     $table_links = $ctx['table_links'];
@@ -988,6 +1091,7 @@ if ($action === 'edit_link') {
 
     $link = $db->get_row($db->prepare("SELECT subject_id FROM {$table_links} WHERE id = %d", $link_id));
     if (!$link) {
+        http_response_code(404);
         echo json_encode(["success" => false, "message" => "Link not found"]);
         exit;
     }
@@ -995,11 +1099,17 @@ if ($action === 'edit_link') {
     $row = $db->get_row($db->prepare("SELECT specialty, year, semester FROM {$table_subs} WHERE id = %d", $link->subject_id));
     if (!$row || (!dent2025_check_rbac_permission($password, 'edit_basic_subject', $row->specialty, $row->year, $row->semester) &&
         !dent2025_check_rbac_permission($password, 'edit_core_subject', $row->specialty, $row->year, $row->semester))) {
+        http_response_code(403);
         echo json_encode(["success" => false, "message" => "Unauthorized"]);
         exit;
     }
     
-    $db->query($db->prepare("UPDATE {$table_links} SET title = %s WHERE id = %d", $title, $link_id));
+    $upd_link_res = $db->query($db->prepare("UPDATE {$table_links} SET title = %s WHERE id = %d", $title, $link_id));
+    if ($upd_link_res === false) {
+        http_response_code(500);
+        echo json_encode(["success" => false, "message" => "Failed to update link"]);
+        exit;
+    }
     dent2025_clear_cache();
 
     $pass_info = function_exists('dent2025_get_passkey_info') ? dent2025_get_passkey_info($password) : null;

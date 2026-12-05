@@ -657,6 +657,88 @@ assert_test("Quiz score with totalQs=0 returns 0% (no division by zero)", $calc_
 assert_test("Quiz score with 8/10 returns 80%", $calc_pct(8, 10) === 80);
 
 // -----------------------------------------------------------------------------
+echo "\n13. Testing Security Hardening, Quiz Cohort RBAC & Backend Contracts...\n";
+
+// 13.1 dent2025_rbac: empty/duplicate passkeys, last-master guard, and "0" passkey
+$saved_orig_passwords = dent2025_load_passwords();
+try {
+    assert_test("Empty passkey rejected by dent2025_add_password", dent2025_add_password(['passkey' => '   ', 'label' => 'Empty'], 'Tester') === false);
+    assert_test("Duplicate passkey rejected by dent2025_add_password", dent2025_add_password(['passkey' => $master_pass, 'label' => 'Dup'], 'Tester') === false);
+
+    $singleMaster = [[
+        'id' => 'pass_only_master_test',
+        'label' => 'Single Master',
+        'passkey' => 'single_master_key_999',
+        'allowed_contexts' => ['*'],
+        'permissions' => ['manage_passwords' => true]
+    ]];
+    dent2025_save_passwords($singleMaster);
+    assert_test("Last manage_passwords key deletion blocked", dent2025_delete_password('pass_only_master_test', 'Tester') === false);
+
+    assert_test('Numeric "0" passkey can be added', dent2025_add_password(['id' => 'pass_zero_test', 'passkey' => '0', 'label' => 'Zero Key', 'allowed_contexts' => ['dentistry_3_1'], 'permissions' => ['timetable' => true]], 'Tester') === true);
+    $zeroInfo = dent2025_get_passkey_info('0', false);
+    assert_test('Numeric "0" passkey resolves via dent2025_get_passkey_info', $zeroInfo !== null && ($zeroInfo['id'] ?? '') === 'pass_zero_test');
+    assert_test('Numeric "0" passkey RBAC works in allowed cohort', dent2025_check_rbac_permission('0', 'timetable', 'dentistry', 3, 1) === true);
+} finally {
+    dent2025_save_passwords($saved_orig_passwords);
+}
+
+// 13.2 Cohort-aware Quiz RBAC helpers (backend/api_ai_exam.php)
+assert_test("ai_exam_resolve_quiz_context exists", function_exists('ai_exam_resolve_quiz_context'));
+$resolvedPreMed = ai_exam_resolve_quiz_context(['specialty' => 'pre-med', 'year' => 0, 'semester' => 1]);
+assert_test("ai_exam_resolve_quiz_context normalizes pre-med year 0 -> 1", $resolvedPreMed[0] === 'pre-med' && $resolvedPreMed[1] === 1 && $resolvedPreMed[2] === 1);
+
+$saved_orig_passwords2 = dent2025_load_passwords();
+try {
+    $scopedPasswords = $saved_orig_passwords2;
+    $scopedPasswords[] = [
+        'id' => 'pass_quiz_leader_test',
+        'label' => 'Quiz Cohort Leader',
+        'passkey' => 'quiz_leader_key_777',
+        'allowed_contexts' => ['medicine_4_2'],
+        'permissions' => ['edit_basic_subject' => true, 'delete_subject' => true]
+    ];
+    dent2025_save_passwords($scopedPasswords);
+    assert_test("Scoped quiz leader allowed in own cohort medicine_4_2", ai_exam_has_quiz_permission('quiz_leader_key_777', ['edit_basic_subject', 'manage_passwords'], 'medicine', 4, 2) === true);
+    assert_test("Scoped quiz leader denied in other cohort dentistry_3_1", ai_exam_has_quiz_permission('quiz_leader_key_777', ['edit_basic_subject', 'delete_subject', 'manage_passwords'], 'dentistry', 3, 1) === false);
+} finally {
+    dent2025_save_passwords($saved_orig_passwords2);
+}
+
+// 13.3 Analytics endpoint auth gate via isolated PHP subprocess
+$analyticsScript = base64_encode('$_SERVER["REQUEST_METHOD"]="GET"; $_GET=["action"=>"range","days"=>"7"]; include ' . var_export(realpath(__DIR__ . '/../analytics_api.php'), true) . ';');
+$analyticsOut = shell_exec("php -r \"eval(base64_decode('{$analyticsScript}'));\"");
+$analyticsJson = json_decode((string)$analyticsOut, true);
+assert_test("analytics_api.php action=range blocks unauthenticated requests", is_array($analyticsJson) && ($analyticsJson['ok'] ?? true) === false);
+
+// 13.4 Announcements sanitizer runtime check (<s> preserved + unquoted javascript: stripped)
+require_once __DIR__ . '/../announcements_api.php';
+$sanitizedStr = dent2025_sanitize_announcements_html("<s>hello</s> <a href=javascript:alert(1)>click</a>");
+assert_test("announcements_api.php allows <s> strikethrough tag", strpos($sanitizedStr, '<s>hello</s>') !== false);
+assert_test("announcements_api.php neutralizes unquoted javascript: href", stripos($sanitizedStr, 'javascript:') === false && strpos($sanitizedStr, '#blocked_') !== false);
+
+// 13.5 History snapshot excludes announcements_backup.json
+require_once __DIR__ . '/../history_helpers.php';
+$snapState = dent2025_capture_system_state();
+assert_test("History snapshot excludes announcements_backup.json", !isset($snapState['announcements']['announcements_backup.json']));
+
+// 13.6 Persistent Cache check: old cache (>180 days / >365 days) MUST be preserved unless deleted from Drive
+$testCacheFile = __DIR__ . '/../backend/gemini_keys_data/text_cache/ttl_persistent_test_id.txt';
+@mkdir(dirname($testCacheFile), 0777, true);
+$expectedCacheBody = str_repeat("Clinical dental embryology content for persistent cache check. ", 10);
+file_put_contents($testCacheFile, $expectedCacheBody);
+@touch($testCacheFile, time() - (365 * 86400));
+$ttlRes = getLocalDocumentTextCache('ttl_persistent_test_id');
+assert_test("Old cache entry (>365 days) is preserved and returned intact", $ttlRes === $expectedCacheBody && file_exists($testCacheFile));
+@unlink($testCacheFile);
+
+// 13.7 api_ai_exam.php parses JSON body action (needed for WP-Cron cron_sync) and guards scanned PDF marker
+$aiExamSrc = file_get_contents(__DIR__ . '/../backend/api_ai_exam.php');
+assert_test("api_ai_exam.php reads \$action from JSON_INPUT fallback", strpos($aiExamSrc, "\$JSON_INPUT['action']") !== false);
+assert_test("performDriveExtraction bypasses text-cache return for SCANNED_PDF_IMAGE_BASED marker", strpos($aiExamSrc, "strpos(\$cachedText, '[DOCUMENT_TYPE: SCANNED_PDF_IMAGE_BASED]') !== 0") !== false);
+assert_test("syncDriveCacheCatalog skips pruning on partial Drive scrape failure", strpos($aiExamSrc, 'partial_drive_scrape_failure') !== false);
+
+// -----------------------------------------------------------------------------
 // SUMMARY REPORT
 // -----------------------------------------------------------------------------
 echo "\n=======================================================\n";

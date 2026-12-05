@@ -7,14 +7,14 @@ if (!headers_sent()) {
     header('Content-Type: application/json; charset=UTF-8');
 
     $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
-    if (in_array($origin, ['https://dent2025.com', 'https://www.dent2025.com'], true) || (strpos($origin, 'localhost') !== false)) {
+    if (in_array($origin, ['https://dent2025.com', 'https://www.dent2025.com'], true) || preg_match('/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/', $origin)) {
         header("Access-Control-Allow-Origin: $origin");
     } else {
         header('Access-Control-Allow-Origin: https://dent2025.com');
     }
 
     header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
-    header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With');
+    header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With, X-Admin-Pass');
 }
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'OPTIONS') {
@@ -86,7 +86,7 @@ function dent_get_caller_auth_scope($pass) {
     }
     if (empty($pass)) return null;
 
-    $info = dent2025_get_passkey_info($pass);
+    $info = dent2025_get_passkey_info($pass, false);
     if (!$info) {
         if (function_exists('dent2025_record_auth_failure')) {
             dent2025_record_auth_failure();
@@ -241,6 +241,10 @@ if ($method === 'GET') {
 
     // 1B. Get all polls for admin dashboard
     if ($action === 'get_all_polls') {
+        if (!defined('LSCACHE_NO_CACHE')) {
+            define('LSCACHE_NO_CACHE', true);
+        }
+        header('Cache-Control: no-cache, no-store, must-revalidate, max-age=0');
         $pass = dent_get_auth_pass();
         $authScope = dent_get_caller_auth_scope($pass);
 
@@ -253,8 +257,12 @@ if ($method === 'GET') {
         $data = dent_load_polls_data($pollsFile);
         $list = [];
         foreach ($data['polls'] as $p) {
-            $pollContext = ($p['specialty'] ?? '') . '_' . ($p['year'] ?? 0) . '_' . ($p['semester'] ?? 1);
-            if ($authScope['is_master'] || in_array('*', $authScope['allowed_contexts'], true) || in_array($pollContext, $authScope['allowed_contexts'], true) || empty($p['year'])) {
+            $pSpec = strtolower(trim((string)($p['specialty'] ?? '')));
+            $pYear = intval($p['year'] ?? 0);
+            if ($pSpec === 'pre-med' && $pYear === 0) { $pYear = 1; }
+            $pSem = intval($p['semester'] ?? 1);
+            $pollContext = "{$pSpec}_{$pYear}_{$pSem}";
+            if ($authScope['is_master'] || in_array('*', $authScope['allowed_contexts'], true) || in_array($pollContext, $authScope['allowed_contexts'], true)) {
                 $list[] = [
                     'id' => $p['id'],
                     'question' => $p['question'],
@@ -349,7 +357,9 @@ if ($method === 'POST') {
             $poll['total_votes'] = (int)($poll['total_votes'] ?? 0) + 1;
             $poll['voter_hashes'][] = $voterHash;
 
-            dent_save_polls_data($pollsFile, $data);
+            if (!dent_save_polls_data($pollsFile, $data)) {
+                return ['code' => 500, 'payload' => ['success' => false, 'error' => 'فشل حفظ التصويت على السيرفر']];
+            }
 
             return [
                 'code' => 200,
@@ -371,6 +381,9 @@ if ($method === 'POST') {
         $pass = dent_get_auth_pass($body);
         $specialty = strtolower(trim((string)($body['specialty'] ?? 'dentistry')));
         $year = (int)($body['year'] ?? 3);
+        if ($specialty === 'pre-med' && ($year === 0 || $year === 1)) {
+            $year = 1;
+        }
         $semester = (int)($body['semester'] ?? 1);
         $authScope = dent_get_caller_auth_scope($pass);
 
@@ -446,9 +459,17 @@ if ($method === 'POST') {
                 'expires_at' => $expiresAt
             ];
 
-            dent_save_polls_data($pollsFile, $data);
+            if (!dent_save_polls_data($pollsFile, $data)) {
+                return null;
+            }
             return $data['polls'][$pollId];
         });
+
+        if (!$savedPoll) {
+            http_response_code(500);
+            echo json_encode(['success' => false, 'error' => 'فشل حفظ الاستطلاع على السيرفر'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
 
         echo json_encode([
             'success' => true,
@@ -477,13 +498,19 @@ if ($method === 'POST') {
             }
 
             $poll = $data['polls'][$pollId];
-            $pollContext = ($poll['specialty'] ?? '') . '_' . ($poll['year'] ?? 0) . '_' . ($poll['semester'] ?? 1);
+            $pSpec = strtolower(trim((string)($poll['specialty'] ?? '')));
+            $pYear = intval($poll['year'] ?? 0);
+            if ($pSpec === 'pre-med' && $pYear === 0) { $pYear = 1; }
+            $pSem = intval($poll['semester'] ?? 1);
+            $pollContext = "{$pSpec}_{$pYear}_{$pSem}";
             if (!$authScope['is_master'] && !in_array('*', $authScope['allowed_contexts'], true) && !in_array($pollContext, $authScope['allowed_contexts'], true)) {
                 return ['code' => 403, 'payload' => ['success' => false, 'error' => 'لا يمكنك حذف استطلاع تابع لدفعة أخرى']];
             }
 
             unset($data['polls'][$pollId]);
-            dent_save_polls_data($pollsFile, $data);
+            if (!dent_save_polls_data($pollsFile, $data)) {
+                return ['code' => 500, 'payload' => ['success' => false, 'error' => 'فشل حفظ التعديلات على السيرفر']];
+            }
             return ['code' => 200, 'payload' => ['success' => true, 'message' => 'تم حذف الاستطلاع بنجاح']];
         });
 
@@ -518,13 +545,25 @@ if ($method === 'POST') {
             }
 
             $poll = $data['polls'][$pollId];
-            $pollContext = ($poll['specialty'] ?? '') . '_' . ($poll['year'] ?? 0) . '_' . ($poll['semester'] ?? 1);
+            $pSpec = strtolower(trim((string)($poll['specialty'] ?? '')));
+            $pYear = intval($poll['year'] ?? 0);
+            if ($pSpec === 'pre-med' && $pYear === 0) { $pYear = 1; }
+            $pSem = intval($poll['semester'] ?? 1);
+            $pollContext = "{$pSpec}_{$pYear}_{$pSem}";
             if (!$authScope['is_master'] && !in_array('*', $authScope['allowed_contexts'], true) && !in_array($pollContext, $authScope['allowed_contexts'], true)) {
                 return ['code' => 403, 'payload' => ['success' => false, 'error' => 'لا يمكنك تعديل استطلاع تابع لدفعة أخرى']];
             }
 
             $data['polls'][$pollId]['status'] = $newStatus;
-            dent_save_polls_data($pollsFile, $data);
+            if (isset($body['duration_hours'])) {
+                $dh = (int)$body['duration_hours'];
+                $data['polls'][$pollId]['expires_at'] = ($dh > 0) ? (time() + ($dh * 3600)) : 0;
+            } elseif ($newStatus === 'published' && !empty($poll['expires_at']) && $poll['expires_at'] <= time()) {
+                $data['polls'][$pollId]['expires_at'] = time() + (24 * 3600);
+            }
+            if (!dent_save_polls_data($pollsFile, $data)) {
+                return ['code' => 500, 'payload' => ['success' => false, 'error' => 'فشل حفظ حالة الاستطلاع على السيرفر']];
+            }
             return [
                 'code' => 200,
                 'payload' => [

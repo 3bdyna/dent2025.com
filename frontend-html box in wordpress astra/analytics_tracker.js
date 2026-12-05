@@ -171,7 +171,12 @@
     }, FLUSH_MS);
 
     // Flush on hide/unload
+    var lastHideFlush = 0;
     function pageHide() {
+        var now = Date.now();
+        if (now - lastHideFlush < 1000) return;
+        lastHideFlush = now;
+        track('page_hide');
         flush();
     }
     if (document.visibilityState !== undefined && document.addEventListener) {

@@ -1,17 +1,19 @@
 <?php
 // analytics_api.php — First-party Visitor & Dwell-Time Analytics for Dent2025
 // Tracks unique visitors, arrival timestamps, device types, and exact session duration.
+date_default_timezone_set('Asia/Riyadh');
+require_once __DIR__ . '/dent2025_rbac.php';
 
 if (!headers_sent()) {
     header('Content-Type: application/json; charset=utf-8');
     $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
-    if (in_array($origin, ['https://dent2025.com', 'https://www.dent2025.com'], true) || (strpos($origin, 'localhost') !== false)) {
+    if (in_array($origin, ['https://dent2025.com', 'https://www.dent2025.com'], true) || preg_match('#^https?://(localhost|127\.0\.0\.1)(:\d+)?$#i', $origin)) {
         header("Access-Control-Allow-Origin: $origin");
     } else {
         header('Access-Control-Allow-Origin: https://dent2025.com');
     }
     header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
-    header('Access-Control-Allow-Headers: Content-Type');
+    header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Admin-Pass');
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
@@ -38,8 +40,8 @@ function dent_detect_device($ua) {
 
 if ($action === 'track') {
     $rawInput = file_get_contents('php://input');
-    if (empty($rawInput)) {
-        echo json_encode(['ok' => false, 'error' => 'empty body']);
+    if (empty($rawInput) || strlen($rawInput) > 65536) {
+        echo json_encode(['ok' => false, 'error' => empty($rawInput) ? 'empty body' : 'payload too large']);
         exit;
     }
 
@@ -52,7 +54,7 @@ if ($action === 'track') {
     $sid = preg_replace('/[^a-zA-Z0-9_\-]/', '', (string)$data['sid']);
     $anonId = preg_replace('/[^a-zA-Z0-9_\-]/', '', (string)($data['id'] ?? ''));
     $fp = preg_replace('/[^a-zA-Z0-9_\-]/', '', (string)($data['fp'] ?? ''));
-    $events = is_array($data['events'] ?? null) ? $data['events'] : [];
+    $events = is_array($data['events'] ?? null) ? array_slice($data['events'], 0, 50) : [];
 
     if (empty($sid)) {
         echo json_encode(['ok' => false, 'error' => 'missing session id']);
@@ -62,7 +64,7 @@ if ($action === 'track') {
     $ua = $_SERVER['HTTP_USER_AGENT'] ?? '';
     $device = dent_detect_device($ua);
     $country = $_SERVER['HTTP_CF_IPCOUNTRY'] ?? 'Unknown';
-    $today = gmdate('Y-m-d');
+    $today = date('Y-m-d');
     $filePath = $dataDir . '/sessions_' . $today . '.json';
 
     // Thread-safe update using file lock
@@ -89,9 +91,15 @@ if ($action === 'track') {
         ];
 
         // Process incoming events to update dwell time & visited paths
-        $nowMs = round(microtime(true) * 1000);
+        $nowMs = (int)round(microtime(true) * 1000);
+        $minValidMs = $nowMs - 86400000;
+        $maxValidMs = $nowMs + 300000;
         foreach ($events as $ev) {
+            if (!is_array($ev)) continue;
             $evTs = (is_numeric($ev['ts'] ?? null)) ? (int)$ev['ts'] : $nowMs;
+            if ($evTs < $minValidMs || $evTs > $maxValidMs) {
+                $evTs = $nowMs;
+            }
             if ($session['start_time'] === null || $evTs < $session['start_time']) {
                 $session['start_time'] = $evTs;
             }
@@ -107,8 +115,11 @@ if ($action === 'track') {
             if (!empty($ev['ctx']['specialty'])) {
                 $session['specialty'] = substr((string)$ev['ctx']['specialty'], 0, 30);
             }
-            if (!empty($ev['ctx']['year'])) {
+            if (isset($ev['ctx']['year']) && $ev['ctx']['year'] !== '') {
                 $session['year'] = (int)$ev['ctx']['year'];
+            }
+            if (isset($ev['ctx']['semester']) && $ev['ctx']['semester'] !== '') {
+                $session['semester'] = (int)$ev['ctx']['semester'];
             }
         }
 
@@ -135,13 +146,51 @@ if ($action === 'track') {
     exit;
 }
 
+function dent_analytics_require_admin() {
+    if (php_sapi_name() === 'cli' && defined('DENT2025_TEST_MODE')) {
+        return true;
+    }
+    if (function_exists('dent2025_is_ip_locked_out') && dent2025_is_ip_locked_out()) {
+        http_response_code(429);
+        echo json_encode(['ok' => false, 'success' => false, 'locked' => true, 'error' => 'Too Many Requests']);
+        exit;
+    }
+    $pass = $_SERVER['HTTP_X_ADMIN_PASS'] ?? ($_GET['password'] ?? ($_POST['password'] ?? ''));
+    if ($pass === '' && !empty($_SERVER['HTTP_AUTHORIZATION'])) {
+        $pass = trim(str_replace('Bearer ', '', (string)$_SERVER['HTTP_AUTHORIZATION']));
+    }
+    if (!dent2025_check_rbac_permission((string)$pass, 'manage_passwords')) {
+        http_response_code(403);
+        echo json_encode(['ok' => false, 'success' => false, 'error' => 'Unauthorized: manage_passwords permission required']);
+        exit;
+    }
+    return true;
+}
+
 if ($action === 'range' || $action === 'report_range') {
+    dent_analytics_require_admin();
+    header('Cache-Control: no-cache, no-store, must-revalidate, max-age=0');
+
     $days = max(1, min(180, (int)($_GET['days'] ?? 14)));
     $startDateStr = preg_replace('/[^0-9\-]/', '', (string)($_GET['start'] ?? ''));
-    $endDateStr = preg_replace('/[^0-9\-]/', '', (string)($_GET['end'] ?? gmdate('Y-m-d')));
+    $endDateStr = preg_replace('/[^0-9\-]/', '', (string)($_GET['end'] ?? date('Y-m-d')));
+    $filterSpec = strtolower(trim((string)($_GET['specialty'] ?? '')));
+    $filterYear = (isset($_GET['year']) && $_GET['year'] !== '' && $_GET['year'] !== 'all') ? (int)$_GET['year'] : null;
+    if ($filterSpec === 'all') $filterSpec = '';
 
-    $endTs = !empty($endDateStr) ? strtotime($endDateStr . ' 12:00:00 UTC') : time();
-    $startTs = !empty($startDateStr) ? strtotime($startDateStr . ' 12:00:00 UTC') : ($endTs - (($days - 1) * 86400));
+    $parsedEnd = ($endDateStr !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $endDateStr)) ? strtotime($endDateStr . ' 12:00:00 Asia/Riyadh') : false;
+    $endTs = ($parsedEnd !== false) ? $parsedEnd : strtotime(date('Y-m-d') . ' 12:00:00 Asia/Riyadh');
+
+    $parsedStart = ($startDateStr !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $startDateStr)) ? strtotime($startDateStr . ' 12:00:00 Asia/Riyadh') : false;
+    $startTs = ($parsedStart !== false) ? $parsedStart : ($endTs - (($days - 1) * 86400));
+
+    // Bound date span to at most 366 days to prevent CPU/I/O DoS
+    if ($startTs > $endTs) {
+        $startTs = $endTs;
+    }
+    if (($endTs - $startTs) > (366 * 86400)) {
+        $startTs = $endTs - (365 * 86400);
+    }
 
     // Load Cloudflare historical data if available (covers pre-telemetry period prior to Oct 27)
     $cfHistory = [];
@@ -164,13 +213,13 @@ if ($action === 'range' || $action === 'report_range') {
     $results = [];
     $totalStudentsSum = 0;
     $peakStudents = 0;
-    $totalDwellSecSum = 0;
-    $daysWithDwell = 0;
+    $totalDwellSecWeighted = 0;
+    $totalValidSessions = 0;
 
     for ($t = $endTs; $t >= $startTs; $t -= 86400) {
-        $curDate = gmdate('Y-m-d', $t);
+        $curDate = date('Y-m-d', $t);
         $curFile = $dataDir . '/sessions_' . $curDate . '.json';
-        $dayEn = gmdate('l', $t);
+        $dayEn = date('l', $t);
         $dayAr = $arabicDays[$dayEn] ?? $dayEn;
 
         if (file_exists($curFile)) {
@@ -193,6 +242,19 @@ if ($action === 'range' || $action === 'report_range') {
                     }
                 }
 
+                if ($filterSpec !== '') {
+                    $sSpec = strtolower(trim((string)($s['specialty'] ?? '')));
+                    if ($sSpec !== $filterSpec) continue;
+                    if ($filterYear !== null) {
+                        $sYear = isset($s['year']) ? (int)$s['year'] : null;
+                        if ($filterSpec === 'pre-med') {
+                            if ($sYear !== 0 && $sYear !== 1) continue;
+                        } elseif ($sYear !== $filterYear) {
+                            continue;
+                        }
+                    }
+                }
+
                 $uid = $s['anon_id'] ?: $s['sid'];
                 $uniqueUsers[$uid] = true;
 
@@ -210,10 +272,8 @@ if ($action === 'range' || $action === 'report_range') {
             if ($studentCount > $peakStudents) {
                 $peakStudents = $studentCount;
             }
-            if ($studentCount > 0) {
-                $totalDwellSecSum += $avgDuration;
-                $daysWithDwell++;
-            }
+            $totalDwellSecWeighted += $totalDur;
+            $totalValidSessions += $validSessions;
 
             $results[] = [
                 'date' => $curDate,
@@ -224,8 +284,8 @@ if ($action === 'range' || $action === 'report_range') {
                 'average_time_formatted' => $avgFormatted,
                 'source' => 'telemetry'
             ];
-        } elseif (isset($cfHistory[$curDate])) {
-            // Tier 2: Cloudflare historical dataset
+        } elseif ($filterSpec === '' && isset($cfHistory[$curDate])) {
+            // Tier 2: Cloudflare historical dataset (global only)
             $cf = $cfHistory[$curDate];
             $studentCount = (int)($cf['estimated_students'] ?? $cf['cf_visits'] ?? 0);
             $totalStudentsSum += $studentCount;
@@ -257,12 +317,13 @@ if ($action === 'range' || $action === 'report_range') {
         }
     }
 
-    $overallAvgDwellSec = $daysWithDwell > 0 ? round($totalDwellSecSum / $daysWithDwell) : 0;
+    $overallAvgDwellSec = $totalValidSessions > 0 ? round($totalDwellSecWeighted / $totalValidSessions) : 0;
     $overallAvgDwellFormatted = $overallAvgDwellSec >= 60 ? floor($overallAvgDwellSec / 60) . 'm ' . ($overallAvgDwellSec % 60) . 's' : $overallAvgDwellSec . 's';
 
     echo json_encode([
         'ok' => true,
         'days' => count($results),
+        'filtered_track' => $filterSpec !== '' ? ['specialty' => $filterSpec, 'year' => $filterYear] : null,
         'summary' => [
             'today_students' => $results[0]['verified_students'] ?? 0,
             'peak_students' => $peakStudents,
@@ -275,7 +336,10 @@ if ($action === 'range' || $action === 'report_range') {
 }
 
 if ($action === 'report') {
-    $date = preg_replace('/[^0-9\-]/', '', (string)($_GET['date'] ?? gmdate('Y-m-d')));
+    dent_analytics_require_admin();
+    header('Cache-Control: no-cache, no-store, must-revalidate, max-age=0');
+
+    $date = preg_replace('/[^0-9\-]/', '', (string)($_GET['date'] ?? date('Y-m-d')));
     $filePath = $dataDir . '/sessions_' . $date . '.json';
     
     $sessions = [];

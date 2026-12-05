@@ -1,6 +1,7 @@
 <?php
 // schedule_backend.php
 // New backend for the semester timeline schedule.
+date_default_timezone_set('Asia/Riyadh');
 require_once __DIR__ . '/dent2025_rbac.php';
 require_once __DIR__ . '/history_helpers.php';
 
@@ -20,7 +21,7 @@ if ($method === 'GET' && !$has_auth && !$is_nocache) {
 }
 
 $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
-if (in_array($origin, ['https://dent2025.com', 'https://www.dent2025.com'], true) || (strpos($origin, 'localhost') !== false)) {
+if (in_array($origin, ['https://dent2025.com', 'https://www.dent2025.com'], true) || preg_match('/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/', $origin)) {
     header("Access-Control-Allow-Origin: $origin");
 } else {
     header('Access-Control-Allow-Origin: https://dent2025.com');
@@ -47,9 +48,13 @@ if (!function_exists('dent2025_parse_schedule_id')) {
                 'pre', 'pre-med' => 'pre-med',
                 default => $m[1]
             };
+            $parsedYear = intval($m[2]);
+            if ($specialty === 'pre-med' && $parsedYear === 0) {
+                $parsedYear = 1;
+            }
             return [
                 'specialty' => $specialty,
-                'year' => intval($m[2]),
+                'year' => $parsedYear,
                 'semester' => intval($m[3])
             ];
         }
@@ -127,7 +132,13 @@ function dent2025_delete_schedule_event($deleteId, $dataFile, $globalFile, $pass
         }
     }
     
-    $pass_info = function_exists('dent2025_get_passkey_info') ? dent2025_get_passkey_info($password) : null;
+    if (!$deleted) {
+        http_response_code(404);
+        echo json_encode(['success' => false, 'message' => 'الحدث غير موجود (Event not found)']);
+        exit;
+    }
+
+    $pass_info = function_exists('dent2025_get_passkey_info') ? dent2025_get_passkey_info($password, false) : null;
     if (function_exists('dent2025_record_audit_event')) {
         dent2025_record_audit_event('events', 'delete', 'حذف حدث من التقويم ID: ' . $deleteId, $pass_info['label'] ?? '');
     }
@@ -232,7 +243,7 @@ if ($method === 'GET') {
     
     // Sort events by date ascending
     usort($mergedData, function($a, $b) {
-        return strtotime($a['date']) - strtotime($b['date']);
+        return (strtotime($a['date'] ?? '') ?: 0) <=> (strtotime($b['date'] ?? '') ?: 0);
     });
     
     echo json_encode(['success' => true, 'data' => $mergedData]);
@@ -270,6 +281,9 @@ if ($method === 'POST' || $method === 'DELETE') {
                 $year = $parsed['year'];
                 $semester = $parsed['semester'];
             }
+        }
+        if (strtolower(trim((string)$specialty)) === 'pre-med' && ($year === 0 || $year === 1)) {
+            $year = 1;
         }
 
         $is_auth = dent2025_check_rbac_permission($password, 'semester_events', $specialty, $year, $semester) ||
@@ -310,6 +324,11 @@ if ($method === 'POST') {
         echo json_encode(['success' => false, 'message' => 'العنوان وتاريخ البداية مطلوبان (Title and start date are required)']);
         exit;
     }
+    if ($endDate !== null && $endDate < $date) {
+        http_response_code(400);
+        echo json_encode(['success' => false, 'message' => 'تاريخ النهاية يجب أن يكون بعد أو يساوي تاريخ البداية']);
+        exit;
+    }
 
     if ($action === 'edit') {
         $editId = trim($input['id'] ?? '');
@@ -319,10 +338,86 @@ if ($method === 'POST') {
             exit;
         }
 
-        $found = false;
-        $targetFileToSave = $dataFile;
+        $origScheduleIdRaw = isset($input['original_schedule_id']) ? preg_replace('/[^a-zA-Z0-9_-]/', '', (string)$input['original_schedule_id']) : null;
+        $origFile = $dataFile;
+        if ($origScheduleIdRaw !== null) {
+            if ($origScheduleIdRaw === '' || $origScheduleIdRaw === 'global' || $origScheduleIdRaw === 'global_only') {
+                $origFile = $globalFile;
+            } else {
+                $origFile = __DIR__ . "/schedule_events_{$origScheduleIdRaw}.json";
+            }
+        }
 
-        if (file_exists($dataFile)) {
+        $found = false;
+        $updatedEvent = null;
+
+        if ($origFile !== $dataFile) {
+            if ($origFile === $globalFile) {
+                $hasOrigAuth = dent2025_check_rbac_permission($password, 'global_events');
+            } else {
+                $origParsed = dent2025_parse_schedule_id($origScheduleIdRaw);
+                $hasOrigAuth = ($origParsed && dent2025_check_rbac_permission($password, 'semester_events', $origParsed['specialty'], $origParsed['year'], $origParsed['semester'])) ||
+                               dent2025_check_rbac_permission($password, 'global_events');
+            }
+            if (!$hasOrigAuth) {
+                http_response_code(403);
+                echo json_encode(['success' => false, 'message' => 'Unauthorized to move event from original scope']);
+                exit;
+            }
+
+            if (file_exists($origFile)) {
+                $origData = json_decode(file_get_contents($origFile), true) ?: [];
+                foreach ($origData as $k => $ev) {
+                    if (($ev['id'] ?? '') === $editId) {
+                        $found = true;
+                        unset($origData[$k]);
+                        break;
+                    }
+                }
+                if ($found) {
+                    $origData = array_values($origData);
+                    if (!dent2025_safe_atomic_save_json($origFile, $origData)) {
+                        http_response_code(500);
+                        echo json_encode(['success' => false, 'message' => 'فشل حذف الحدث من النطاق السابق على السيرفر.']);
+                        exit;
+                    }
+
+                    $updatedEvent = [
+                        'id' => $editId,
+                        'date' => $date,
+                        'hijri' => $hijri,
+                        'title' => $title,
+                        'type' => $type,
+                        'schedule_id' => $is_global ? 'global' : ($scheduleId ?: 'global'),
+                        'is_global' => $is_global
+                    ];
+                    if ($typeLabel !== null) {
+                        $updatedEvent['type_label'] = $typeLabel;
+                    }
+                    if ($endDate !== null) {
+                        $updatedEvent['end_date'] = $endDate;
+                    }
+                    if (!$is_global) {
+                        $updatedEvent['specialty'] = $specialty ?? ($input['specialty'] ?? null);
+                        $updatedEvent['year'] = isset($year) ? $year : (isset($input['year']) ? intval($input['year']) : null);
+                        $updatedEvent['semester'] = isset($semester) ? $semester : (isset($input['semester']) ? intval($input['semester']) : null);
+                    }
+
+                    $destData = file_exists($dataFile) ? (json_decode(file_get_contents($dataFile), true) ?: []) : [];
+                    $destData = array_values(array_filter($destData, function($ev) use ($editId) {
+                        return ($ev['id'] ?? '') !== $editId;
+                    }));
+                    $destData[] = $updatedEvent;
+                    if (!dent2025_safe_atomic_save_json($dataFile, $destData)) {
+                        http_response_code(500);
+                        echo json_encode(['success' => false, 'message' => 'فشل حفظ الحدث في النطاق الجديد على السيرفر.']);
+                        exit;
+                    }
+                }
+            }
+        }
+
+        if (!$found && file_exists($dataFile)) {
             $data = json_decode(file_get_contents($dataFile), true) ?: [];
             foreach ($data as $key => $ev) {
                 if (($ev['id'] ?? '') === $editId) {
@@ -387,6 +482,8 @@ if ($method === 'POST') {
                         if ($endDate !== null) {
                             $updatedEvent['end_date'] = $endDate;
                         }
+                        $updatedEvent['schedule_id'] = 'global';
+                        $updatedEvent['is_global'] = true;
                         $gData[$key] = $updatedEvent;
                         $found = true;
                         break;
@@ -408,7 +505,7 @@ if ($method === 'POST') {
             exit;
         }
 
-        $pass_info = function_exists('dent2025_get_passkey_info') ? dent2025_get_passkey_info($password) : null;
+        $pass_info = function_exists('dent2025_get_passkey_info') ? dent2025_get_passkey_info($password, false) : null;
         if (function_exists('dent2025_record_audit_event')) {
             dent2025_record_audit_event('events', 'edit', 'تعديل حدث بالتقويم: ' . $title, $pass_info['label'] ?? '', null, $updatedEvent ?? null);
         }

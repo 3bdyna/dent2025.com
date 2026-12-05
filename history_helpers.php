@@ -165,6 +165,7 @@ if (!function_exists('dent2025_capture_system_state')) {
             if ($files) {
                 foreach ($files as $file) {
                     $basename = basename($file);
+                    if ($basename === 'announcements_backup.json') continue;
                     $content = @file_get_contents($file);
                     $state['announcements'][$basename] = $content ? (json_decode($content, true) ?: []) : [];
                 }
@@ -219,7 +220,7 @@ if (!function_exists('dent2025_record_audit_event')) {
         $snapshots_dir = $history_dir . '/snapshots';
 
         $timestamp = time();
-        $micro = sprintf("%04d", rand(0, 9999));
+        $micro = sprintf("%04d", random_int(0, 9999));
         $snapshot_id = "snap_{$timestamp}_{$micro}";
         $audit_id = "audit_{$timestamp}_{$micro}";
 

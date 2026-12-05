@@ -36,12 +36,16 @@ if (!function_exists('dent2025_save_passwords')) {
             return false;
         }
         $json_file = __DIR__ . '/dent2025_passwords.json';
-        $json_content = json_encode($passwords_array, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-        if ($json_content === false) {
-            return false;
+        if (function_exists('dent2025_safe_atomic_save_json')) {
+            $result = dent2025_safe_atomic_save_json($json_file, $passwords_array);
+        } else {
+            $json_content = json_encode($passwords_array, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            if ($json_content === false) {
+                return false;
+            }
+            $result = file_put_contents($json_file, $json_content, LOCK_EX) !== false;
         }
-        $result = file_put_contents($json_file, $json_content, LOCK_EX);
-        if ($result !== false) {
+        if ($result) {
             dent2025_load_passwords(true);
             return true;
         }
@@ -55,7 +59,7 @@ if (!function_exists('dent2025_add_password')) {
      * @param array $entry
      * @return bool Success status
      */
-    function dent2025_add_password($entry) {
+    function dent2025_add_password($entry, $actor_label = '') {
         if (!is_array($entry)) {
             return false;
         }
@@ -65,7 +69,11 @@ if (!function_exists('dent2025_add_password')) {
         if (!isset($entry['label'])) {
             $entry['label'] = 'New Passkey';
         }
-        if (!isset($entry['passkey'])) {
+        if (!isset($entry['passkey']) || !is_string($entry['passkey'])) {
+            return false;
+        }
+        $entry['passkey'] = trim($entry['passkey']);
+        if ($entry['passkey'] === '') {
             return false;
         }
         if (!isset($entry['allowed_contexts']) || !is_array($entry['allowed_contexts'])) {
@@ -76,10 +84,15 @@ if (!function_exists('dent2025_add_password')) {
         }
 
         $passwords = dent2025_load_passwords();
+        foreach ($passwords as $existing) {
+            if (isset($existing['passkey']) && is_string($existing['passkey']) && hash_equals(trim($existing['passkey']), $entry['passkey'])) {
+                return false; // Duplicate passkey would shadow or conflict
+            }
+        }
         $passwords[] = $entry;
         $res = dent2025_save_passwords($passwords);
         if ($res && function_exists('dent2025_record_audit_event')) {
-            dent2025_record_audit_event('passkeys', 'add', 'إضافة كلمة مرور جديدة: ' . ($entry['label'] ?? ''), 'إدارة الصلاحيات');
+            dent2025_record_audit_event('passkeys', 'add', 'إضافة كلمة مرور جديدة: ' . ($entry['label'] ?? ''), $actor_label ?: 'إدارة الصلاحيات');
         }
         return $res;
     }
@@ -92,11 +105,25 @@ if (!function_exists('dent2025_update_password')) {
      * @param array $updates
      * @return bool Success status
      */
-    function dent2025_update_password($id, $updates) {
+    function dent2025_update_password($id, $updates, $actor_label = '') {
         if (empty($id) || !is_array($updates)) {
             return false;
         }
         $passwords = dent2025_load_passwords();
+        if (isset($updates['passkey'])) {
+            if (!is_string($updates['passkey'])) {
+                return false;
+            }
+            $updates['passkey'] = trim($updates['passkey']);
+            if ($updates['passkey'] === '') {
+                return false;
+            }
+            foreach ($passwords as $other) {
+                if (($other['id'] ?? '') !== $id && isset($other['passkey']) && is_string($other['passkey']) && hash_equals(trim($other['passkey']), $updates['passkey'])) {
+                    return false; // Duplicate passkey on another entry
+                }
+            }
+        }
         $found = false;
         foreach ($passwords as $index => $entry) {
             if (isset($entry['id']) && $entry['id'] === $id) {
@@ -112,7 +139,7 @@ if (!function_exists('dent2025_update_password')) {
         }
         $res = dent2025_save_passwords($passwords);
         if ($res && function_exists('dent2025_record_audit_event')) {
-            dent2025_record_audit_event('passkeys', 'edit', 'تعديل كلمة مرور / صلاحيات ID: ' . $id, 'إدارة الصلاحيات');
+            dent2025_record_audit_event('passkeys', 'edit', 'تعديل كلمة مرور / صلاحيات ID: ' . $id, $actor_label ?: 'إدارة الصلاحيات');
         }
         return $res;
     }
@@ -124,12 +151,25 @@ if (!function_exists('dent2025_delete_password')) {
      * @param string $id
      * @return bool Success status
      */
-    function dent2025_delete_password($id) {
+    function dent2025_delete_password($id, $actor_label = '') {
         if (empty($id)) {
             return false;
         }
         $passwords = dent2025_load_passwords();
         $initial_count = count($passwords);
+        $target_is_master = false;
+        $remaining_masters = 0;
+        foreach ($passwords as $entry) {
+            $is_master = !empty($entry['permissions']['manage_passwords']);
+            if (isset($entry['id']) && $entry['id'] === $id) {
+                $target_is_master = $is_master;
+            } elseif ($is_master) {
+                $remaining_masters++;
+            }
+        }
+        if ($target_is_master && $remaining_masters < 1) {
+            return false; // Refuse deleting the last Master key to prevent lockout
+        }
         $filtered = array_filter($passwords, function($entry) use ($id) {
             return !isset($entry['id']) || $entry['id'] !== $id;
         });
@@ -139,7 +179,7 @@ if (!function_exists('dent2025_delete_password')) {
         }
         $res = dent2025_save_passwords($filtered);
         if ($res && function_exists('dent2025_record_audit_event')) {
-            dent2025_record_audit_event('passkeys', 'delete', 'حذف كلمة مرور ID: ' . $id, 'إدارة الصلاحيات');
+            dent2025_record_audit_event('passkeys', 'delete', 'حذف كلمة مرور ID: ' . $id, $actor_label ?: 'إدارة الصلاحيات');
         }
         return $res;
     }
@@ -152,10 +192,10 @@ if (!function_exists('dent2025_get_passkey_info')) {
      * @return array|null Returns entry array (id, label, passkey, allowed_contexts, permissions) or null if not found
      */
     function dent2025_get_passkey_info($passkey, $enforce_rate_limit = true) {
-        if (empty($passkey) || !is_string($passkey)) {
+        if (!is_string($passkey) || trim($passkey) === '') {
             return null;
         }
-        $rate_guard = $enforce_rate_limit && (php_sapi_name() !== 'cli');
+        $rate_guard = $enforce_rate_limit && (php_sapi_name() !== 'cli' || !empty($_SERVER['REMOTE_ADDR']) || !empty($_SERVER['HTTP_CF_CONNECTING_IP']));
         if ($rate_guard && function_exists('dent2025_is_ip_locked_out') && dent2025_is_ip_locked_out()) {
             return null;
         }
@@ -196,14 +236,15 @@ if (!function_exists('dent2025_check_rbac_permission')) {
      * @return bool
      */
     function dent2025_check_rbac_permission($passkey, $required_perm, $specialty = null, $year = null, $semester = null) {
-        if (function_exists('dent2025_is_ip_locked_out') && dent2025_is_ip_locked_out()) {
+        $rate_guard = (php_sapi_name() !== 'cli' || !empty($_SERVER['REMOTE_ADDR']) || !empty($_SERVER['HTTP_CF_CONNECTING_IP']));
+        if ($rate_guard && function_exists('dent2025_is_ip_locked_out') && dent2025_is_ip_locked_out()) {
             return false;
         }
 
         $entry = dent2025_get_passkey_info($passkey, false);
         if (!$entry) {
             static $last_failed_passkey = null;
-            if ($last_failed_passkey !== $passkey && !empty($passkey) && function_exists('dent2025_record_auth_failure')) {
+            if ($rate_guard && $last_failed_passkey !== $passkey && is_string($passkey) && trim($passkey) !== '' && function_exists('dent2025_record_auth_failure')) {
                 $last_failed_passkey = $passkey;
                 dent2025_record_auth_failure();
             }
@@ -535,7 +576,7 @@ if (!function_exists('dent2025_record_auth_failure')) {
                 'locked' => false,
                 'remaining_attempts' => $remaining,
                 'retry_after' => 0,
-                'message' => "رمز PIN غير صحيح. لديك {$rem_text} قبل حظر الدخول مؤقتاً."
+                'message' => "رمز الدخول غير صحيح. لديك {$rem_text} قبل حظر الدخول مؤقتاً."
             ];
         });
 

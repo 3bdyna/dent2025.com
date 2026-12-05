@@ -8,14 +8,19 @@ if (!headers_sent()) {
     header('Content-Type: application/json');
 
     $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
-    if (in_array($origin, ['https://dent2025.com', 'https://www.dent2025.com'], true) || (strpos($origin, 'localhost') !== false)) {
+    if (in_array($origin, ['https://dent2025.com', 'https://www.dent2025.com'], true) || preg_match('/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/', $origin)) {
         header("Access-Control-Allow-Origin: $origin");
     } else {
         header('Access-Control-Allow-Origin: https://dent2025.com');
     }
 
-    header('Access-Control-Allow-Methods: GET, POST, DELETE');
-    header('Access-Control-Allow-Headers: Content-Type');
+    header('Access-Control-Allow-Methods: GET, POST, DELETE, OPTIONS');
+    header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With, X-Admin-Pass');
+}
+
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'OPTIONS') {
+    http_response_code(204);
+    exit;
 }
 
 $dataDir = __DIR__ . '/announcements_data';
@@ -36,9 +41,9 @@ function dent2025_sanitize_announcements_html($html) {
     // Strip full script and style blocks including their contents
     $clean = preg_replace('#<script\b[^>]*>(.*?)</script>#is', '', $html);
     $clean = preg_replace('#<style\b[^>]*>(.*?)</style>#is', '', $clean);
-    $allowed_tags = '<b><strong><i><em><u><p><br><ul><ol><li><span><font><div><a><h1><h2><h3><h4><h5><h6><blockquote><hr>';
+    $allowed_tags = '<b><strong><i><em><u><s><p><br><ul><ol><li><span><font><div><a><h1><h2><h3><h4><h5><h6><blockquote><hr>';
     $clean = strip_tags($clean, $allowed_tags);
-    $clean = preg_replace('/href\s*=\s*["\']\s*(javascript|vbscript|data):/i', 'href="#blocked_', $clean);
+    $clean = preg_replace('/href\s*=\s*(?:["\']\s*)?(javascript|vbscript|data):/i', 'href="#blocked_', $clean);
     $clean = preg_replace('/\s*on[a-z]+\s*=\s*("[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $clean);
     $clean = preg_replace_callback('/style\s*=\s*(["\'])(.*?)\1/i', function($m) {
         $style = $m[2];
@@ -109,6 +114,12 @@ if ($method === 'GET') {
 
 // 2. POST: Update the announcement content, Bulk Actions, Undo
 if ($method === 'POST') {
+    if (!defined('LSCACHE_NO_CACHE')) {
+        define('LSCACHE_NO_CACHE', true);
+    }
+    if (!headers_sent()) {
+        header('Cache-Control: no-cache, no-store, must-revalidate, max-age=0');
+    }
     $input = json_decode(file_get_contents('php://input'), true) ?: [];
     $password = $input['password'] ?? '';
     $action = $input['action'] ?? 'update';
@@ -131,23 +142,29 @@ if ($method === 'POST') {
             exit;
         }
         if (!file_exists($backupFile)) {
+            http_response_code(404);
             echo json_encode(['success' => false, 'message' => 'No undo history available.']);
             exit;
         }
         $backup = json_decode(file_get_contents($backupFile), true);
-        // Clear current directory
+        if (!is_array($backup) || empty($backup)) {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'message' => 'Backup data is empty or corrupted.']);
+            exit;
+        }
+        // Clear current directory only after backup validation succeeds
         $files = glob("{$dataDir}/announcements_*.json");
-        foreach ($files as $file) { unlink($file); }
+        foreach ($files as $file) { @unlink($file); }
         // Restore from backup
         foreach ($backup as $basename => $content) {
-            $parsed = json_decode($content, true);
+            $parsed = is_string($content) ? json_decode($content, true) : (is_array($content) ? $content : null);
             if ($parsed !== null) {
-                dent2025_safe_atomic_save_json("{$dataDir}/{$basename}", $parsed);
+                dent2025_safe_atomic_save_json("{$dataDir}/" . basename($basename), $parsed);
             }
         }
-        $pass_info = function_exists('dent2025_get_passkey_info') ? dent2025_get_passkey_info($password) : null;
+        $pass_info = function_exists('dent2025_get_passkey_info') ? dent2025_get_passkey_info($password, false) : null;
         if (function_exists('dent2025_record_audit_event')) {
-            dent2025_record_audit_event('announcements', 'bulk_update', 'التراجع عن تعديلات الإعلانات واستعادتها من التخزين التلقائي', $pass_info['label'] ?? '');
+            dent2025_record_audit_event('announcements', 'rollback', 'التراجع عن تعديلات الإعلانات واستعادتها من التخزين التلقائي', $pass_info['label'] ?? '');
         }
         echo json_encode(['success' => true, 'message' => 'Undo successful!']);
         exit;
@@ -163,9 +180,13 @@ if ($method === 'POST') {
         $files = glob("{$dataDir}/announcements_*.json");
         foreach ($files as $file) {
             $data = ['content' => '', 'last_updated' => time()];
-            dent2025_safe_atomic_save_json($file, $data);
+            if (!dent2025_safe_atomic_save_json($file, $data)) {
+                http_response_code(500);
+                echo json_encode(['success' => false, 'message' => 'Failed to clear announcements storage.']);
+                exit;
+            }
         }
-        $pass_info = function_exists('dent2025_get_passkey_info') ? dent2025_get_passkey_info($password) : null;
+        $pass_info = function_exists('dent2025_get_passkey_info') ? dent2025_get_passkey_info($password, false) : null;
         if (function_exists('dent2025_record_audit_event')) {
             dent2025_record_audit_event('announcements', 'bulk_clear', 'مسح جميع الإعلانات والمهام الكلية', $pass_info['label'] ?? '');
         }
@@ -175,23 +196,26 @@ if ($method === 'POST') {
 
     if ($action === 'bulk_update') {
         $contexts = $input['contexts'] ?? [];
-        if (empty($contexts)) {
+        if (!is_array($contexts) || empty($contexts)) {
             if (!dent2025_check_rbac_permission($password, 'global_announcements')) {
                 http_response_code(403);
                 echo json_encode(['success' => false, 'message' => 'Unauthorized: global_announcements permission required.']);
                 exit;
             }
-        } else {
-            foreach ($contexts as $ctx) {
-                $s = $ctx['specialty'] ?? null;
-                $y = isset($ctx['year']) ? intval($ctx['year']) : null;
-                $sem = isset($ctx['semester']) ? intval($ctx['semester']) : null;
-                if (!dent2025_check_rbac_permission($password, 'semester_announcements', $s, $y, $sem) &&
-                    !dent2025_check_rbac_permission($password, 'global_announcements')) {
-                    http_response_code(403);
-                    echo json_encode(['success' => false, 'message' => 'Unauthorized for target context']);
-                    exit;
-                }
+            http_response_code(400);
+            echo json_encode(['success' => false, 'message' => 'Target contexts list cannot be empty.']);
+            exit;
+        }
+        foreach ($contexts as $ctx) {
+            $s = $ctx['specialty'] ?? null;
+            $y = isset($ctx['year']) ? intval($ctx['year']) : null;
+            if (strtolower(trim((string)$s)) === 'pre-med' && ($y === 0 || $y === 1)) { $y = 1; }
+            $sem = isset($ctx['semester']) ? intval($ctx['semester']) : null;
+            if (!dent2025_check_rbac_permission($password, 'semester_announcements', $s, $y, $sem) &&
+                !dent2025_check_rbac_permission($password, 'global_announcements')) {
+                http_response_code(403);
+                echo json_encode(['success' => false, 'message' => 'Unauthorized for target context']);
+                exit;
             }
         }
 
@@ -201,13 +225,18 @@ if ($method === 'POST') {
             $s = dent_announcement_specialty($ctx['specialty'] ?? '');
             if ($s === '') continue;
             $y = intval($ctx['year'] ?? 0);
+            if ($s === 'pre-med' && ($y === 0 || $y === 1)) { $y = 1; }
             $sem = intval($ctx['semester'] ?? 0);
             $filename = "{$dataDir}/announcements_{$s}_{$y}_{$sem}.json";
             
             $data = ['content' => $content, 'last_updated' => time()];
-            dent2025_safe_atomic_save_json($filename, $data);
+            if (!dent2025_safe_atomic_save_json($filename, $data)) {
+                http_response_code(500);
+                echo json_encode(['success' => false, 'message' => 'Failed to save bulk announcements.']);
+                exit;
+            }
         }
-        $pass_info = function_exists('dent2025_get_passkey_info') ? dent2025_get_passkey_info($password) : null;
+        $pass_info = function_exists('dent2025_get_passkey_info') ? dent2025_get_passkey_info($password, false) : null;
         if (function_exists('dent2025_record_audit_event')) {
             dent2025_record_audit_event('announcements', 'bulk_update', 'تحديث جماعي للإعلانات والمهام', $pass_info['label'] ?? '');
         }
@@ -218,10 +247,11 @@ if ($method === 'POST') {
     if ($action === 'update') {
         $specialty = dent_announcement_specialty($input['specialty'] ?? '');
         $year = isset($input['year']) ? intval($input['year']) : 0;
+        if ($specialty === 'pre-med' && ($year === 0 || $year === 1)) { $year = 1; }
         $semester = isset($input['semester']) ? intval($input['semester']) : 0;
 
         if ($specialty === '') {
-            http_response_code(403);
+            http_response_code(400);
             echo json_encode(['success' => false, 'message' => 'Invalid specialty.']);
             exit;
         }
@@ -235,7 +265,7 @@ if ($method === 'POST') {
 
         if (!$is_auth) {
             http_response_code(403);
-            echo json_encode(['success' => false, 'message' => 'Wrong Admin Password!']);
+            echo json_encode(['success' => false, 'message' => 'Unauthorized: Insufficient announcements permission for this cohort.']);
             exit;
         }
 
@@ -243,8 +273,12 @@ if ($method === 'POST') {
         $filename = "{$dataDir}/announcements_{$specialty}_{$year}_{$semester}.json";
         $content = dent2025_sanitize_announcements_html($input['content'] ?? '');
         $data = ['content' => $content, 'last_updated' => time()];
-        dent2025_safe_atomic_save_json($filename, $data);
-        $pass_info = function_exists('dent2025_get_passkey_info') ? dent2025_get_passkey_info($password) : null;
+        if (!dent2025_safe_atomic_save_json($filename, $data)) {
+            http_response_code(500);
+            echo json_encode(['success' => false, 'message' => 'Failed to save announcement on server.']);
+            exit;
+        }
+        $pass_info = function_exists('dent2025_get_passkey_info') ? dent2025_get_passkey_info($password, false) : null;
         if (function_exists('dent2025_record_audit_event')) {
             dent2025_record_audit_event('announcements', 'edit', "تحديث إعلان الفئة: {$specialty} y{$year} s{$semester}", $pass_info['label'] ?? '');
         }
