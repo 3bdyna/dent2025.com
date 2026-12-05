@@ -22,9 +22,9 @@ if (file_exists(__DIR__ . '/../history_helpers.php')) {
     require_once __DIR__ . '/../history_helpers.php';
 }
 
-$action = $_GET['action'] ?? '';
 $RAW_INPUT = file_get_contents('php://input');
 $JSON_INPUT = json_decode($RAW_INPUT, true) ?: [];
+$action = $_GET['action'] ?? ($_POST['action'] ?? ($JSON_INPUT['action'] ?? ''));
 
 /**
  * Read the admin passkey from request body, POST, GET, or X-Admin-Pass header.
@@ -45,6 +45,54 @@ $AI_MASTER_ACTIONS = [
     'scan_cache_catalog', 'prewarm_single_file', 'cron_sync', 'migrate_cache_structure'
 ];
 
+function ai_exam_caller_has_any_quiz_perm($pass, $allowedPerms) {
+    $info = !empty($pass) ? dent2025_get_passkey_info($pass) : null;
+    if (!$info) return false;
+    $perms = $info['permissions'] ?? [];
+    if (!empty($perms['manage_passwords'])) return true;
+    foreach ($allowedPerms as $p) {
+        if (!empty($perms[$p])) return true;
+    }
+    return false;
+}
+
+function ai_exam_resolve_quiz_context($quizData, $pdo = null) {
+    $spec = strtolower(trim((string)($quizData['specialty'] ?? '')));
+    $year = (isset($quizData['year']) && $quizData['year'] !== '') ? intval($quizData['year']) : null;
+    $sem = (isset($quizData['semester']) && $quizData['semester'] !== '') ? intval($quizData['semester']) : null;
+    $subjectId = (string)($quizData['subject_id'] ?? '');
+    if (($spec === '' || $year === null || $sem === null) && $subjectId !== '' && $pdo !== null) {
+        try {
+            $tableSubs = getAiExamSubjectsTable($pdo);
+            $stmt = $pdo->prepare("SELECT specialty, year, semester FROM {$tableSubs} WHERE id = ? LIMIT 1");
+            $stmt->execute([$subjectId]);
+            $row = $stmt->fetch(PDO::FETCH_ASSOC);
+            if ($row) {
+                if ($spec === '') $spec = strtolower(trim((string)($row['specialty'] ?? '')));
+                if ($year === null && isset($row['year'])) $year = intval($row['year']);
+                if ($sem === null && isset($row['semester'])) $sem = intval($row['semester']);
+            }
+        } catch (Throwable $e) {}
+    }
+    if ($spec === 'pre-med' && ($year === 0 || $year === 1)) {
+        $year = 1;
+    }
+    return [$spec !== '' ? $spec : null, $year, $sem];
+}
+
+function ai_exam_has_quiz_permission($pass, $allowedPerms, $spec = null, $year = null, $sem = null) {
+    if (empty($pass)) return false;
+    if ($spec === 'pre-med' && ($year === 0 || $year === 1)) {
+        $year = 1;
+    }
+    foreach ($allowedPerms as $p) {
+        if (dent2025_check_rbac_permission($pass, $p, $spec, $year, $sem)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 if (in_array($action, $AI_MASTER_ACTIONS, true)) {
     $ai_pass = ai_exam_read_passkey();
     if (!dent2025_check_rbac_permission($ai_pass, 'manage_passwords')) {
@@ -55,7 +103,7 @@ if (in_array($action, $AI_MASTER_ACTIONS, true)) {
     }
 } elseif ($action === 'delete_quiz') {
     $ai_pass = ai_exam_read_passkey();
-    if (!dent2025_check_rbac_permission($ai_pass, 'delete_subject') && !dent2025_check_rbac_permission($ai_pass, 'manage_passwords') && !dent2025_check_rbac_permission($ai_pass, 'edit_basic_subject')) {
+    if (!ai_exam_caller_has_any_quiz_perm($ai_pass, ['delete_subject', 'edit_basic_subject', 'edit_core_subject'])) {
         http_response_code(403);
         header('Content-Type: application/json');
         echo json_encode(['success' => false, 'message' => 'Unauthorized: delete_subject or admin permission required.']);
@@ -63,7 +111,7 @@ if (in_array($action, $AI_MASTER_ACTIONS, true)) {
     }
 } elseif ($action === 'list_trashed_quizzes' || $action === 'restore_quiz') {
     $ai_pass = ai_exam_read_passkey();
-    if (!dent2025_check_rbac_permission($ai_pass, 'edit_basic_subject') && !dent2025_check_rbac_permission($ai_pass, 'delete_subject') && !dent2025_check_rbac_permission($ai_pass, 'manage_passwords')) {
+    if (!ai_exam_caller_has_any_quiz_perm($ai_pass, ['edit_basic_subject', 'edit_core_subject', 'delete_subject'])) {
         http_response_code(403);
         header('Content-Type: application/json');
         echo json_encode(['success' => false, 'message' => 'Unauthorized: admin or subject leader permission required.']);
@@ -71,7 +119,7 @@ if (in_array($action, $AI_MASTER_ACTIONS, true)) {
     }
 } elseif ($action === 'purge_quiz' || $action === 'empty_quiz_trash') {
     $ai_pass = ai_exam_read_passkey();
-    if (!dent2025_check_rbac_permission($ai_pass, 'delete_subject') && !dent2025_check_rbac_permission($ai_pass, 'manage_passwords')) {
+    if (!ai_exam_caller_has_any_quiz_perm($ai_pass, ['delete_subject'])) {
         http_response_code(403);
         header('Content-Type: application/json');
         echo json_encode(['success' => false, 'message' => 'Unauthorized: delete_subject or manage_passwords permission required.']);
@@ -79,7 +127,7 @@ if (in_array($action, $AI_MASTER_ACTIONS, true)) {
     }
 } elseif ($action === 'rename_quiz') {
     $ai_pass = ai_exam_read_passkey();
-    if (!dent2025_check_rbac_permission($ai_pass, 'edit_basic_subject') && !dent2025_check_rbac_permission($ai_pass, 'edit_core_subject') && !dent2025_check_rbac_permission($ai_pass, 'manage_passwords')) {
+    if (!ai_exam_caller_has_any_quiz_perm($ai_pass, ['edit_basic_subject', 'edit_core_subject'])) {
         http_response_code(403);
         header('Content-Type: application/json');
         echo json_encode(['success' => false, 'message' => 'Unauthorized: edit_basic_subject or admin permission required.']);
@@ -87,7 +135,7 @@ if (in_array($action, $AI_MASTER_ACTIONS, true)) {
     }
 } elseif ($action === 'toggle_hide_quiz' || $action === 'hide_quiz') {
     $ai_pass = ai_exam_read_passkey();
-    if (!dent2025_check_rbac_permission($ai_pass, 'edit_basic_subject') && !dent2025_check_rbac_permission($ai_pass, 'edit_core_subject') && !dent2025_check_rbac_permission($ai_pass, 'manage_passwords')) {
+    if (!ai_exam_caller_has_any_quiz_perm($ai_pass, ['edit_basic_subject', 'edit_core_subject'])) {
         http_response_code(403);
         header('Content-Type: application/json');
         echo json_encode(['success' => false, 'message' => 'Unauthorized: edit_basic_subject or admin permission required.']);
@@ -613,6 +661,8 @@ function getLocalDocumentTextCache($fileId) {
     $cleanId = preg_replace('/[^a-zA-Z0-9_-]/', '', $fileId);
     $cacheDir = __DIR__ . '/gemini_keys_data/text_cache';
 
+    // Persistent cache: files never expire by age and are only removed if
+    // deleted from Google Drive (via sync/catalog scan) or manually cleared.
     // 1. Try structured relative path recorded in metadata
     $metaStore = getCacheMetaStore();
     if (!empty($metaStore['files_meta'][$cleanId]['rel_path'])) {
@@ -649,6 +699,33 @@ function getLocalDocumentTextCache($fileId) {
     return null;
 }
 
+/**
+ * Only re-saves cache metadata/path when academic ownership or file path changed,
+ * avoiding unnecessary disk rewrites on every cache read.
+ */
+function syncLocalCacheMetadataIfChanged($fileId, $cachedText, $meta = []) {
+    if (empty($fileId)) return;
+    $cleanId = preg_replace('/[^a-zA-Z0-9_-]/', '', $fileId);
+    $metaStore = getCacheMetaStore();
+    $existing = $metaStore['files_meta'][$cleanId] ?? [];
+    $enriched = enrichCacheMetaFromSubject($meta);
+    $effectiveMeta = array_merge($existing, array_filter($enriched, function($v) { return $v !== null && $v !== ''; }));
+    $expectedRel = getStructuredCacheRelPath($effectiveMeta, $cleanId);
+    $cacheDir = __DIR__ . '/gemini_keys_data/text_cache';
+
+    $needsUpdate = empty($existing)
+        || ($existing['rel_path'] ?? '') !== $expectedRel
+        || (string)($existing['subject_id'] ?? '') !== (string)($effectiveMeta['subject_id'] ?? '')
+        || ($existing['specialty'] ?? '') !== ($effectiveMeta['specialty'] ?? 'unassigned')
+        || intval($existing['year'] ?? 1) !== intval($effectiveMeta['year'] ?? 1)
+        || intval($existing['semester'] ?? 1) !== intval($effectiveMeta['semester'] ?? 1)
+        || !file_exists($cacheDir . '/' . $expectedRel);
+
+    if ($needsUpdate) {
+        setLocalDocumentTextCache($fileId, $cachedText, $effectiveMeta);
+    }
+}
+
 function setLocalDocumentTextCache($fileId, $text, $meta = []) {
     if (empty($fileId) || empty(trim($text)) || strlen(trim($text)) <= 150) return;
     $cleanId = preg_replace('/[^a-zA-Z0-9_-]/', '', $fileId);
@@ -680,7 +757,7 @@ function setLocalDocumentTextCache($fileId, $text, $meta = []) {
         'subject_name' => $effectiveMeta['subject_name'] ?? 'مادة دراسية',
         'file_name' => $effectiveMeta['file_name'] ?? ('ملف ' . substr($cleanId, 0, 8) . '.pdf'),
         'subject_id' => $effectiveMeta['subject_id'] ?? null,
-        'specialty' => $effectiveMeta['specialty'] ?? 'dentistry',
+        'specialty' => $effectiveMeta['specialty'] ?? 'unassigned',
         'year' => isset($effectiveMeta['year']) ? intval($effectiveMeta['year']) : 1,
         'semester' => isset($effectiveMeta['semester']) ? intval($effectiveMeta['semester']) : 1,
         'rel_path' => $relPath,
@@ -800,7 +877,12 @@ function getCacheMetaStore() {
 function saveCacheMetaStore($data) {
     $dataDir = __DIR__ . '/gemini_keys_data';
     if (!is_dir($dataDir)) @mkdir($dataDir, 0777, true);
-    file_put_contents($dataDir . '/cache_meta.json', json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+    $file = $dataDir . '/cache_meta.json';
+    if (function_exists('dent2025_safe_atomic_save_json')) {
+        dent2025_safe_atomic_save_json($file, $data);
+    } else {
+        file_put_contents($file, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE), LOCK_EX);
+    }
 }
 
 function getSystemCacheStats() {
@@ -931,13 +1013,19 @@ function getSystemCacheStats() {
         : round($totalBytes / 1024, 1) . ' KB';
 
     $uncached = $meta['uncached_files'] ?? [];
-    $catalogSummary = $meta['catalog_summary'] ?? [
-        'total_subjects' => 103,
-        'subjects_with_files' => 16,
-        'total_drive_files' => $count + count($uncached),
-        'cached_count' => $count,
-        'uncached_count' => count($uncached)
-    ];
+    if (isset($meta['catalog_summary']) && is_array($meta['catalog_summary'])) {
+        $catalogSummary = $meta['catalog_summary'];
+        $catalogSummary['cached_count'] = $count;
+        $catalogSummary['uncached_count'] = count($uncached);
+    } else {
+        $catalogSummary = [
+            'total_subjects' => 0,
+            'subjects_with_files' => 0,
+            'total_drive_files' => $count + count($uncached),
+            'cached_count' => $count,
+            'uncached_count' => count($uncached)
+        ];
+    }
 
     return [
         'text_cache_count' => $count,
@@ -1237,22 +1325,25 @@ function performDriveExtraction($driveLink, $meta = []) {
     // stale client/cache label from surviving a cache hit.
     $meta = enrichCacheMetaFromSubject($meta);
 
-    // Check 6-Month Local Document Text Cache first (0.001s instant retrieval!)
+    // Check persistent Local Document Text Cache first (0.001s instant retrieval!)
     if (!empty($fileId)) {
         $cachedText = getLocalDocumentTextCache($fileId);
         if ($cachedText !== null) {
-            // Re-save metadata/path while reusing the existing text. This is
-            // cheap and self-heals files whose subject changed tracks.
-            setLocalDocumentTextCache($fileId, $cachedText, $meta);
-            return [
-                'success' => true,
-                'data' => [
-                    'text' => cleanAndCondenseExtractedText($cachedText),
-                    'images' => [],
-                    'from_cache' => true,
-                    'cache_type' => 'local_text_180d'
-                ]
-            ];
+            // Self-heal metadata/path only if needed
+            syncLocalCacheMetadataIfChanged($fileId, $cachedText, $meta);
+            // Scanned PDFs store a marker so prewarm knows they were processed,
+            // but actual quiz extraction must resolve/refresh the Gemini File API URI.
+            if (strpos($cachedText, '[DOCUMENT_TYPE: SCANNED_PDF_IMAGE_BASED]') !== 0) {
+                return [
+                    'success' => true,
+                    'data' => [
+                        'text' => cleanAndCondenseExtractedText($cachedText),
+                        'images' => [],
+                        'from_cache' => true,
+                        'cache_type' => 'local_text_persistent'
+                    ]
+                ];
+            }
         }
     }
 
@@ -1371,7 +1462,8 @@ function performDriveExtraction($driveLink, $meta = []) {
 
     @unlink($tempPdf);
     return [
-        'success' => true,
+        'success' => false,
+        'message' => 'تعذر استخراج النص أو رفع الملف للمعالجة الذكية',
         'data' => [
             'text' => '',
             'is_scanned_pdf' => true,
@@ -1389,11 +1481,13 @@ if ($action === 'extract') {
     sendResponse($res['success'], $res['data'] ?? $res['message']);
 }
 
-// Helper function to recursively scrape Google Drive embedded folderview
-function fetchDriveFolderRecursive($folderId, $prefix = '', $depth = 0) {
-    if ($depth > 2) return [];
+// Helper function to recursively scrape Google Drive embedded folderview with explicit status
+function fetchDriveFolderWithStatus($folderId, $depth = 0) {
+    if ($depth > 2) {
+        return ['ok' => true, 'files' => [], 'http_code' => 200, 'error' => null];
+    }
     $url = "https://drive.google.com/embeddedfolderview?id=" . urlencode($folderId) . "#list";
-    
+
     $ch = curl_init($url);
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
     curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
@@ -1402,33 +1496,51 @@ function fetchDriveFolderRecursive($folderId, $prefix = '', $depth = 0) {
     curl_setopt($ch, CURLOPT_USERAGENT, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36');
     $html = curl_exec($ch);
     $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $effectiveUrl = (string) curl_getinfo($ch, CURLINFO_EFFECTIVE_URL);
+    $curlErr = curl_error($ch);
     curl_close($ch);
 
-    if ($httpCode !== 200 || empty($html)) {
-        // Log rate-limiting or server errors for admin monitoring
-        if ($httpCode === 429 || $httpCode === 403 || $httpCode >= 500) {
+    $isAuthRedirect = (stripos($effectiveUrl, 'accounts.google.com') !== false)
+        || (stripos((string)$html, 'ServiceLogin') !== false && stripos((string)$html, 'flip-entries') === false);
+
+    if ($httpCode !== 200 || empty($html) || $isAuthRedirect) {
+        // Log rate-limiting, auth redirects, or server errors for admin monitoring
+        if ($httpCode === 429 || $httpCode === 403 || $httpCode >= 500 || $httpCode === 0 || $isAuthRedirect) {
             $errFile = __DIR__ . '/gemini_keys_data/drive_scraper_error.json';
             @file_put_contents($errFile, json_encode([
                 'timestamp' => date('Y-m-d H:i:s'),
                 'http_code' => $httpCode,
-                'folder_id' => $folderId
+                'folder_id' => $folderId,
+                'auth_redirect' => $isAuthRedirect,
+                'curl_error' => $curlErr ?: null
             ], JSON_PRETTY_PRINT));
         }
-        return [];
+        return [
+            'ok' => false,
+            'files' => [],
+            'http_code' => $httpCode,
+            'error' => $isAuthRedirect ? 'Google Drive auth redirect' : ($curlErr ?: "HTTP {$httpCode}")
+        ];
     }
-    
+
     $results = [];
+    $allOk = true;
+    $lastErr = null;
     if (preg_match_all('/<div class="flip-entry"[^>]*id="entry-([^"]+)"[\s\S]*?<a[^>]*href="([^"]+)"[\s\S]*?<div class="flip-entry-title"[^>]*>(.*?)<\/div>/i', $html, $matches, PREG_SET_ORDER)) {
         foreach ($matches as $m) {
             $entryId = $m[1];
             $link = $m[2];
             $title = html_entity_decode(trim($m[3]), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-            
+
             if (strpos($link, 'embeddedfolderview') !== false || strpos($link, 'folders') !== false) {
                 // Subfolder -> Recursively fetch up to depth 2
                 if ($depth < 2) {
-                    $subResults = fetchDriveFolderRecursive($entryId, $prefix, $depth + 1);
-                    $results = array_merge($results, $subResults);
+                    $subRes = fetchDriveFolderWithStatus($entryId, $depth + 1);
+                    if (!$subRes['ok']) {
+                        $allOk = false;
+                        $lastErr = $subRes['error'];
+                    }
+                    $results = array_merge($results, $subRes['files']);
                 }
             } else {
                 // File
@@ -1440,7 +1552,12 @@ function fetchDriveFolderRecursive($folderId, $prefix = '', $depth = 0) {
             }
         }
     }
-    return $results;
+    return ['ok' => $allOk, 'files' => $results, 'http_code' => $httpCode, 'error' => $lastErr];
+}
+
+function fetchDriveFolderRecursive($folderId, $prefix = '', $depth = 0) {
+    $res = fetchDriveFolderWithStatus($folderId, $depth);
+    return $res['files'];
 }
 
 function getDriveFolderCacheDir() {
@@ -1451,31 +1568,37 @@ function getDriveFolderCacheDir() {
     return $dir;
 }
 
-function fetchDriveFolderCached($folderId, $forceRefresh = false) {
-    if (empty($folderId)) return [];
-    
+function fetchDriveFolderCached($folderId, $forceRefresh = false, &$scrapeOk = null) {
+    if (empty($folderId)) {
+        $scrapeOk = true;
+        return [];
+    }
+
     $cacheDir = getDriveFolderCacheDir();
     $cacheFile = $cacheDir . '/dfolder_' . preg_replace('/[^a-zA-Z0-9_-]/', '', $folderId) . '.json';
     $cacheTtl = 180; // 3 minutes TTL for fast updates without Google rate limits
-    
+
     // Check if fresh cache exists
     if (!$forceRefresh && file_exists($cacheFile)) {
         $age = time() - filemtime($cacheFile);
         if ($age < $cacheTtl) {
             $data = json_decode(file_get_contents($cacheFile), true);
-            if (is_array($data) && count($data) > 0) {
+            if (is_array($data)) {
+                $scrapeOk = true;
                 return $data;
             }
         }
     }
-    
+
     // Live scrape from Google Drive
-    $files = fetchDriveFolderRecursive($folderId);
-    if (!empty($files)) {
-        @file_put_contents($cacheFile, json_encode($files, JSON_UNESCAPED_UNICODE));
-        return $files;
+    $res = fetchDriveFolderWithStatus($folderId);
+    if ($res['ok']) {
+        $scrapeOk = true;
+        @file_put_contents($cacheFile, json_encode($res['files'], JSON_UNESCAPED_UNICODE));
+        return $res['files'];
     }
-    
+
+    $scrapeOk = false;
     // Safety Fallback (Stale-on-Error): If live scrape returned 429, timed out, or failed,
     // preserve and serve the previous cached data so students never experience broken pages!
     if (file_exists($cacheFile)) {
@@ -1484,7 +1607,7 @@ function fetchDriveFolderCached($folderId, $forceRefresh = false) {
             return $data;
         }
     }
-    
+
     return [];
 }
 
@@ -2902,7 +3025,15 @@ function pingGeminiKeyHealth($apiKey, $timeout = 6) {
     }
 
     $latencyMs = round((microtime(true) - $startTime) * 1000);
-    $status = ($httpCode === 200) ? 'active' : (($httpCode === 429) ? 'quota_exhausted' : 'invalid');
+    if ($httpCode === 200) {
+        $status = 'active';
+    } elseif ($httpCode === 429) {
+        $status = 'quota_exhausted';
+    } elseif ($httpCode === 0 || $httpCode >= 500) {
+        $status = 'unknown';
+    } else {
+        $status = 'invalid';
+    }
 
     return [
         'http_code'  => $httpCode,
@@ -3051,11 +3182,16 @@ if ($action === 'edit_gemini_key' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         if (strlen($key) < 15) {
             sendResponse(false, "رمز مفتاح المعالجة الذكية قصير جداً وغير صالح.");
         }
+        foreach ($entries as $idx => $existingEntry) {
+            if ($idx !== $targetIndex && ($existingEntry['key'] ?? '') === $key) {
+                sendResponse(false, "هذا المفتاح مضاف مسبقاً ضمن القائمة.");
+            }
+        }
         $entries[$targetIndex]['key'] = $key;
     }
 
-    if ($label !== null && !empty($label)) {
-        $entries[$targetIndex]['label'] = $label;
+    if ($label !== null) {
+        $entries[$targetIndex]['label'] = ($label !== '') ? $label : ('مفتاح المعالجة الذكية #' . ($targetIndex + 1));
     }
 
     $entries[$targetIndex]['updated_at'] = date('Y-m-d H:i:s');
@@ -3123,11 +3259,36 @@ if ($action === 'delete_gemini_key' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         sendResponse(false, "فشل حفظ التغييرات بعد الحذف على الخادم. يرجى التحقق من أذونات التخزين.");
     }
 
-    // Rebuild health cache indices
+    // Rebuild health cache and remap daily usage stats indices after splicing
     $dataDir = __DIR__ . '/gemini_keys_data';
     $healthFile = $dataDir . '/gemini_health_cache.json';
     if (file_exists($healthFile)) {
         @unlink($healthFile);
+    }
+    $dailyStatsFile = $dataDir . '/gemini_daily_stats.json';
+    if (file_exists($dailyStatsFile)) {
+        $dailyStats = json_decode(@file_get_contents($dailyStatsFile), true);
+        if (is_array($dailyStats)) {
+            $statsChanged = false;
+            foreach ($dailyStats as $dateKey => &$dayBucket) {
+                if (!isset($dayBucket['by_key']) || !is_array($dayBucket['by_key'])) continue;
+                $newByKey = [];
+                foreach ($dayBucket['by_key'] as $kIdx => $kData) {
+                    $ki = intval($kIdx);
+                    if ($ki < $targetIndex) {
+                        $newByKey[$ki] = $kData;
+                    } elseif ($ki > $targetIndex) {
+                        $newByKey[$ki - 1] = $kData;
+                    }
+                }
+                $dayBucket['by_key'] = $newByKey;
+                $statsChanged = true;
+            }
+            unset($dayBucket);
+            if ($statsChanged) {
+                @file_put_contents($dailyStatsFile, json_encode($dailyStats, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE), LOCK_EX);
+            }
+        }
     }
 
     sendResponse(true, [
@@ -3445,19 +3606,17 @@ if ($action === 'get') {
 if ($action === 'list_quizzes') {
     try {
         $subjectId = $_GET['subject_id'] ?? '';
-        $specialty = $_GET['specialty'] ?? '';
+        $specialty = strtolower(trim((string)($_GET['specialty'] ?? '')));
         $year = (isset($_GET['year']) && $_GET['year'] !== '') ? intval($_GET['year']) : null;
+        if ($specialty === 'pre-med' && ($year === 0 || $year === 1)) {
+            $year = 1;
+        }
         $semester = (isset($_GET['semester']) && $_GET['semester'] !== '') ? intval($_GET['semester']) : null;
 
         $pass = ai_exam_read_passkey();
         global $JSON_INPUT;
         $includeHidden = (!empty($_GET['include_hidden']) || !empty($_POST['include_hidden']) || !empty($JSON_INPUT['include_hidden']));
-        $canSeeHidden = false;
-        if ($includeHidden && !empty($pass)) {
-            $canSeeHidden = dent2025_check_rbac_permission($pass, 'edit_basic_subject', $specialty, $year, $semester) ||
-                            dent2025_check_rbac_permission($pass, 'edit_core_subject', $specialty, $year, $semester) ||
-                            dent2025_check_rbac_permission($pass, 'manage_passwords');
-        }
+        $canRequestHidden = $includeHidden && !empty($pass);
 
         $quizzesDir = __DIR__ . '/../quizzes_data';
         if (!is_dir($quizzesDir)) {
@@ -3489,18 +3648,15 @@ if ($action === 'list_quizzes') {
             if (!is_array($data) || empty($data['id']) || empty($data['questions']) || !is_array($data['questions'])) continue;
             
             $isHidden = !empty($data['is_hidden']) || !empty($data['hidden']);
-            if ($isHidden && !$canSeeHidden) {
-                continue;
-            }
 
             $dataSubjectId = (string)($data['subject_id'] ?? '');
             if ($subjectId && $dataSubjectId !== (string)$subjectId) {
                 continue;
             }
 
-            $resolvedSpecialty = $data['specialty'] ?? '';
-            $resolvedYear = isset($data['year']) ? intval($data['year']) : null;
-            $resolvedSemester = isset($data['semester']) ? intval($data['semester']) : null;
+            $resolvedSpecialty = strtolower(trim((string)($data['specialty'] ?? '')));
+            $resolvedYear = (isset($data['year']) && $data['year'] !== '') ? intval($data['year']) : null;
+            $resolvedSemester = (isset($data['semester']) && $data['semester'] !== '') ? intval($data['semester']) : null;
 
             if ((empty($resolvedSpecialty) || $resolvedYear === null || $resolvedSemester === null) && $dataSubjectId !== '') {
                 if (!array_key_exists($dataSubjectId, $subjectMetaCache)) {
@@ -3518,9 +3674,25 @@ if ($action === 'list_quizzes') {
                 }
 
                 if (is_array($subjectMetaCache[$dataSubjectId])) {
-                    if (empty($resolvedSpecialty)) $resolvedSpecialty = $subjectMetaCache[$dataSubjectId]['specialty'] ?? '';
+                    if (empty($resolvedSpecialty)) $resolvedSpecialty = strtolower(trim((string)($subjectMetaCache[$dataSubjectId]['specialty'] ?? '')));
                     if ($resolvedYear === null && isset($subjectMetaCache[$dataSubjectId]['year'])) $resolvedYear = intval($subjectMetaCache[$dataSubjectId]['year']);
                     if ($resolvedSemester === null && isset($subjectMetaCache[$dataSubjectId]['semester'])) $resolvedSemester = intval($subjectMetaCache[$dataSubjectId]['semester']);
+                }
+            }
+            if ($resolvedSpecialty === 'pre-med' && ($resolvedYear === 0 || $resolvedYear === 1)) {
+                $resolvedYear = 1;
+            }
+
+            if ($isHidden) {
+                $canSeeThisHidden = $canRequestHidden && ai_exam_has_quiz_permission(
+                    $pass,
+                    ['edit_basic_subject', 'edit_core_subject', 'manage_passwords'],
+                    $resolvedSpecialty ?: null,
+                    $resolvedYear,
+                    $resolvedSemester
+                );
+                if (!$canSeeThisHidden) {
+                    continue;
                 }
             }
 
@@ -3565,7 +3737,8 @@ if ($action === 'list_quizzes') {
 // --- ACTION 8: DELETE A SAVED QUIZ (MOVE TO TRASH - 30 DAYS RETENTION) ---
 if ($action === 'delete_quiz' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $pass = ai_exam_read_passkey();
-    if (!dent2025_check_rbac_permission($pass, 'edit_basic_subject') && !dent2025_check_rbac_permission($pass, 'delete_subject') && !dent2025_check_rbac_permission($pass, 'manage_passwords')) {
+    if (!ai_exam_caller_has_any_quiz_perm($pass, ['edit_basic_subject', 'edit_core_subject', 'delete_subject'])) {
+        http_response_code(403);
         sendResponse(false, "غير مصرح: صلاحيات المشرف مطلوبة لحذف الاختبار.");
     }
     global $JSON_INPUT;
@@ -3576,6 +3749,10 @@ if ($action === 'delete_quiz' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $cleanId = preg_replace('/[^a-zA-Z0-9_-]/', '', $quizId);
     if ($cleanId === 'exam_generation_limits') {
+        if (!dent2025_check_rbac_permission($pass, 'manage_passwords')) {
+            http_response_code(403);
+            sendResponse(false, "غير مصرح: هذه العملية للمشرف العام فقط.");
+        }
         $legacyPath = __DIR__ . '/../quizzes_data/exam_generation_limits.json';
         if (file_exists($legacyPath)) @unlink($legacyPath);
         sendResponse(true, ["message" => "Legacy limits cleaned successfully."]);
@@ -3597,8 +3774,13 @@ if ($action === 'delete_quiz' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $content = @file_get_contents($filePath);
     $quizData = json_decode($content, true) ?: [];
+    list($qSpec, $qYear, $qSem) = ai_exam_resolve_quiz_context($quizData, $pdo ?? null);
+    if (!ai_exam_has_quiz_permission($pass, ['edit_basic_subject', 'edit_core_subject', 'delete_subject', 'manage_passwords'], $qSpec, $qYear, $qSem)) {
+        http_response_code(403);
+        sendResponse(false, "غير مصرح: لا تملك صلاحية حذف اختبار تابع لدفعة أخرى.");
+    }
 
-    $passInfo = !empty($pass) ? dent2025_get_passkey_info($pass) : null;
+    $passInfo = !empty($pass) ? dent2025_get_passkey_info($pass, false) : null;
     $operator = ($passInfo && !empty($passInfo['label'])) ? $passInfo['label'] : 'مشرف';
 
     // Stamp trash metadata
@@ -3637,7 +3819,8 @@ if ($action === 'delete_quiz' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 if ($action === 'list_trashed_quizzes') {
     try {
         $pass = ai_exam_read_passkey();
-        if (!dent2025_check_rbac_permission($pass, 'edit_basic_subject') && !dent2025_check_rbac_permission($pass, 'delete_subject') && !dent2025_check_rbac_permission($pass, 'manage_passwords')) {
+        if (!ai_exam_caller_has_any_quiz_perm($pass, ['edit_basic_subject', 'edit_core_subject', 'delete_subject'])) {
+            http_response_code(403);
             sendResponse(false, "غير مصرح: صلاحيات المشرف مطلوبة لعرض سلة المحذوفات.");
         }
 
@@ -3661,6 +3844,11 @@ if ($action === 'list_trashed_quizzes') {
             $data = json_decode($content, true);
             if (!is_array($data) || empty($data['id'])) continue;
 
+            list($qSpec, $qYear, $qSem) = ai_exam_resolve_quiz_context($data, $pdo ?? null);
+            if (!ai_exam_has_quiz_permission($pass, ['edit_basic_subject', 'edit_core_subject', 'delete_subject', 'manage_passwords'], $qSpec, $qYear, $qSem)) {
+                continue;
+            }
+
             $deletedAt = $data['deleted_at'] ?? date('Y-m-d H:i:s', filemtime($f));
             $deletedTime = strtotime($deletedAt);
             $expireTime = !empty($data['expires_at']) ? strtotime($data['expires_at']) : ($deletedTime + (30 * 86400));
@@ -3674,9 +3862,9 @@ if ($action === 'list_trashed_quizzes') {
                 'subject_id' => $data['subject_id'] ?? '',
                 'subject_name' => $data['subject_name'] ?? 'مادة دراسية',
                 'chapter_name' => $data['chapter_name'] ?? 'عام',
-                'specialty' => $data['specialty'] ?? '',
-                'year' => isset($data['year']) ? intval($data['year']) : null,
-                'semester' => isset($data['semester']) ? intval($data['semester']) : null,
+                'specialty' => $qSpec ?? '',
+                'year' => $qYear,
+                'semester' => $qSem,
                 'num_questions' => count($data['questions'] ?? []),
                 'created_at' => $data['created_at'] ?? '',
                 'deleted_at' => $deletedAt,
@@ -3701,7 +3889,8 @@ if ($action === 'list_trashed_quizzes') {
 // --- ACTION 8.2: RESTORE TRASHED QUIZ ---
 if ($action === 'restore_quiz' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $pass = ai_exam_read_passkey();
-    if (!dent2025_check_rbac_permission($pass, 'edit_basic_subject') && !dent2025_check_rbac_permission($pass, 'delete_subject') && !dent2025_check_rbac_permission($pass, 'manage_passwords')) {
+    if (!ai_exam_caller_has_any_quiz_perm($pass, ['edit_basic_subject', 'edit_core_subject', 'delete_subject'])) {
+        http_response_code(403);
         sendResponse(false, "غير مصرح: صلاحيات المشرف مطلوبة لاستعادة الاختبار.");
     }
 
@@ -3722,6 +3911,12 @@ if ($action === 'restore_quiz' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $content = @file_get_contents($trashFile);
     $quizData = json_decode($content, true);
     if (!is_array($quizData)) sendResponse(false, "بيانات الاختبار تالفة.");
+
+    list($qSpec, $qYear, $qSem) = ai_exam_resolve_quiz_context($quizData, $pdo ?? null);
+    if (!ai_exam_has_quiz_permission($pass, ['edit_basic_subject', 'edit_core_subject', 'delete_subject', 'manage_passwords'], $qSpec, $qYear, $qSem)) {
+        http_response_code(403);
+        sendResponse(false, "غير مصرح: لا تملك صلاحية استعادة اختبار تابع لدفعة أخرى.");
+    }
 
     // Remove trash metadata
     unset($quizData['deleted_at'], $quizData['deleted_by'], $quizData['expires_at']);
@@ -3762,8 +3957,9 @@ if ($action === 'restore_quiz' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 // --- ACTION 8.3: PURGE A QUIZ PERMANENTLY ---
 if ($action === 'purge_quiz' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $pass = ai_exam_read_passkey();
-    if (!dent2025_check_rbac_permission($pass, 'delete_subject') && !dent2025_check_rbac_permission($pass, 'manage_passwords')) {
-        sendResponse(false, "غير مصرح: صلاحية الحذف النهائي مقتصرة على المشرف العام.");
+    if (!ai_exam_caller_has_any_quiz_perm($pass, ['delete_subject'])) {
+        http_response_code(403);
+        sendResponse(false, "غير مصرح: صلاحية الحذف النهائي مقتصرة على المشرف العام أو من لديه صلاحية الحذف.");
     }
 
     global $JSON_INPUT;
@@ -3772,10 +3968,22 @@ if ($action === 'purge_quiz' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (empty($quizId)) sendResponse(false, "Missing quiz ID.");
     $cleanId = preg_replace('/[^a-zA-Z0-9_-]/', '', $quizId);
+    if (strpos($cleanId, 'quiz_') !== 0) {
+        sendResponse(false, "Invalid quiz ID.");
+    }
 
     $trashDir = ai_exam_get_trash_dir();
     $trashFile = $trashDir . '/' . $cleanId . '.json';
     $activeFile = __DIR__ . '/../quizzes_data/' . $cleanId . '.json';
+    $targetToInspect = file_exists($trashFile) ? $trashFile : (file_exists($activeFile) ? $activeFile : null);
+    if ($targetToInspect) {
+        $qObj = json_decode(@file_get_contents($targetToInspect), true) ?: [];
+        list($qSpec, $qYear, $qSem) = ai_exam_resolve_quiz_context($qObj, $pdo ?? null);
+        if (!ai_exam_has_quiz_permission($pass, ['delete_subject', 'manage_passwords'], $qSpec, $qYear, $qSem)) {
+            http_response_code(403);
+            sendResponse(false, "غير مصرح: لا تملك صلاحية الحذف النهائي لاختبار في دفعة أخرى.");
+        }
+    }
 
     $deleted = false;
     if (file_exists($trashFile)) {
@@ -3802,23 +4010,32 @@ if ($action === 'purge_quiz' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 // --- ACTION 8.4: EMPTY ENTIRE QUIZ TRASH ---
 if ($action === 'empty_quiz_trash' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $pass = ai_exam_read_passkey();
-    if (!dent2025_check_rbac_permission($pass, 'delete_subject') && !dent2025_check_rbac_permission($pass, 'manage_passwords')) {
-        sendResponse(false, "غير مصرح: صلاحية تفريغ السلة مقتصرة على المشرف العام.");
+    if (!ai_exam_caller_has_any_quiz_perm($pass, ['delete_subject'])) {
+        http_response_code(403);
+        sendResponse(false, "غير مصرح: صلاحية تفريغ السلة مقتصرة على المشرف العام أو من لديه صلاحية الحذف.");
     }
 
+    $isGlobalMaster = dent2025_check_rbac_permission($pass, 'manage_passwords');
     $trashDir = ai_exam_get_trash_dir();
     $files = glob($trashDir . '/*.json');
     $count = 0;
     if (is_array($files)) {
         foreach ($files as $f) {
             if (strpos(basename($f), 'quiz_') === 0) {
+                if (!$isGlobalMaster) {
+                    $qObj = json_decode(@file_get_contents($f), true) ?: [];
+                    list($qSpec, $qYear, $qSem) = ai_exam_resolve_quiz_context($qObj, $pdo ?? null);
+                    if (!ai_exam_has_quiz_permission($pass, ['delete_subject', 'manage_passwords'], $qSpec, $qYear, $qSem)) {
+                        continue;
+                    }
+                }
                 if (@unlink($f)) $count++;
             }
         }
     }
 
     sendResponse(true, [
-        "message" => "تم تفريغ سلة المحذوفات بالكامل.",
+        "message" => "تم تفريغ سلة المحذوفات بنجاح.",
         "purged_count" => $count
     ]);
 }
@@ -3826,7 +4043,8 @@ if ($action === 'empty_quiz_trash' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 // --- ACTION 8.5: RENAME A SAVED QUIZ ---
 if ($action === 'rename_quiz' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $pass = ai_exam_read_passkey();
-    if (!dent2025_check_rbac_permission($pass, 'edit_basic_subject')) {
+    if (!ai_exam_caller_has_any_quiz_perm($pass, ['edit_basic_subject', 'edit_core_subject'])) {
+        http_response_code(403);
         sendResponse(false, "غير مصرح: صلاحيات المشرف مطلوبة لتعديل اسم الاختبار.");
     }
     global $JSON_INPUT;
@@ -3851,6 +4069,12 @@ if ($action === 'rename_quiz' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $quizData = json_decode($fileContent, true);
     if (!is_array($quizData)) {
         sendResponse(false, "Invalid quiz data structure.");
+    }
+
+    list($qSpec, $qYear, $qSem) = ai_exam_resolve_quiz_context($quizData, $pdo ?? null);
+    if (!ai_exam_has_quiz_permission($pass, ['edit_basic_subject', 'edit_core_subject', 'manage_passwords'], $qSpec, $qYear, $qSem)) {
+        http_response_code(403);
+        sendResponse(false, "غير مصرح: لا تملك صلاحية تعديل اختبار تابع لدفعة أخرى.");
     }
 
     $quizData['quiz_name'] = $newName;
@@ -3881,7 +4105,8 @@ if ($action === 'rename_quiz' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 // --- ACTION 8.6: TOGGLE HIDE / SHOW A SAVED QUIZ ---
 if (($action === 'toggle_hide_quiz' || $action === 'hide_quiz') && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $pass = ai_exam_read_passkey();
-    if (!dent2025_check_rbac_permission($pass, 'edit_basic_subject') && !dent2025_check_rbac_permission($pass, 'edit_core_subject') && !dent2025_check_rbac_permission($pass, 'manage_passwords')) {
+    if (!ai_exam_caller_has_any_quiz_perm($pass, ['edit_basic_subject', 'edit_core_subject'])) {
+        http_response_code(403);
         sendResponse(false, "غير مصرح: صلاحيات المشرف مطلوبة لتعديل ظهور الاختبار.");
     }
     global $JSON_INPUT;
@@ -3906,6 +4131,12 @@ if (($action === 'toggle_hide_quiz' || $action === 'hide_quiz') && $_SERVER['REQ
         sendResponse(false, "Invalid quiz data structure.");
     }
 
+    list($qSpec, $qYear, $qSem) = ai_exam_resolve_quiz_context($quizData, $pdo ?? null);
+    if (!ai_exam_has_quiz_permission($pass, ['edit_basic_subject', 'edit_core_subject', 'manage_passwords'], $qSpec, $qYear, $qSem)) {
+        http_response_code(403);
+        sendResponse(false, "غير مصرح: لا تملك صلاحية إخفاء/إظهار اختبار تابع لدفعة أخرى.");
+    }
+
     $currentHidden = !empty($quizData['is_hidden']) || !empty($quizData['hidden']);
     if (isset($data['is_hidden'])) {
         $newHidden = filter_var($data['is_hidden'], FILTER_VALIDATE_BOOLEAN);
@@ -3916,6 +4147,7 @@ if (($action === 'toggle_hide_quiz' || $action === 'hide_quiz') && $_SERVER['REQ
     }
 
     $quizData['is_hidden'] = $newHidden;
+    unset($quizData['hidden']);
     $quizData['updated_at'] = date('Y-m-d H:i:s');
 
     if (function_exists('dent2025_safe_atomic_save_json')) {
@@ -4621,7 +4853,7 @@ if ($action === 'get_prewarm_subjects') {
 
     try {
         $table_subs = getAiExamSubjectsTable($pdo);
-        $stmt = $pdo->query("SELECT id, name, specialty, year, semester, chapters_folder_id FROM {$table_subs} WHERE chapters_folder_id IS NOT NULL AND chapters_folder_id != '' ORDER BY specialty, year, semester, id ASC");
+        $stmt = $pdo->query("SELECT id, name, specialty, year, semester, chapters_folder_id, materials_folder_id FROM {$table_subs} WHERE (chapters_folder_id IS NOT NULL AND chapters_folder_id != '') OR (materials_folder_id IS NOT NULL AND materials_folder_id != '') ORDER BY specialty, year, semester, id ASC");
         $subjects = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         sendResponse(true, ['subjects' => $subjects, 'total' => count($subjects)]);
@@ -4682,7 +4914,7 @@ if ($action === 'prewarm_subject') {
     if ($limit < 1) $limit = 1;
     if ($limit > 5) $limit = 5;
 
-    $files = fetchDriveFolderRecursive($folderId);
+    $files = fetchDriveFolderCached($folderId, false);
     $totalFiles = count($files);
     $slice = array_slice($files, $offset, $limit);
 
@@ -4721,6 +4953,15 @@ if ($action === 'prewarm_subject') {
         }
     }
 
+    if ($newlyCached > 0) {
+        $metaStore = getCacheMetaStore();
+        if (isset($metaStore['catalog_summary']) && is_array($metaStore['catalog_summary'])) {
+            $metaStore['catalog_summary']['cached_count'] = ($metaStore['catalog_summary']['cached_count'] ?? 0) + $newlyCached;
+            $metaStore['catalog_summary']['uncached_count'] = count($metaStore['uncached_files'] ?? []);
+            saveCacheMetaStore($metaStore);
+        }
+    }
+
     $processedSoFar = $offset + count($slice);
     $hasMore = ($processedSoFar < $totalFiles);
 
@@ -4738,29 +4979,19 @@ if ($action === 'prewarm_subject') {
     ]);
 }
 
-// --- ACTION 13.8: SCAN COMPLETE PORTAL CATALOG & MAP ALL FILES ---
-if ($action === 'scan_cache_catalog') {
-    if (!$pdo) sendResponse(false, "Database connection unavailable.");
-
-    $force = !empty($_GET['force']) || !empty($_POST['force']);
+/**
+ * Shared catalog scan & safe Drive-deletion pruning helper.
+ * Cached chapters are NEVER deleted due to age; they are ONLY pruned when
+ * every configured Drive folder scrapes cleanly and the file is absent from Drive.
+ */
+function syncDriveCacheCatalog($pdo, $forceDriveRefresh = true) {
     $metaStore = getCacheMetaStore();
     if (!isset($metaStore['files_meta']) || !is_array($metaStore['files_meta'])) {
         $metaStore['files_meta'] = [];
     }
 
-    // Fast-path: Return cached catalog summary if available and scanned within the last 12 hours
-    $lastScan = $metaStore['catalog_summary']['last_scan_time'] ?? null;
-    if (!$force && !empty($metaStore['catalog_summary']) && $lastScan && (time() - strtotime($lastScan) < 43200)) {
-        sendResponse(true, [
-            'summary' => $metaStore['catalog_summary'],
-            'pruned_count' => 0,
-            'stats' => getSystemCacheStats(),
-            'cached' => true
-        ]);
-    }
-
     $table_subs = getAiExamSubjectsTable($pdo);
-    $stmt = $pdo->query("SELECT id, name, specialty, year, semester, chapters_folder_id FROM {$table_subs} WHERE chapters_folder_id IS NOT NULL AND chapters_folder_id != '' ORDER BY specialty, year, semester, id ASC");
+    $stmt = $pdo->query("SELECT id, name, specialty, year, semester, chapters_folder_id, materials_folder_id FROM {$table_subs} WHERE (chapters_folder_id IS NOT NULL AND chapters_folder_id != '') OR (materials_folder_id IS NOT NULL AND materials_folder_id != '') ORDER BY specialty, year, semester, id ASC");
     $subjects = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
     $cacheDir = __DIR__ . '/gemini_keys_data/text_cache';
@@ -4782,68 +5013,92 @@ if ($action === 'scan_cache_catalog') {
 
     $totalSubjects = count($subjects);
     $subjectsWithFiles = 0;
-    $totalDriveFiles = 0;
     $uncachedFiles = [];
     $activeDriveFileIds = [];
+    $scannedFoldersCount = 0;
+    $failedFolders = [];
 
     foreach ($subjects as $s) {
-        $folderId = trim($s['chapters_folder_id'] ?? '');
-        if (empty($folderId)) continue;
+        $folderTargets = [];
+        if (!empty($s['chapters_folder_id'])) $folderTargets[] = $s['chapters_folder_id'];
+        if (!empty($s['materials_folder_id'])) $folderTargets[] = $s['materials_folder_id'];
+        $subHasAnyFiles = false;
+        $seenSubFolders = [];
 
-        if (preg_match('/folders\/([a-zA-Z0-9_-]+)/', $folderId, $m)) $folderId = $m[1];
-        elseif (preg_match('/id=([a-zA-Z0-9_-]+)/', $folderId, $m)) $folderId = $m[1];
+        foreach ($folderTargets as $fRaw) {
+            $folderId = trim($fRaw);
+            if (empty($folderId)) continue;
 
-        $driveFiles = fetchDriveFolderCached($folderId, $force);
-        if (!empty($driveFiles)) {
-            $subjectsWithFiles++;
-            $totalDriveFiles += count($driveFiles);
+            if (preg_match('/folders\/([a-zA-Z0-9_-]+)/', $folderId, $m)) $folderId = $m[1];
+            elseif (preg_match('/id=([a-zA-Z0-9_-]+)/', $folderId, $m)) $folderId = $m[1];
+            if (isset($seenSubFolders[$folderId])) continue;
+            $seenSubFolders[$folderId] = true;
 
-            foreach ($driveFiles as $df) {
-                $fid = $df['id'];
-                $fname = $df['name'] ?? 'ملف مقرر';
-                $sname = $s['name'] ?? 'مادة دراسية';
-                $activeDriveFileIds[$fid] = true;
+            $scannedFoldersCount++;
+            $scrapeOk = false;
+            $driveFiles = fetchDriveFolderCached($folderId, $forceDriveRefresh, $scrapeOk);
+            if (!$scrapeOk) {
+                $failedFolders[] = $folderId;
+            }
 
-                $existingM = $metaStore['files_meta'][$fid] ?? [];
-                // The current subject row is authoritative. Do not reuse an
-                // old cache entry's dentistry label when the subject moved to
-                // another specialty.
-                $subSpec = !empty($s['specialty']) ? strtolower(trim($s['specialty'])) : 'unassigned';
-                if (!in_array($subSpec, ['dentistry', 'medicine', 'pre-med', 'unassigned'], true)) {
-                    $subSpec = 'unassigned';
-                }
-                $subYear = ($subSpec === 'pre-med') ? 1 : (isset($s['year']) ? intval($s['year']) : 1);
-                $subSem = isset($s['semester']) ? intval($s['semester']) : 1;
+            if (!empty($driveFiles)) {
+                $subHasAnyFiles = true;
 
-                $metaStore['files_meta'][$fid] = array_merge($existingM, [
-                    'file_name' => $fname,
-                    'subject_name' => $sname,
-                    'subject_id' => $s['id'],
-                    'specialty' => $subSpec,
-                    'year' => $subYear,
-                    'semester' => $subSem,
-                    'cached_at' => $cachedDiskIds[$fid]['mtime'] ?? ($existingM['cached_at'] ?? null)
-                ]);
+                foreach ($driveFiles as $df) {
+                    $fid = $df['id'];
+                    if (isset($activeDriveFileIds[$fid])) continue;
+                    $fname = $df['name'] ?? 'ملف مقرر';
+                    $sname = $s['name'] ?? 'مادة دراسية';
+                    $activeDriveFileIds[$fid] = true;
 
-                if (!isset($cachedDiskIds[$fid])) {
-                    $uncachedFiles[] = [
-                        'file_id' => $fid,
+                    $existingM = $metaStore['files_meta'][$fid] ?? [];
+                    $subSpec = !empty($s['specialty']) ? strtolower(trim($s['specialty'])) : 'unassigned';
+                    if (!in_array($subSpec, ['dentistry', 'medicine', 'pre-med', 'unassigned'], true)) {
+                        $subSpec = 'unassigned';
+                    }
+                    $subYear = ($subSpec === 'pre-med') ? 1 : (isset($s['year']) ? intval($s['year']) : 1);
+                    $subSem = isset($s['semester']) ? intval($s['semester']) : 1;
+
+                    $metaStore['files_meta'][$fid] = array_merge($existingM, [
                         'file_name' => $fname,
                         'subject_name' => $sname,
                         'subject_id' => $s['id'],
                         'specialty' => $subSpec,
                         'year' => $subYear,
-                        'semester' => $subSem
-                    ];
+                        'semester' => $subSem,
+                        'cached_at' => $cachedDiskIds[$fid]['mtime'] ?? ($existingM['cached_at'] ?? null)
+                    ]);
+
+                    if (!isset($cachedDiskIds[$fid])) {
+                        $uncachedFiles[] = [
+                            'file_id' => $fid,
+                            'file_name' => $fname,
+                            'subject_name' => $sname,
+                            'subject_id' => $s['id'],
+                            'specialty' => $subSpec,
+                            'year' => $subYear,
+                            'semester' => $subSem
+                        ];
+                    }
                 }
             }
         }
+        if ($subHasAnyFiles) {
+            $subjectsWithFiles++;
+        }
     }
 
-    // Auto-prune cached files that were deleted from Google Drive
+    // Auto-prune cached files ONLY when every configured Drive folder scraped
+    // cleanly and the chapter no longer exists on Google Drive.
     $prunedCount = 0;
-    if (!empty($activeDriveFileIds) && count($activeDriveFileIds) > 10) {
-        // Safety guard: ensure Drive scrape succeeded with >10 files before deleting anything
+    $pruneSkippedReason = null;
+    $canSafelyPrune = ($scannedFoldersCount > 0)
+        && empty($failedFolders)
+        && (count($activeDriveFileIds) > 0 || count($cachedDiskIds) <= 10);
+
+    if ($canSafelyPrune) {
+        $geminiStore = getGeminiFileCacheStore();
+        $geminiChanged = false;
         foreach (array_keys($cachedDiskIds) as $cachedFid) {
             if (!isset($activeDriveFileIds[$cachedFid])) {
                 $rel = $metaStore['files_meta'][$cachedFid]['rel_path'] ?? null;
@@ -4856,27 +5111,75 @@ if ($action === 'scan_cache_catalog') {
                 }
                 unset($cachedDiskIds[$cachedFid]);
                 unset($metaStore['files_meta'][$cachedFid]);
+                if (isset($geminiStore['gdrive_' . $cachedFid])) {
+                    unset($geminiStore['gdrive_' . $cachedFid]);
+                    $geminiChanged = true;
+                }
                 $prunedCount++;
             }
         }
+        if ($geminiChanged) {
+            saveGeminiFileCacheStore($geminiStore);
+        }
+    } elseif (!empty($failedFolders)) {
+        $pruneSkippedReason = 'partial_drive_scrape_failure';
+    } elseif ($scannedFoldersCount === 0) {
+        $pruneSkippedReason = 'no_configured_drive_folders';
+    } else {
+        $pruneSkippedReason = 'empty_drive_scrape_safety_guard';
     }
 
     $metaStore['uncached_files'] = $uncachedFiles;
     $metaStore['catalog_summary'] = [
         'total_subjects' => $totalSubjects,
         'subjects_with_files' => $subjectsWithFiles,
-        'total_drive_files' => $totalDriveFiles,
+        'total_drive_files' => count($activeDriveFileIds),
         'cached_count' => count($cachedDiskIds),
         'uncached_count' => count($uncachedFiles),
         'pruned_count' => $prunedCount,
+        'failed_folders_count' => count($failedFolders),
+        'prune_skipped_reason' => $pruneSkippedReason,
         'last_scan_time' => date('Y-m-d H:i:s')
     ];
 
     saveCacheMetaStore($metaStore);
 
-    sendResponse(true, [
+    return [
         'summary' => $metaStore['catalog_summary'],
         'pruned_count' => $prunedCount,
+        'uncached_files' => $uncachedFiles,
+        'failed_folders' => $failedFolders,
+        'prune_skipped_reason' => $pruneSkippedReason
+    ];
+}
+
+// --- ACTION 13.8: SCAN COMPLETE PORTAL CATALOG & MAP ALL FILES ---
+if ($action === 'scan_cache_catalog') {
+    if (!$pdo) sendResponse(false, "Database connection unavailable.");
+
+    $force = !empty($_GET['force']) || !empty($_POST['force']);
+    $metaStore = getCacheMetaStore();
+
+    // Fast-path: Return cached catalog summary if available and scanned within the last 12 hours
+    $lastScan = $metaStore['catalog_summary']['last_scan_time'] ?? null;
+    if (!$force && !empty($metaStore['catalog_summary']) && $lastScan && (time() - strtotime($lastScan) < 43200)) {
+        sendResponse(true, [
+            'summary' => $metaStore['catalog_summary'],
+            'pruned_count' => 0,
+            'failed_folders_count' => 0,
+            'prune_skipped_reason' => null,
+            'stats' => getSystemCacheStats(),
+            'cached' => true
+        ]);
+    }
+
+    $syncRes = syncDriveCacheCatalog($pdo, $force);
+
+    sendResponse(true, [
+        'summary' => $syncRes['summary'],
+        'pruned_count' => $syncRes['pruned_count'],
+        'failed_folders_count' => count($syncRes['failed_folders']),
+        'prune_skipped_reason' => $syncRes['prune_skipped_reason'],
         'stats' => getSystemCacheStats()
     ]);
 }
@@ -4888,99 +5191,64 @@ if ($action === 'cron_sync') {
     // Automatically purge trashed quizzes older than 30 days
     ai_exam_cleanup_expired_trash(30);
 
+    $metaStore = getCacheMetaStore();
+    $schedule = $metaStore['periodic_schedule'] ?? 'daily_12pm';
+    $forceCron = !empty($_GET['force']) || !empty($_POST['force']) || !empty($JSON_INPUT['force']);
+
+    if (!$forceCron) {
+        if ($schedule === 'manual') {
+            sendResponse(true, [
+                'message' => 'Cron sync skipped because periodic schedule is set to manual.',
+                'skipped' => true,
+                'pruned' => 0,
+                'prewarmed' => 0
+            ]);
+        }
+
+        $lastSyncStr = $metaStore['last_cron_sync_time'] ?? ($metaStore['last_prewarm_time'] ?? null);
+        $lastSyncTs = $lastSyncStr ? strtotime($lastSyncStr) : false;
+        $minIntervals = [
+            'weekly'   => 6.5 * 86400,
+            'biweekly' => 13.5 * 86400,
+            'monthly'  => 29.5 * 86400
+        ];
+        if ($lastSyncTs !== false && isset($minIntervals[$schedule]) && (time() - $lastSyncTs) < $minIntervals[$schedule]) {
+            sendResponse(true, [
+                'message' => "Cron sync skipped per periodic schedule ({$schedule}).",
+                'skipped' => true,
+                'pruned' => 0,
+                'prewarmed' => 0
+            ]);
+        }
+    }
+
     if (!$pdo) sendResponse(false, "Database connection unavailable.");
 
-    $table_subs = getAiExamSubjectsTable($pdo);
-    $stmt = $pdo->query("SELECT id, name, specialty, year, semester, chapters_folder_id, materials_folder_id FROM {$table_subs} WHERE (chapters_folder_id IS NOT NULL AND chapters_folder_id != '') OR (materials_folder_id IS NOT NULL AND materials_folder_id != '') ORDER BY specialty, year, semester, id ASC");
-    $subjects = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-    $metaStore = getCacheMetaStore();
-    if (!isset($metaStore['files_meta']) || !is_array($metaStore['files_meta'])) {
-        $metaStore['files_meta'] = [];
-    }
-
-    $cacheDir = __DIR__ . '/gemini_keys_data/text_cache';
-    $cachedDiskIds = [];
-    if (is_dir($cacheDir)) {
-        $iterator = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator($cacheDir, RecursiveDirectoryIterator::SKIP_DOTS)
-        );
-        foreach ($iterator as $f) {
-            if ($f->isFile() && $f->getExtension() === 'txt') {
-                $cleanId = $f->getBasename('.txt');
-                $cachedDiskIds[$cleanId] = true;
-            }
-        }
-    }
-
-    $activeDriveFileIds = [];
-    $newFiles = [];
-
-    foreach ($subjects as $s) {
-        $folderTargets = [];
-        if (!empty($s['chapters_folder_id'])) $folderTargets[] = $s['chapters_folder_id'];
-        if (!empty($s['materials_folder_id'])) $folderTargets[] = $s['materials_folder_id'];
-
-        foreach ($folderTargets as $fRaw) {
-            $folderId = trim($fRaw);
-            if (empty($folderId)) continue;
-            if (preg_match('/folders\/([a-zA-Z0-9_-]+)/', $folderId, $m)) $folderId = $m[1];
-            elseif (preg_match('/id=([a-zA-Z0-9_-]+)/', $folderId, $m)) $folderId = $m[1];
-
-            $driveFiles = fetchDriveFolderCached($folderId, true);
-            if (!empty($driveFiles)) {
-                foreach ($driveFiles as $df) {
-                    $fid = $df['id'];
-                    $activeDriveFileIds[$fid] = true;
-                    if (!isset($cachedDiskIds[$fid])) {
-                        $newFiles[] = [
-                            'file_id' => $fid,
-                            'file_name' => $df['name'] ?? 'ملف مقرر',
-                            'subject_name' => $s['name'] ?? 'مادة دراسية',
-                            'subject_id' => $s['id'],
-                            'specialty' => $s['specialty'] ?? '',
-                            'year' => isset($s['year']) ? intval($s['year']) : 1,
-                            'semester' => isset($s['semester']) ? intval($s['semester']) : 1
-                        ];
-                    }
-                }
-            }
-        }
-    }
-
-    // Prune: delete cached files no longer on Drive
-    $prunedCount = 0;
-    if (count($activeDriveFileIds) > 10) {
-        foreach (array_keys($cachedDiskIds) as $cachedFid) {
-            if (!isset($activeDriveFileIds[$cachedFid])) {
-                $rel = $metaStore['files_meta'][$cachedFid]['rel_path'] ?? null;
-                if ($rel && file_exists($cacheDir . '/' . $rel)) {
-                    @unlink($cacheDir . '/' . $rel);
-                }
-                $flatTarget = $cacheDir . '/' . $cachedFid . '.txt';
-                if (file_exists($flatTarget)) @unlink($flatTarget);
-                unset($metaStore['files_meta'][$cachedFid]);
-                $prunedCount++;
-            }
-        }
-    }
+    $syncRes = syncDriveCacheCatalog($pdo, true);
+    $newFiles = $syncRes['uncached_files'];
+    $prunedCount = $syncRes['pruned_count'];
 
     // Auto-prewarm: extract text for new uncached files (max 5 per cron run to stay fast)
+    $metaStore = getCacheMetaStore();
     $prewarmedCount = 0;
+    $prewarmedIds = [];
     $prewarmedErrors = [];
-    $maxPerRun = 5;
+    $maxPerRun = (!isset($metaStore['auto_prewarm_on_upload']) || !empty($metaStore['auto_prewarm_on_upload'])) ? 5 : 0;
     foreach (array_slice($newFiles, 0, $maxPerRun) as $nf) {
         try {
+            $nfSpec = !empty($nf['specialty']) ? strtolower(trim($nf['specialty'])) : 'unassigned';
+            $nfYear = ($nfSpec === 'pre-med') ? 1 : ($nf['year'] ?? 1);
             $res = performDriveExtraction($nf['file_id'], [
                 'subject_name' => $nf['subject_name'],
                 'file_name' => $nf['file_name'],
                 'subject_id' => $nf['subject_id'],
-                'specialty' => $nf['specialty'] ?? '',
-                'year' => $nf['year'] ?? 1,
+                'specialty' => $nfSpec,
+                'year' => $nfYear,
                 'semester' => $nf['semester'] ?? 1
             ]);
             if ($res['success']) {
                 $prewarmedCount++;
+                $prewarmedIds[$nf['file_id']] = true;
             } else {
                 $prewarmedErrors[] = $nf['file_name'] . ': ' . ($res['message'] ?? 'فشل');
             }
@@ -4989,15 +5257,29 @@ if ($action === 'cron_sync') {
         }
     }
 
-    $metaStore['last_prewarm_time'] = date('Y-m-d H:i:s');
-    $metaStore['uncached_files'] = array_slice($newFiles, $maxPerRun);
+    $metaStore = getCacheMetaStore();
+    $remainingUncached = array_values(array_filter($newFiles, function($nf) use ($prewarmedIds) {
+        return empty($prewarmedIds[$nf['file_id'] ?? '']);
+    }));
+
+    $nowStr = date('Y-m-d H:i:s');
+    $metaStore['last_cron_sync_time'] = $nowStr;
+    $metaStore['last_prewarm_time'] = $nowStr;
+    $metaStore['uncached_files'] = $remainingUncached;
+    if (isset($metaStore['catalog_summary']) && is_array($metaStore['catalog_summary'])) {
+        $metaStore['catalog_summary']['cached_count'] = ($metaStore['catalog_summary']['cached_count'] ?? 0) + $prewarmedCount;
+        $metaStore['catalog_summary']['uncached_count'] = count($remainingUncached);
+        $metaStore['catalog_summary']['last_scan_time'] = $nowStr;
+    }
     saveCacheMetaStore($metaStore);
 
     sendResponse(true, [
         'message' => 'Daily cron sync completed.',
         'pruned' => $prunedCount,
+        'failed_folders_count' => count($syncRes['failed_folders']),
+        'prune_skipped_reason' => $syncRes['prune_skipped_reason'],
         'prewarmed' => $prewarmedCount,
-        'remaining_uncached' => max(0, count($newFiles) - $maxPerRun),
+        'remaining_uncached' => count($remainingUncached),
         'errors' => $prewarmedErrors
     ]);
 }
@@ -5140,10 +5422,42 @@ if ($action === 'clear_cache' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
 
+        $deletedMeta = $metaStore['files_meta'][$cleanId] ?? null;
         if (isset($metaStore['files_meta'][$cleanId])) {
             unset($metaStore['files_meta'][$cleanId]);
-            saveCacheMetaStore($metaStore);
         }
+        $geminiStore = getGeminiFileCacheStore();
+        if (isset($geminiStore['gdrive_' . $cleanId])) {
+            unset($geminiStore['gdrive_' . $cleanId]);
+            saveGeminiFileCacheStore($geminiStore);
+        }
+        if ($deletedMeta && !empty($deletedMeta['subject_id'])) {
+            $existingUncached = isset($metaStore['uncached_files']) && is_array($metaStore['uncached_files']) ? $metaStore['uncached_files'] : [];
+            $alreadyInUncached = false;
+            foreach ($existingUncached as $u) {
+                if (($u['file_id'] ?? '') === $cleanId) {
+                    $alreadyInUncached = true;
+                    break;
+                }
+            }
+            if (!$alreadyInUncached) {
+                $existingUncached[] = [
+                    'file_id' => $cleanId,
+                    'file_name' => $deletedMeta['file_name'] ?? 'ملف مقرر',
+                    'subject_name' => $deletedMeta['subject_name'] ?? 'مادة دراسية',
+                    'subject_id' => $deletedMeta['subject_id'],
+                    'specialty' => $deletedMeta['specialty'] ?? 'unassigned',
+                    'year' => $deletedMeta['year'] ?? 1,
+                    'semester' => $deletedMeta['semester'] ?? 1
+                ];
+            }
+            $metaStore['uncached_files'] = $existingUncached;
+            if (isset($metaStore['catalog_summary'])) {
+                $metaStore['catalog_summary']['cached_count'] = max(0, intval($metaStore['catalog_summary']['cached_count'] ?? 1) - 1);
+                $metaStore['catalog_summary']['uncached_count'] = count($existingUncached);
+            }
+        }
+        saveCacheMetaStore($metaStore);
     } else {
         // Clear all cached .txt files recursively
         if (is_dir($cacheDir)) {
@@ -5172,11 +5486,39 @@ if ($action === 'clear_cache' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
 
+        $geminiCacheFile = __DIR__ . '/gemini_keys_data/gemini_file_cache.json';
+        if (file_exists($geminiCacheFile)) {
+            @unlink($geminiCacheFile);
+        }
+
         $metaStore = getCacheMetaStore();
+        $rebuiltUncached = [];
+        $seenUncachedIds = [];
+        foreach (($metaStore['uncached_files'] ?? []) as $u) {
+            if (!empty($u['file_id']) && !isset($seenUncachedIds[$u['file_id']])) {
+                $seenUncachedIds[$u['file_id']] = true;
+                $rebuiltUncached[] = $u;
+            }
+        }
+        foreach (($metaStore['files_meta'] ?? []) as $fid => $fm) {
+            if (!empty($fid) && !empty($fm['subject_id']) && !isset($seenUncachedIds[$fid])) {
+                $seenUncachedIds[$fid] = true;
+                $rebuiltUncached[] = [
+                    'file_id' => $fid,
+                    'file_name' => $fm['file_name'] ?? 'ملف مقرر',
+                    'subject_name' => $fm['subject_name'] ?? 'مادة دراسية',
+                    'subject_id' => $fm['subject_id'],
+                    'specialty' => $fm['specialty'] ?? 'unassigned',
+                    'year' => $fm['year'] ?? 1,
+                    'semester' => $fm['semester'] ?? 1
+                ];
+            }
+        }
         $metaStore['files_meta'] = [];
+        $metaStore['uncached_files'] = $rebuiltUncached;
         if (isset($metaStore['catalog_summary'])) {
             $metaStore['catalog_summary']['cached_count'] = 0;
-            $metaStore['catalog_summary']['uncached_count'] = $metaStore['catalog_summary']['total_drive_files'] ?? 0;
+            $metaStore['catalog_summary']['uncached_count'] = count($rebuiltUncached);
         }
         saveCacheMetaStore($metaStore);
     }

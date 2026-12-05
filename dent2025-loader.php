@@ -775,7 +775,7 @@ add_action('dent2025_cache_cron_sync', function () {
     }
     if (empty($masterPass)) return;
 
-    $url = site_url('/backend/api_ai_exam.php');
+    $url = site_url('/backend/api_ai_exam.php?action=cron_sync');
     wp_remote_post($url, [
         'timeout' => 120,
         'body'    => json_encode([

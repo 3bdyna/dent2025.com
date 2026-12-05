@@ -3497,18 +3497,18 @@ window.AdminApp = {
                 if (!list) return;
                 const items = res.data || [];
                 if (items.length === 0) {
-                    list.innerHTML = '<p class="text-xs text-gray-500">لا يوجد حتى الآن.</p>';
+                    list.innerHTML = '<p class="text-xs text-zinc-500">لا توجد نقاط مرجعية محفوظة حتى الآن.</p>';
                     return;
                 }
-                list.innerHTML = items.map(item => `
-                    <div class="bg-black/30 border border-white/8 rounded-lg p-3 flex justify-between items-start gap-3">
+                list.innerHTML = `<div class="grid grid-cols-1 md:grid-cols-2 gap-2">` + items.map(item => `
+                    <div class="bg-black/30 border border-white/8 rounded-lg px-3 py-2 flex justify-between items-center gap-2.5">
                         <div class="min-w-0">
-                            <p class="text-sm text-white font-medium leading-snug truncate">${this.escapeHtml(item.description)}</p>
-                            <p class="text-xs text-gray-500 mt-0.5">${item.date_formatted}</p>
+                            <p class="text-xs text-white font-medium truncate">${this.escapeHtml(item.description)}</p>
+                            <p class="text-[11px] text-zinc-500 font-mono mt-0.5">${this.escapeHtml(item.date_formatted)}</p>
                         </div>
-                        <button onclick="AdminApp.previewSnapshot('${item.snapshot_id}')" class="text-xs text-gray-300 hover:text-gray-200 border border-gray-500/30 px-2 py-1 rounded shrink-0">عرض</button>
+                        <button onclick="AdminApp.previewSnapshot('${this.escapeHtml(item.snapshot_id)}')" class="text-xs text-zinc-300 hover:text-white border border-white/10 hover:bg-white/5 px-2.5 py-1 rounded-lg shrink-0 transition">عرض</button>
                     </div>
-                `).join('');
+                `).join('') + `</div>`;
             })
             .catch(() => {});
     },
@@ -4363,93 +4363,79 @@ window.AdminApp = {
             return;
         }
 
-        const categoryBadges = {
-            subjects: { label: 'المواد والروابط', class: 'text-indigo-300 border-indigo-500/30 bg-indigo-500/10' },
-            classes: { label: 'الجداول الدراسية', class: 'text-emerald-300 border-emerald-500/30 bg-emerald-500/10' },
-            announcements: { label: 'الإعلانات والمهام', class: 'text-amber-300 border-amber-500/30 bg-amber-500/10' },
-            events: { label: 'التقويم والأحداث', class: 'text-sky-300 border-sky-500/30 bg-sky-500/10' },
-            passkeys: { label: 'الصلاحيات والمفاتيح', class: 'text-pink-300 border-pink-500/30 bg-pink-500/10' },
-            rollback: { label: 'استعادة وتراجع', class: 'text-rose-300 border-rose-500/30 bg-rose-500/10' },
-            manual: { label: 'نقطة يدوية', class: 'text-purple-300 border-purple-500/30 bg-purple-500/10' }
+        const categoryLabels = {
+            subjects: 'المواد والروابط',
+            classes: 'الجداول الدراسية',
+            announcements: 'الإعلانات والمهام',
+            events: 'التقويم والأحداث',
+            passkeys: 'الصلاحيات والمفاتيح',
+            rollback: 'استعادة وتراجع',
+            manual: 'نقطة يدوية'
         };
 
-        const actionBadges = {
-            add: { label: 'إضافة جديدة', class: 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30' },
-            edit: { label: 'تعديل بيانات', class: 'bg-sky-500/15 text-sky-400 border border-sky-500/30' },
-            delete: { label: 'حذف عنصر', class: 'bg-rose-500/15 text-rose-400 border border-rose-500/30' },
-            bulk_update: { label: 'تحديث مجمع', class: 'bg-indigo-500/15 text-indigo-400 border border-indigo-500/30' },
-            bulk_clear: { label: 'مسح شامل', class: 'bg-orange-500/15 text-orange-400 border border-orange-500/30' },
-            rollback: { label: 'استعادة نظام', class: 'bg-rose-600/25 text-rose-300 border border-rose-500/50 font-bold' },
-            undo_rollback: { label: 'تراجع عن استعادة', class: 'bg-purple-600/25 text-purple-300 border border-purple-500/50 font-bold' },
-            safety_backup: { label: 'أمان تلقائي', class: 'bg-teal-500/15 text-teal-300 border border-teal-500/30' },
-            manual_save: { label: 'حفظ مرجعي', class: 'bg-purple-500/15 text-purple-300 border border-purple-500/30 font-bold' }
+        const actionLabels = {
+            add: { label: 'إضافة', dot: 'bg-emerald-400' },
+            edit: { label: 'تعديل', dot: 'bg-zinc-300' },
+            delete: { label: 'حذف', dot: 'bg-rose-400' },
+            bulk_update: { label: 'تحديث مجمع', dot: 'bg-zinc-300' },
+            bulk_clear: { label: 'مسح شامل', dot: 'bg-amber-400' },
+            rollback: { label: 'استعادة نظام', dot: 'bg-rose-400' },
+            undo_rollback: { label: 'تراجع عن استعادة', dot: 'bg-zinc-300' },
+            safety_backup: { label: 'أمان تلقائي', dot: 'bg-emerald-400' },
+            manual_save: { label: 'نقطة مرجعية', dot: 'bg-zinc-200' }
         };
 
         const catIcons = {
-            subjects: '<svg class="w-5 h-5 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>',
-            classes: '<svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>',
-            announcements: '<svg class="w-5 h-5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z"/></svg>',
-            events: '<svg class="w-5 h-5 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>',
-            passkeys: '<svg class="w-5 h-5 text-pink-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>',
-            rollback: '<svg class="w-5 h-5 text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>',
-            manual: '<svg class="w-5 h-5 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"/></svg>'
+            subjects: '<svg class="w-4 h-4 text-zinc-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>',
+            classes: '<svg class="w-4 h-4 text-zinc-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>',
+            announcements: '<svg class="w-4 h-4 text-zinc-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z"/></svg>',
+            events: '<svg class="w-4 h-4 text-zinc-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>',
+            passkeys: '<svg class="w-4 h-4 text-zinc-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>',
+            rollback: '<svg class="w-4 h-4 text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>',
+            manual: '<svg class="w-4 h-4 text-zinc-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"/></svg>'
         };
 
         this._renderedHistoryItems = items;
         let html = '';
         items.forEach((item, idx) => {
-            const cat = categoryBadges[item.category] || { label: item.category, class: 'bg-gray-500/20 text-gray-300 border-gray-500/30' };
-            const act = actionBadges[item.action_type] || { label: item.action_type, class: 'bg-gray-500/20 text-gray-300' };
+            const catLabel = categoryLabels[item.category] || item.category || '';
+            const act = actionLabels[item.action_type] || { label: item.action_type || '', dot: 'bg-zinc-400' };
             const icon = catIcons[item.category] || '';
             const relTime = this.formatArabicRelativeTime(item.timestamp || item.date_formatted);
 
-            // Special styling for rollback/safety entries
             const isRollback = item.action_type === 'rollback' || item.action_type === 'undo_rollback' || item.action_type === 'safety_backup';
-            const cardBorder = isRollback ? 'border-rose-500/30 bg-rose-950/10' : 'border-white/10 hover:border-sky-500/30';
+            const cardBorder = isRollback ? 'border-rose-500/30 bg-rose-950/10' : 'border-white/8 hover:border-white/15';
 
             html += `
-                <div class="glass p-3.5 sm:p-4 rounded-xl border ${cardBorder} transition-all duration-200 hover:shadow-lg">
-                    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
-                        <!-- Info Column -->
-                        <div class="flex items-start gap-3 flex-1 min-w-0">
-                            <div class="w-10 h-10 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-xl shrink-0 mt-0.5 shadow-inner">
+                <div class="glass px-3.5 py-2.5 rounded-xl border ${cardBorder} transition-colors duration-150">
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2.5">
+                        <div class="flex items-center gap-3 flex-1 min-w-0">
+                            <div class="w-8 h-8 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center shrink-0">
                                 ${icon}
                             </div>
                             <div class="min-w-0 flex-1">
-                                <!-- Badge Header -->
-                                <div class="flex flex-wrap items-center gap-1.5 mb-1.5">
-                                    <span class="px-2 py-0.5 rounded-lg text-[11px] font-semibold border ${cat.class}">${this.escapeHtml(cat.label)}</span>
-                                    <span class="px-2 py-0.5 rounded-lg text-[11px] font-semibold ${act.class}">${this.escapeHtml(act.label)}</span>
-                                    <span class="px-2 py-0.5 rounded-lg text-[10px] font-medium bg-white/5 text-gray-300 border border-white/10">${this.escapeHtml(relTime)}</span>
-                                </div>
-                                <!-- Description -->
-                                <p class="text-white font-medium text-sm leading-snug mb-1.5 break-words">${this.escapeHtml(item.description)}</p>
-                                <!-- Meta Row -->
-                                <div class="flex flex-wrap items-center gap-2.5 text-xs text-gray-400">
-                                    <span class="flex items-center gap-1 font-mono text-[11px] text-gray-400">
-                                         ${this.escapeHtml(item.date_formatted)}
+                                <p class="text-white font-medium text-sm leading-snug break-words">${this.escapeHtml(item.description)}</p>
+                                <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-zinc-400 mt-1">
+                                    <span class="inline-flex items-center gap-1.5 text-zinc-300">
+                                        <span class="w-1.5 h-1.5 rounded-full ${act.dot}"></span>
+                                        <span>${this.escapeHtml(act.label)}</span>
                                     </span>
-                                    <span>•</span>
-                                    <span class="flex items-center gap-1 text-sky-400 text-[11px]">
-                                         ${this.escapeHtml(item.passkey_label || 'الأدمن')}
-                                    </span>
-                                    ${item.snapshot_id ? `
-                                        <span>•</span>
-                                        <span class="font-mono text-[10px] text-gray-500 cursor-pointer hover:text-gray-300 select-all" title="معرف اللقطة - انقر للنسخ" onclick="AdminApp.copyToClipboard('${this.escapeHtml(item.snapshot_id)}', 'تم نسخ معرف اللقطة')">
-                                            #${this.escapeHtml(item.snapshot_id)}
-                                        </span>
-                                    ` : ''}
+                                    <span class="text-zinc-600">·</span>
+                                    <span>${this.escapeHtml(catLabel)}</span>
+                                    <span class="text-zinc-600">·</span>
+                                    <span>${this.escapeHtml(item.passkey_label || 'الأدمن')}</span>
+                                    <span class="text-zinc-600">·</span>
+                                    <span title="${this.escapeHtml(item.date_formatted)}">${this.escapeHtml(relTime)}</span>
                                 </div>
                             </div>
                         </div>
-                        <!-- Action Buttons -->
-                        <div class="flex items-center gap-2 self-end md:self-center shrink-0">
-                            <button onclick="AdminApp.copyAuditItemSummary(AdminApp._renderedHistoryItems[${idx}])" class="btn btn-secondary !min-h-0 !h-8 !py-0 !px-2.5 text-xs flex items-center gap-1.5" title="نسخ ملخص السجل">
-                                <svg class="w-3.5 h-3.5 opacity-80" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                        <div class="flex items-center gap-1.5 self-end sm:self-center shrink-0">
+                            <button onclick="AdminApp.copyAuditItemSummary(AdminApp._renderedHistoryItems[${idx}])" class="btn btn-secondary !min-h-0 !h-8 !py-0 !px-2.5 text-xs flex items-center gap-1 text-zinc-300" title="نسخ ملخص السجل${item.snapshot_id ? ' (' + this.escapeHtml(item.snapshot_id) + ')' : ''}">
+                                <svg class="w-3.5 h-3.5 opacity-75" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
                                 <span>نسخ</span>
                             </button>
-                            <button onclick="AdminApp.previewSnapshot('${this.escapeHtml(item.snapshot_id)}')" class="btn btn-primary !min-h-0 !h-8 !py-0 !px-3 text-xs flex items-center gap-1.5 border-sky-500/40 text-sky-200 bg-sky-600/25 hover:bg-sky-600/40 font-semibold shadow-sm">
-                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                            <button onclick="AdminApp.previewSnapshot('${this.escapeHtml(item.snapshot_id)}')" class="btn btn-secondary !min-h-0 !h-8 !py-0 !px-3 text-xs flex items-center gap-1.5 text-white border-white/15 hover:bg-white/10 font-medium">
+                                <svg class="w-3.5 h-3.5 opacity-80" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                                 <span>عرض ومقارنة</span>
                             </button>
                         </div>
@@ -8656,7 +8642,15 @@ window.AdminApp = {
         .then(res => {
             this.showLoading(false);
             if (res && res.success && res.data) {
-                this.showToast('تم تحديث وفهرسة ملفات قوقل درايف بنجاح');
+                const pruned = Number(res.data.pruned_count || 0);
+                const failedFolders = Number(res.data.failed_folders_count || 0);
+                let toastMsg = 'تم تحديث وفهرسة ملفات قوقل درايف بنجاح';
+                if (pruned > 0) {
+                    toastMsg += ` (تم تنظيف ${pruned} ملف محذوف من Drive)`;
+                } else if (failedFolders > 0) {
+                    toastMsg += ` (تعذر فحص ${failedFolders} مجلد — تم الحفاظ على الكاش الحالي)`;
+                }
+                this.showToast(toastMsg, failedFolders > 0);
                 if (res.data.stats) {
                     this.cacheStatsData = res.data.stats;
                     this.renderCacheTab(res.data.stats);
@@ -9285,81 +9279,87 @@ window.AdminApp = {
                 if (pPct) pPct.innerText = pct + '%';
                 if (pMsg) pMsg.innerText = `(${sNum}/${total}) جاري فحص مادة: ${sub.name}...`;
 
-                let offset = 0;
-                let hasMore = true;
+                const folderTargets = Array.from(new Set(
+                    [sub.chapters_folder_id, sub.materials_folder_id]
+                        .map(v => String(v || '').trim())
+                        .filter(Boolean)
+                ));
                 let subTotalFiles = 0;
                 let subNewlyCached = 0;
                 let subAlreadyCached = 0;
 
-                while (hasMore) {
-                    try {
-                        const itemRes = await fetch(this.aiExamUrl('prewarm_subject'), {
-                            method: 'POST',
-                            headers: {
-                                'Content-Type': 'application/json',
-                                'X-Admin-Pass': this.pass || ''
-                            },
-                            signal: (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) ? AbortSignal.timeout(45000) : undefined,
-                            body: JSON.stringify({
-                                password: this.pass,
-                                subject_id: sub.id,
-                                folder_id: sub.chapters_folder_id,
-                                subject_name: sub.name,
-                                specialty: sub.specialty || '',
-                                year: sub.year || 1,
-                                semester: sub.semester || 1,
-                                offset: offset,
-                                limit: 1
-                            })
-                        });
+                for (const targetFolderId of folderTargets) {
+                    let offset = 0;
+                    let hasMore = true;
 
-                        const itemData = await itemRes.json();
-                        if (itemData.success && itemData.data) {
-                            const d = itemData.data;
-                            subTotalFiles = d.total_files || 0;
-                            subNewlyCached += (d.newly_cached || 0);
-                            subAlreadyCached += (d.already_cached || 0);
-                            hasMore = (d.has_more === true);
-                            offset = (d.next_offset !== undefined) ? d.next_offset : (offset + 1);
+                    while (hasMore) {
+                        try {
+                            const itemRes = await fetch(this.aiExamUrl('prewarm_subject'), {
+                                method: 'POST',
+                                headers: {
+                                    'Content-Type': 'application/json',
+                                    'X-Admin-Pass': this.pass || ''
+                                },
+                                signal: (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) ? AbortSignal.timeout(45000) : undefined,
+                                body: JSON.stringify({
+                                    password: this.pass,
+                                    subject_id: sub.id,
+                                    folder_id: targetFolderId,
+                                    subject_name: sub.name,
+                                    specialty: sub.specialty || '',
+                                    year: sub.year || 1,
+                                    semester: sub.semester || 1,
+                                    offset: offset,
+                                    limit: 1
+                                })
+                            });
 
-                            if (d.log && d.log.length > 0 && consoleEl) {
-                                const isNoFolder = (subTotalFiles === 0 && d.log.some(l => l.includes('لا يوجد مجلد')));
-                                consoleEl.innerHTML += d.log.map(l => `<div class="${isNoFolder ? 'text-amber-400' : 'text-emerald-400 font-medium'}">[${new Date().toLocaleTimeString()}] ${safeSubName} - ${this.escapeHtml(l)}</div>`).join('');
-                                consoleEl.scrollTop = consoleEl.scrollHeight;
-                            }
-                            if (d.errors && d.errors.length > 0) {
-                                errorsCount += d.errors.length;
+                            const itemData = await itemRes.json();
+                            if (itemData.success && itemData.data) {
+                                const d = itemData.data;
+                                subTotalFiles += (offset === 0 ? (d.total_files || 0) : 0);
+                                subNewlyCached += (d.newly_cached || 0);
+                                subAlreadyCached += (d.already_cached || 0);
+                                hasMore = (d.has_more === true);
+                                offset = (d.next_offset !== undefined) ? d.next_offset : (offset + 1);
+
+                                if (d.log && d.log.length > 0 && consoleEl) {
+                                    const isNoFolder = ((d.total_files || 0) === 0 && d.log.some(l => l.includes('لا يوجد مجلد')));
+                                    consoleEl.innerHTML += d.log.map(l => `<div class="${isNoFolder ? 'text-amber-400' : 'text-emerald-400 font-medium'}">[${new Date().toLocaleTimeString()}] ${safeSubName} - ${this.escapeHtml(l)}</div>`).join('');
+                                    consoleEl.scrollTop = consoleEl.scrollHeight;
+                                }
+                                if (d.errors && d.errors.length > 0) {
+                                    errorsCount += d.errors.length;
+                                    if (consoleEl) {
+                                        consoleEl.innerHTML += d.errors.map(errTxt => `<div class="text-rose-400">[${new Date().toLocaleTimeString()}] ${safeSubName} - ${this.escapeHtml(errTxt)}</div>`).join('');
+                                        consoleEl.scrollTop = consoleEl.scrollHeight;
+                                    }
+                                }
+                            } else {
+                                hasMore = false;
+                                errorsCount++;
                                 if (consoleEl) {
-                                    consoleEl.innerHTML += d.errors.map(errTxt => `<div class="text-rose-400">[${new Date().toLocaleTimeString()}] ${safeSubName} - ${this.escapeHtml(errTxt)}</div>`).join('');
+                                    consoleEl.innerHTML += `<div class="text-red-400">[${new Date().toLocaleTimeString()}] تنبيه (${sNum}/${total}) ${safeSubName}: ${this.escapeHtml(itemData.message || 'خطأ')}</div>`;
                                     consoleEl.scrollTop = consoleEl.scrollHeight;
                                 }
                             }
-
-                            if (!hasMore) {
-                                totalFilesScanned += subTotalFiles;
-                                newlyCachedCount += subNewlyCached;
-                                alreadyCachedCount += subAlreadyCached;
-                                if (consoleEl && subTotalFiles > 0) {
-                                    consoleEl.innerHTML += `<div class="text-gray-300">[${new Date().toLocaleTimeString()}] اكتملت: ${safeSubName} (${subTotalFiles} ملف)</div>`;
-                                    consoleEl.scrollTop = consoleEl.scrollHeight;
-                                }
-                            }
-                        } else {
+                        } catch (subErr) {
                             hasMore = false;
                             errorsCount++;
                             if (consoleEl) {
-                                consoleEl.innerHTML += `<div class="text-red-400">[${new Date().toLocaleTimeString()}] تنبيه (${sNum}/${total}) ${safeSubName}: ${this.escapeHtml(itemData.message || 'خطأ')}</div>`;
+                                consoleEl.innerHTML += `<div class="text-red-400">[${new Date().toLocaleTimeString()}] تنبيه (${sNum}/${total}) ${safeSubName}: تعذر الاتصال بالملفات</div>`;
                                 consoleEl.scrollTop = consoleEl.scrollHeight;
                             }
                         }
-                    } catch (subErr) {
-                        hasMore = false;
-                        errorsCount++;
-                        if (consoleEl) {
-                            consoleEl.innerHTML += `<div class="text-red-400">[${new Date().toLocaleTimeString()}] تنبيه (${sNum}/${total}) ${safeSubName}: تعذر الاتصال بالملفات</div>`;
-                            consoleEl.scrollTop = consoleEl.scrollHeight;
-                        }
                     }
+                }
+
+                totalFilesScanned += subTotalFiles;
+                newlyCachedCount += subNewlyCached;
+                alreadyCachedCount += subAlreadyCached;
+                if (consoleEl && subTotalFiles > 0) {
+                    consoleEl.innerHTML += `<div class="text-gray-300">[${new Date().toLocaleTimeString()}] اكتملت: ${safeSubName} (${subTotalFiles} ملف)</div>`;
+                    consoleEl.scrollTop = consoleEl.scrollHeight;
                 }
             }
 
