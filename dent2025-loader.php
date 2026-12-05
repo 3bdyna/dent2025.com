@@ -1,0 +1,690 @@
+<?php
+/**
+ * Plugin Name: Dent2025 Component Loader
+ * Plugin URI: https://dent2025.com
+ * Description: Dynamic server component loader for Dent2025 Academic Portal. Loads frontend HTML, JS, and CSS components directly from server files with automatic cache-busting.
+ * Version: 1.0.0
+ * Author: Dent2025
+ */
+
+if (!defined('ABSPATH')) {
+    exit; // Exit if accessed directly
+}
+
+function dent2025_load_component_shortcode($atts) {
+    $atts = shortcode_atts([
+        'file' => '',
+        'type' => '' // optional manual override: js, css, html
+    ], $atts, 'dent_component');
+
+    $file = trim($atts['file']);
+    if (empty($file)) {
+        return '<!-- Dent2025 Loader: No file specified -->';
+    }
+
+    // Strict sanitization against directory traversal
+    $safe_file = basename($file);
+    $safe_file = preg_replace('/[^a-zA-Z0-9_.-]/', '', $safe_file);
+
+    if (empty($safe_file)) {
+        return '<!-- Dent2025 Loader: Invalid filename -->';
+    }
+
+    $components_dir = ABSPATH . 'frontend_components/';
+    $file_path = $components_dir . $safe_file;
+
+    if (!file_exists($file_path)) {
+        return "<!-- Dent2025 Loader: Component file not found ({$safe_file}) -->";
+    }
+
+    $ext = strtolower(pathinfo($safe_file, PATHINFO_EXTENSION));
+    $mtime = filemtime($file_path);
+    $override_type = strtolower($atts['type']);
+
+    // Handle standalone JavaScript file
+    if ($override_type === 'js' || $ext === 'js') {
+        return sprintf(
+            '<script defer src="/frontend_components/%s?v=%d"></script>',
+            esc_attr($safe_file),
+            $mtime
+        );
+    }
+
+    // Handle standalone CSS file
+    if ($override_type === 'css' || $ext === 'css') {
+        return sprintf(
+            '<link rel="stylesheet" href="/frontend_components/%s?v=%d">',
+            esc_attr($safe_file),
+            $mtime
+        );
+    }
+
+    // For HTML, TXT, or composite template components
+    $content = file_get_contents($file_path);
+    if ($content === false) {
+        return "<!-- Dent2025 Loader: Failed to read file ({$safe_file}) -->";
+    }
+
+    if ($safe_file === 'study_timer_banner_widget.html') {
+        $GLOBALS['dent2025_timer_rendered'] = true;
+        $timer_js = $components_dir . 'study_timer.js';
+        $js_mtime = file_exists($timer_js) ? filemtime($timer_js) : $mtime;
+        $content = str_replace("'/frontend_components/study_timer.js'", "'/frontend_components/study_timer.js?v=" . $js_mtime . "'", $content);
+    } elseif ($safe_file === 'admin_controls_main.html') {
+        $pin_js = $components_dir . 'dent_pin_modal.js';
+        $pin_mtime = file_exists($pin_js) ? filemtime($pin_js) : $mtime;
+        $content = str_replace("'/frontend_components/dent_pin_modal.js'", "'/frontend_components/dent_pin_modal.js?v=" . $pin_mtime . "'", $content);
+    } elseif ($safe_file === 'calendar_tomorrow_alert.html') {
+        $content = dent2025_prerender_tomorrow_alert($content);
+    }
+
+    // Strip legacy PHP snippet wrapper tags if any exist in the source file
+    $content = preg_replace('/<\?php\s*add_action.*?\?>/s', '', $content);
+    $content = preg_replace('/<\?php\s*\};\s*\?>/s', '', $content);
+
+    // Automatically append ?v={filemtime} to any embedded <script src="...">, <link href="...">, or <img src="..."> tags inside HTML blocks
+    $content = preg_replace_callback(
+        '/(src|href)=["\']([^"\']+\.(js|css|webp|png|jpg|jpeg|gif|svg))["\']/i',
+        function ($matches) use ($mtime) {
+            $attr = $matches[1];
+            $url = $matches[2];
+            $tag_mtime = $mtime;
+            
+            // If the embedded file exists locally, use its actual disk mtime
+            $asset_path = '';
+            if (strpos($url, '/frontend_components/') !== false) {
+                $rel = preg_replace('#^.*?/frontend_components/#', '', $url);
+                $rel = preg_replace('/[^a-zA-Z0-9_.\/-]/', '', $rel);
+                $asset_path = ABSPATH . 'frontend_components/' . $rel;
+            } elseif (strpos($url, 'http') === false && !preg_match('#^//#', $url)) {
+                $rel = ltrim(preg_replace('/[^a-zA-Z0-9_.\/-]/', '', $url), '/');
+                $asset_path = ABSPATH . $rel;
+            }
+            if (!empty($asset_path) && file_exists($asset_path)) {
+                $tag_mtime = filemtime($asset_path) ?: $mtime;
+            }
+
+            if (strpos($url, '?') === false) {
+                $url .= '?v=' . $tag_mtime;
+            }
+            return sprintf('%s="%s"', $attr, $url);
+        },
+        $content
+    );
+
+    // Defeat WordPress wpautop by collapsing whitespace/newlines inside <style> blocks
+    $content = preg_replace_callback('/<style\b[^>]*>(.*?)<\/style>/is', function($matches) {
+        $css = preg_replace('/\s+/', ' ', $matches[1]);
+        return '<style>' . trim($css) . '</style>';
+    }, $content);
+
+    return $content;
+}
+
+add_shortcode('dent_component', 'dent2025_load_component_shortcode');
+
+// Universal shortcode for inline polls [dent_poll] anywhere on site
+add_shortcode('dent_poll', function($atts) {
+    return dent2025_load_component_shortcode(['file' => 'poll_widget.html']);
+});
+
+// Filter the_content to remove any <p> or <br> wrappers inserted around <style> and <script> tags
+// and deprioritize below-LCP homepage card images on mobile
+add_filter('the_content', function($content) {
+    $content = preg_replace('/<p>\s*(<style\b[^>]*>.*?<\/style>)\s*<\/p>/is', '$1', $content);
+    $content = preg_replace('/<p>\s*(<script\b[^>]*>.*?<\/script>)\s*<\/p>/is', '$1', $content);
+    $content = preg_replace('/<br\s*\/?>\s*(<style\b[^>]*>.*?<\/style>)/is', '$1', $content);
+    if (function_exists('is_front_page') && is_front_page()) {
+        $content = preg_replace_callback('/<img\b[^>]*class=["\'][^"\']*wp-image-(553|942)[^"\']*["\'][^>]*>/i', function($m) {
+            $tag = $m[0];
+            if (stripos($tag, 'fetchpriority=') === false) {
+                $tag = preg_replace('/<img\b/i', '<img fetchpriority="low"', $tag, 1);
+            }
+            if ($m[1] === '942' && stripos($tag, 'loading=') === false) {
+                $tag = preg_replace('/<img\b/i', '<img loading="lazy"', $tag, 1);
+            }
+            return $tag;
+        }, $content);
+    }
+    return $content;
+}, 999);
+
+// Server-side pre-render of tomorrow's calendar alert for default cohort to eliminate CLS
+function dent2025_prerender_tomorrow_alert($html) {
+    try {
+        $tz = new DateTimeZone('Asia/Riyadh');
+        $tomorrow = new DateTime('tomorrow', $tz);
+        $tomorrowYmd = $tomorrow->format('Y-m-d');
+
+        $events = [];
+        foreach (['schedule_events.json', 'schedule_events_dentistry_y3_s1.json'] as $fname) {
+            $fpath = ABSPATH . $fname;
+            if (!file_exists($fpath)) continue;
+            $decoded = json_decode((string) @file_get_contents($fpath), true);
+            if (!is_array($decoded)) continue;
+            foreach ($decoded as $ev) {
+                if (!is_array($ev) || empty($ev['date'])) continue;
+                $start = substr((string) $ev['date'], 0, 10);
+                $end = !empty($ev['end_date']) ? substr((string) $ev['end_date'], 0, 10) : $start;
+                if ($tomorrowYmd >= $start && $tomorrowYmd <= $end) {
+                    $events[] = $ev;
+                }
+            }
+        }
+        if (empty($events)) return $html;
+
+        usort($events, function($a, $b) {
+            return strcmp((string) ($a['date'] ?? ''), (string) ($b['date'] ?? ''));
+        });
+
+        $count = count($events);
+        if ($count === 1) $label = 'حدث غداً في التقويم الدراسي';
+        elseif ($count === 2) $label = 'لديك حدثان غداً';
+        elseif ($count >= 3 && $count <= 10) $label = 'لديك ' . $count . ' أحداث غداً';
+        else $label = 'لديك ' . $count . ' حدثاً غداً';
+
+        $title = esc_html((string) ($events[0]['title'] ?? 'حدث دراسي'));
+        $meta = $count > 1 ? 'يوجد أكثر من حدث في هذا اليوم' : '';
+
+        $arDigits = ['٠','١','٢','٣','٤','٥','٦','٧','٨','٩'];
+        $enDigits = ['0','1','2','3','4','5','6','7','8','9'];
+        $dayStr = str_replace($enDigits, $arDigits, $tomorrow->format('j'));
+        $arMonths = [
+            1 => 'يناير', 2 => 'فبراير', 3 => 'مارس', 4 => 'أبريل',
+            5 => 'مايو', 6 => 'يونيو', 7 => 'يوليو', 8 => 'أغسطس',
+            9 => 'سبتمبر', 10 => 'أكتوبر', 11 => 'نوفمبر', 12 => 'ديسمبر'
+        ];
+        $monthStr = $arMonths[(int) $tomorrow->format('n')] ?? '';
+
+        // Remove `hidden` attribute on the alert section and populate initial content
+        $html = preg_replace(
+            '/(<section\b[^>]*id="dent-tomorrow-calendar-alert"[^>]*?)\s+hidden(\s*>)/is',
+            '$1$2',
+            $html,
+            1
+        );
+        $html = str_replace(
+            '<strong id="dent-tomorrow-calendar-date-day" class="dent-tomorrow-calendar-date-day"></strong>',
+            '<strong id="dent-tomorrow-calendar-date-day" class="dent-tomorrow-calendar-date-day">' . esc_html($dayStr) . '</strong>',
+            $html
+        );
+        $html = str_replace(
+            '<span id="dent-tomorrow-calendar-date-month" class="dent-tomorrow-calendar-date-month"></span>',
+            '<span id="dent-tomorrow-calendar-date-month" class="dent-tomorrow-calendar-date-month">' . esc_html($monthStr) . '</span>',
+            $html
+        );
+        $html = str_replace(
+            '<span id="dent-tomorrow-calendar-label" class="dent-tomorrow-calendar-label"></span>',
+            '<span id="dent-tomorrow-calendar-label" class="dent-tomorrow-calendar-label">' . esc_html($label) . '</span>',
+            $html
+        );
+        $html = str_replace(
+            '<h2 id="dent-tomorrow-calendar-title" class="dent-tomorrow-calendar-title"></h2>',
+            '<h2 id="dent-tomorrow-calendar-title" class="dent-tomorrow-calendar-title">' . $title . '</h2>',
+            $html
+        );
+        $metaTag = $meta !== ''
+            ? '<p id="dent-tomorrow-calendar-meta" class="dent-tomorrow-calendar-meta">' . esc_html($meta) . '</p>'
+            : '<p id="dent-tomorrow-calendar-meta" class="dent-tomorrow-calendar-meta" hidden></p>';
+        $html = str_replace(
+            '<p id="dent-tomorrow-calendar-meta" class="dent-tomorrow-calendar-meta"></p>',
+            $metaTag,
+            $html
+        );
+    } catch (Exception $e) {
+        return $html;
+    }
+    return $html;
+}
+
+// Split kinetic_grid.html into <style> (for <head>, zero CLS) and <body> (<canvas> + <script>)
+function dent2025_get_kinetic_grid_parts() {
+    static $parts = null;
+    if ($parts !== null) return $parts;
+    $parts = ['style' => '', 'body' => ''];
+    $grid_file = ABSPATH . 'frontend_components/kinetic_grid.html';
+    if (!file_exists($grid_file)) return $parts;
+    $content = @file_get_contents($grid_file);
+    if ($content === false) return $parts;
+    $content = preg_replace('/<\?php.*?\?>/s', '', $content);
+    if (preg_match('/<style\b[^>]*>(.*?)<\/style>/is', $content, $m)) {
+        $parts['style'] = '<style id="dent-kinetic-grid-style">' . trim(preg_replace('/\s+/', ' ', $m[1])) . '</style>';
+        $content = preg_replace('/<style\b[^>]*>.*?<\/style>/is', '', $content, 1);
+    }
+    $parts['body'] = trim($content);
+    return $parts;
+}
+
+// Automatically load Interactive Monochrome White Kinetic Grid background sitewide (markup + canvas script)
+add_action('wp_footer', function() {
+    $parts = dent2025_get_kinetic_grid_parts();
+    if (!empty($parts['body'])) {
+        echo $parts['body'];
+    }
+}, 5);
+
+// Automatically load Study Timer & Tracker sitewide in wp_footer so the floating badge follows students across all pages
+add_action('wp_footer', function() {
+    // Avoid loading timer on welcome selection page
+    if (is_page('wolcome') || is_page('welcome')) return;
+
+    // Avoid duplicate rendering if already embedded via [dent_component file="study_timer_banner_widget.html"]
+    if (!empty($GLOBALS['dent2025_timer_rendered'])) return;
+
+    $timer_file = ABSPATH . 'frontend_components/study_timer_banner_widget.html';
+    if (file_exists($timer_file)) {
+        $content = file_get_contents($timer_file);
+        if ($content !== false) {
+            $content = preg_replace('/<\?php.*?\?>/s', '', $content);
+            $content = preg_replace_callback('/<style\b[^>]*>(.*?)<\/style>/is', function($m) {
+                return '<style>' . preg_replace('/\s+/', ' ', $m[1]) . '</style>';
+            }, $content);
+            $timer_js = ABSPATH . 'frontend_components/study_timer.js';
+            $js_mtime = file_exists($timer_js) ? filemtime($timer_js) : filemtime($timer_file);
+            $content = str_replace('/frontend_components/study_timer.js', '/frontend_components/study_timer.js?v=' . $js_mtime, $content);
+            echo $content;
+            $GLOBALS['dent2025_timer_rendered'] = true;
+        }
+    }
+});
+
+// Automatically load First-Party Analytics Tracker sitewide in wp_footer for dwell time & session metrics
+add_action('wp_footer', function() {
+    $tracker_file = ABSPATH . 'frontend_components/analytics_tracker.js';
+    if (file_exists($tracker_file)) {
+        $v = filemtime($tracker_file);
+        echo '<script src="/frontend_components/analytics_tracker.js?v=' . $v . '" defer fetchpriority="low"></script>' . "\n";
+    }
+}, 30);
+
+// Force LiteSpeed Cache purge when requested via ?purge=1 with admin auth
+add_action('init', function() {
+    if (isset($_GET['purge']) || isset($_GET['nocache'])) {
+        $token = $_SERVER['HTTP_X_DENT_TOKEN'] ?? ($_POST['token'] ?? '');
+        $is_admin = function_exists('current_user_can') && current_user_can('manage_options');
+        $is_token_valid = false;
+        $rbac_file = ABSPATH . 'dent2025_rbac.php';
+        if (!empty($token) && file_exists($rbac_file)) {
+            require_once $rbac_file;
+            if (function_exists('dent2025_get_passkey_info')) {
+                $is_token_valid = (dent2025_get_passkey_info($token) !== null);
+            }
+        }
+        if (($is_admin || $is_token_valid) && function_exists('do_action')) {
+            do_action('litespeed_purge_all');
+        }
+    }
+});
+
+// ---------------------------------------------------------------
+// PERFORMANCE OPTIMIZATIONS (self-hosted fonts, deferred rendering)
+// ---------------------------------------------------------------
+
+function dent2025_is_frontend_head() {
+    return !is_admin() && !(defined('DOING_CRON') && DOING_CRON);
+}
+
+if (dent2025_is_frontend_head()) {
+    // Strip external Google Fonts from <head> and serve self-hosted copies instead.
+    // This removes the fonts.googleapis.com stylesheet + fonts.gstatic.com woff2
+    // round-trips from the LCP critical path.
+    add_action('wp_head', function() { ob_start(); }, 1);
+
+    add_action('wp_head', function() {
+        $head = (string) ob_get_clean();
+
+        // Remove every Google Fonts <link> (stylesheet, preconnect, dns-prefetch)
+        $head = preg_replace('~<link\b[^>]*fonts\.(?:googleapis|gstatic)\.com[^>]*/?>~i', '', $head);
+
+        // Inject self-hosted fonts INLINE (removes the last render-blocking request)
+        // + preload the two fonts that render the LCP card.
+        // NOTE: the inlined CSS is served from the page URL, so its relative font
+        // paths must be rewritten to absolute /frontend_components/fonts/ paths.
+        // Otherwise relative url('outfit-latin.woff2') resolves against the page
+        // root/subpage and the fonts 404 (falling back to system fonts).
+        $fonts_css = ABSPATH . 'frontend_components/fonts/fonts.css';
+        if (file_exists($fonts_css)) {
+            $fonts_content = (string) @file_get_contents($fonts_css);
+            if (trim($fonts_content) !== '') {
+                $fonts_content = preg_replace_callback('~url\(\s*([\'"]?)\s*([^)>\'"]+)\s*\1\s*\)~i', function ($fm) {
+                    $path = trim($fm[2]);
+                    // Skip absolute / protocol / data URLs
+                    if (preg_match('~^(https?:)?//|^data:|^#~i', $path)) return $fm[0];
+                    return 'url(' . $fm[1] . '/frontend_components/fonts/' . $path . $fm[1] . ')';
+                }, $fonts_content);
+                $head .= '<style id="dent-local-fonts-css">' . trim($fonts_content) . '</style>';
+            } else {
+                $version = (string) @filemtime($fonts_css);
+                $head .= '<link rel="stylesheet" id="dent-local-fonts-css" href="/frontend_components/fonts/fonts.css?v=' . esc_attr($version) . '">';
+            }
+        }
+        if (function_exists('is_front_page') && is_front_page()) {
+            // Preload only the 5.6KB hero LCP card image (exact URL match) instead of 156KB variable fonts
+            $lcp_base = rtrim(function_exists('home_url') ? home_url('/') : 'https://dent2025.com/', '/');
+            $head .= '<link rel="preload" as="image" href="' . esc_url($lcp_base . '/wp-content/uploads/2026/07/semester-e1783891637311.webp') . '" imagesrcset="' . esc_url($lcp_base . '/wp-content/uploads/2026/07/semester-e1783891637311.webp') . ' 682w, ' . esc_url($lcp_base . '/wp-content/uploads/2026/07/semester-e1783891637311-300x229.webp') . ' 300w" imagesizes="(max-width: 682px) 100vw, 682px" fetchpriority="high">' . "\n";
+        }
+
+        // Strip legacy or duplicate Open Graph and Twitter Card tags from <head>
+        $head = preg_replace('~<!--\s*(?:Open Graph Meta Tags|Twitter Card Tags).*?-->\s*~is', '', $head);
+        $head = preg_replace('~<meta\b[^>]*(?:property|name)=["\'](?:og:[^"\']+|twitter:[^"\']+)["\'][^>]*>\s*~i', '', $head);
+
+        // Inject standardized Open Graph & Twitter Card tags with cache busting
+        $og_file = ABSPATH . 'logos/og_share_preview.jpg';
+        $og_ver = file_exists($og_file) ? filemtime($og_file) : 1;
+        $og_url = 'https://dent2025.com/logos/og_share_preview.jpg?v=' . $og_ver;
+        $site_url = function_exists('home_url') ? home_url('/') : 'https://dent2025.com/';
+
+        $invisible_desc = "\xE2\xA0\x80";
+        $head .= "\n" .
+            '<!-- Open Graph Meta Tags for WhatsApp / Social Media -->' . "\n" .
+            '<meta property="og:title" content="Dent 2025 | Study Hub">' . "\n" .
+            '<meta property="og:description" content="' . $invisible_desc . '">' . "\n" .
+            '<meta property="og:type" content="website">' . "\n" .
+            '<meta property="og:url" content="' . esc_url($site_url) . '">' . "\n" .
+            '<meta property="og:image" content="' . esc_url($og_url) . '">' . "\n" .
+            '<meta property="og:image:secure_url" content="' . esc_url($og_url) . '">' . "\n" .
+            '<meta property="og:image:type" content="image/jpeg">' . "\n" .
+            '<meta property="og:image:width" content="1200">' . "\n" .
+            '<meta property="og:image:height" content="630">' . "\n" .
+            '<!-- Twitter Card Tags -->' . "\n" .
+            '<meta name="twitter:card" content="summary_large_image">' . "\n" .
+            '<meta name="twitter:title" content="Dent 2025 | Study Hub">' . "\n" .
+            '<meta name="twitter:description" content="' . $invisible_desc . '">' . "\n" .
+            '<meta name="twitter:image" content="' . esc_url($og_url) . '">' . "\n";
+
+        // Synchronously expose portal multi-specialty mode to eliminate render-blocking JS API fetch
+        $multi_specialty_mode = (bool) get_option('dent2025_multi_specialty_mode', true);
+        $head .= "\n" . '<script id="dent-portal-config">window.DENT_MULTI_SPECIALTY_MODE = ' . ($multi_specialty_mode ? 'true' : 'false') . ';</script>' . "\n";
+
+        // Instant early logo swap before first paint to prevent logo flicker/reversion
+        $dent_logo_v = file_exists(ABSPATH . 'logos/dentistry-sm.webp') ? filemtime(ABSPATH . 'logos/dentistry-sm.webp') : 1;
+        $med_logo_v = file_exists(ABSPATH . 'logos/medicine-sm.webp') ? filemtime(ABSPATH . 'logos/medicine-sm.webp') : 1;
+        $pre_logo_v = file_exists(ABSPATH . 'logos/pre-med-sm.webp') ? filemtime(ABSPATH . 'logos/pre-med-sm.webp') : 1;
+        $head .= '<script id="dent-instant-logo">
+(function() {
+    if (window.location.pathname.indexOf("/wolcome") !== -1) return;
+    try {
+        var raw = localStorage.getItem("dent2025_selection");
+        if (!raw) return;
+        var sel = JSON.parse(raw);
+        var path = "";
+        if (sel.specialty === "dentistry") path = "/logos/dentistry-sm.webp?v=' . $dent_logo_v . '";
+        else if (sel.specialty === "medicine") path = "/logos/medicine-sm.webp?v=' . $med_logo_v . '";
+        else if (sel.specialty === "pre-med") path = "/logos/pre-med-sm.webp?v=' . $pre_logo_v . '";
+        if (path) {
+            var s = document.createElement("style");
+            s.id = "dent-instant-logo-css";
+            s.innerHTML = ".site-logo img, .custom-logo { content: url(\"" + path + "\") !important; }";
+            document.head.appendChild(s);
+        }
+    } catch(e) {}
+})();
+</script>' . "\n";
+        // Compact navigation header bar to fit logo with balanced breathing room (64px bar)
+        $head .= '<style id="dent-compact-header-css">
+#masthead,
+#ast-desktop-header,
+#ast-mobile-header,
+.ast-main-header-wrap,
+.ast-primary-header-bar,
+.site-primary-header-wrap,
+.main-header-bar,
+.ast-builder-grid-row {
+    min-height: 64px !important;
+    height: 64px !important;
+}
+.main-header-menu,
+.main-header-bar-navigation,
+.ast-desktop:not(:has(.ast-header-sticked)) .ast-primary-header-bar .main-header-menu > .menu-item,
+.main-header-menu > .menu-item,
+.main-header-menu > .menu-item > .menu-link {
+    height: 64px !important;
+    line-height: 64px !important;
+}
+.site-branding,
+.ast-site-identity,
+.site-header-primary-section-left,
+.site-header-primary-section-right {
+    height: 64px !important;
+    display: flex !important;
+    align-items: center !important;
+}
+.site-logo-img,
+.custom-logo-link {
+    display: flex !important;
+    align-items: center !important;
+    height: 100% !important;
+    min-width: 40px;
+}
+.custom-logo-link img,
+.custom-logo {
+    max-height: 54px !important;
+    width: auto !important;
+    height: auto !important;
+}
+#dynamic-announcements-container {
+    min-height: 118px;
+}
+</style>' . "\n";
+
+        // Accelerate Google Drive iframe embed connection on subpages only (avoids unused preconnect on homepage)
+        if (!function_exists('is_front_page') || !is_front_page()) {
+            $head .= '<link rel="preconnect" href="https://drive.google.com" crossorigin>' . "\n" .
+                '<link rel="preconnect" href="https://docs.google.com" crossorigin>' . "\n" .
+                '<link rel="dns-prefetch" href="https://drive.google.com">' . "\n" .
+                '<link rel="dns-prefetch" href="https://docs.google.com">' . "\n";
+        }
+
+        // Modern Speculation Rules API for instant pre-rendering of core academic portal pages
+        $speculation_rules = [
+            'prerender' => [
+                [
+                    'source' => 'list',
+                    'urls'   => [
+                        '/',
+                        '/التقويم-الدراسي/',
+                        '/المقررات-والاختبارات/',
+                        '/جدول-الدراسي/'
+                    ]
+                ],
+                [
+                    'where' => [
+                        'and' => [
+                            ['href_matches' => '/*'],
+                            ['not' => ['href_matches' => '/*wp-admin*']],
+                            ['not' => ['href_matches' => '/*wp-login*']],
+                            ['not' => ['href_matches' => '/*purge*']],
+                            ['not' => ['href_matches' => '/*nocache*']],
+                            ['not' => ['href_matches' => '/*.pdf']],
+                            ['not' => ['href_matches' => '/*.zip']],
+                            ['not' => ['href_matches' => '/*.jpg']],
+                            ['not' => ['href_matches' => '/*.webp']],
+                            ['not' => ['href_matches' => '/*.png']]
+                        ]
+                    ],
+                    'eagerness' => 'moderate'
+                ]
+            ]
+        ];
+        $head .= '<script type="speculationrules">' . json_encode($speculation_rules, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . '</script>' . "\n";
+
+        // Fallback instant hover/touch prefetcher for Safari / Firefox (zero dependency, ~0.4KB)
+        $head .= '<script id="dent-instant-nav">
+(function(){
+    if(!("fetch" in window)) return;
+    var prefetched = new Set();
+    function prefetch(url){
+        if(!url || prefetched.has(url)) return;
+        try{
+            var u = new URL(url, window.location.origin);
+            if(u.origin !== window.location.origin) return;
+            if(u.pathname === window.location.pathname) return;
+            if(/\\.(pdf|zip|jpg|jpeg|png|webp|mp4|webm)$/i.test(u.pathname)) return;
+            if(/\\?(.*&)?(purge|nocache|action)=/i.test(u.search)) return;
+            if(/\\/(wp-admin|wp-login)/i.test(u.pathname)) return;
+            prefetched.add(url);
+            var link = document.createElement("link");
+            link.rel = "prefetch";
+            link.href = url;
+            document.head.appendChild(link);
+        }catch(e){}
+    }
+    var hoverTimer = null;
+    document.addEventListener("mouseover", function(e){
+        var a = e.target.closest("a");
+        if(!a || !a.href) return;
+        clearTimeout(hoverTimer);
+        hoverTimer = setTimeout(function(){ prefetch(a.href); }, 65);
+    }, {passive: true});
+    document.addEventListener("mouseout", function(){ clearTimeout(hoverTimer); }, {passive: true});
+    document.addEventListener("touchstart", function(e){
+        var a = e.target.closest("a");
+        if(a && a.href) prefetch(a.href);
+    }, {passive: true});
+})();
+</script>' . "\n";
+
+        echo $head;
+    }, 99);
+
+    // Output kinetic grid <style> at priority 999 in <head> (AFTER wp-custom-css at 101 so transparent body overrides #121212, with zero CLS)
+    add_action('wp_head', function() {
+        $kg_parts = dent2025_get_kinetic_grid_parts();
+        if (!empty($kg_parts['style'])) {
+            echo $kg_parts['style'] . "\n";
+        }
+    }, 999);
+
+    // Defer the Astra frontend JS
+    add_filter('script_loader_tag', function($tag, $handle, $src) {
+        if ($handle === 'astra-theme-js' && $src && strpos($src, 'frontend.min.js') !== false) {
+            if (strpos($tag, 'defer') === false) {
+                $tag = str_replace('<script ', '<script defer ', $tag);
+            }
+        }
+        return $tag;
+    }, 20, 3);
+
+    // Inline Astra's main.min.css directly in <head> (compresses to ~7KB via Brotli HTML, eliminating both the render-blocking request and FOUC/CLS)
+    add_filter('style_loader_tag', function($tag, $handle, $href, $media) {
+        if ($handle === 'astra-theme-css') {
+            $css_path = ABSPATH . 'wp-content/themes/astra/assets/css/minified/main.min.css';
+            if (file_exists($css_path)) {
+                $css = @file_get_contents($css_path);
+                if ($css !== false && trim($css) !== '') {
+                    return '<style id="astra-theme-css-css">' . trim($css) . '</style>' . "\n";
+                }
+            }
+        }
+        return $tag;
+    }, 20, 4);
+}
+
+// --- Disable core WordPress emojis to eliminate render blocking scripts & external s.w.org requests ---
+add_action('init', function () {
+    remove_action('wp_head', 'print_emoji_detection_script', 7);
+    remove_action('admin_print_scripts', 'print_emoji_detection_script');
+    remove_action('wp_print_styles', 'print_emoji_styles');
+    remove_action('admin_print_styles', 'print_emoji_styles');
+    remove_filter('the_content_feed', 'wp_staticize_emoji');
+    remove_filter('comment_text_rss', 'wp_staticize_emoji');
+    remove_filter('wp_mail', 'wp_staticize_emoji_for_email');
+    add_filter('tiny_mce_plugins', function ($plugins) {
+        return is_array($plugins) ? array_diff($plugins, ['wpemoji']) : [];
+    });
+    add_filter('wp_resource_hints', function ($urls, $relation_type) {
+        if ('dns-prefetch' === $relation_type) {
+            $emoji_svg_url = 'https://s.w.org/images/core/emoji/';
+            foreach ($urls as $key => $url) {
+                if (strpos($url, $emoji_svg_url) !== false) {
+                    unset($urls[$key]);
+                }
+            }
+        }
+        return $urls;
+    }, 10, 2);
+});
+
+// --- Daily Cache Cron Sync at 12:00 PM AST (09:00 UTC) ---
+add_filter('cron_schedules', function ($schedules) {
+    $schedules['dent2025_daily_noon'] = [
+        'interval' => 86400,
+        'display'  => 'Once Daily at 12 PM AST'
+    ];
+    return $schedules;
+});
+
+add_action('dent2025_cache_cron_sync', function () {
+    $passwords_file = ABSPATH . 'dent2025_passwords.json';
+    if (!file_exists($passwords_file)) return;
+    $passwords = json_decode(file_get_contents($passwords_file), true);
+    if (!is_array($passwords)) return;
+
+    // Find master passkey
+    $masterPass = '';
+    foreach ($passwords as $entry) {
+        if (!empty($entry['permissions']['manage_passwords'])) {
+            $masterPass = $entry['passkey'] ?? '';
+            break;
+        }
+    }
+    if (empty($masterPass)) return;
+
+    $url = site_url('/backend/api_ai_exam.php');
+    wp_remote_post($url, [
+        'timeout' => 120,
+        'body'    => json_encode([
+            'action'   => 'cron_sync',
+            'password' => $masterPass
+        ]),
+        'headers' => ['Content-Type' => 'application/json']
+    ]);
+});
+
+// Schedule the cron on plugin activation / on every load if not scheduled
+add_action('init', function () {
+    if (!wp_next_scheduled('dent2025_cache_cron_sync')) {
+        // Next 12:00 PM AST = 09:00 UTC
+        $now_utc = time();
+        $today_noon_utc = strtotime(gmdate('Y-m-d') . ' 09:00:00 UTC');
+        $next_run = ($today_noon_utc > $now_utc) ? $today_noon_utc : $today_noon_utc + 86400;
+        wp_schedule_event($next_run, 'dent2025_daily_noon', 'dent2025_cache_cron_sync');
+    }
+});
+
+// Clean short URLs for quizzes: /quiz/?id=... or /quiz/<id> or /q/<id> or ?quiz=...
+add_action('template_redirect', function () {
+    if (is_admin()) return;
+
+    $uri = $_SERVER['REQUEST_URI'] ?? '';
+    
+    // Check root query param: /?quiz=<id> or /?q=<id>
+    if (!empty($_GET['quiz']) || !empty($_GET['q'])) {
+        $raw = $_GET['quiz'] ?? $_GET['q'] ?? '';
+        $qid = preg_replace('/[^a-zA-Z0-9_-]/', '', $raw);
+        if (!empty($qid)) {
+            wp_safe_redirect(home_url('/المقررات-والاختبارات/?quiz_id=' . urlencode($qid)), 302);
+            exit;
+        }
+    }
+
+    // Check /quiz/ or /q/ path
+    $path = trim(parse_url($uri, PHP_URL_PATH) ?: '', '/');
+    if (preg_match('#^(?:quiz|q)(?:/([a-zA-Z0-9_-]+))?$#i', $path, $m)) {
+        $raw = !empty($m[1]) ? $m[1] : ($_GET['id'] ?? $_GET['quiz_id'] ?? '');
+        $qid = preg_replace('/[^a-zA-Z0-9_-]/', '', $raw);
+        if (!empty($qid)) {
+            wp_safe_redirect(home_url('/المقررات-والاختبارات/?quiz_id=' . urlencode($qid)), 302);
+            exit;
+        } else {
+            wp_safe_redirect(home_url('/المقررات-والاختبارات/'), 302);
+            exit;
+        }
+    }
+});
+
+// Clean up on plugin deactivation
+register_deactivation_hook(__FILE__, function () {
+    wp_clear_scheduled_hook('dent2025_cache_cron_sync');
+});
+

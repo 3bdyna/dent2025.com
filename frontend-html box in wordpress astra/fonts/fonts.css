@@ -1,0 +1,281 @@
+/* Dent2025 self-hosted fonts (Outfit + Noto Kufi Arabic) - variable woff2 */
+/* latin-ext */
+@font-face {
+  font-family: 'Outfit';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('outfit-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Outfit';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('outfit-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* arabic */
+@font-face {
+  font-family: 'Noto Kufi Arabic';
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url('notokufiarabic-arabic.woff2') format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC, U+102E0-102FB, U+10E60-10E7E, U+10EC2-10EC4, U+10EFC-10EFF, U+1EE00-1EE03, U+1EE05-1EE1F, U+1EE21-1EE22, U+1EE24, U+1EE27, U+1EE29-1EE32, U+1EE34-1EE37, U+1EE39, U+1EE3B, U+1EE42, U+1EE47, U+1EE49, U+1EE4B, U+1EE4D-1EE4F, U+1EE51-1EE52, U+1EE54, U+1EE57, U+1EE59, U+1EE5B, U+1EE5D, U+1EE5F, U+1EE61-1EE62, U+1EE64, U+1EE67-1EE6A, U+1EE6C-1EE72, U+1EE74-1EE77, U+1EE79-1EE7C, U+1EE7E, U+1EE80-1EE89, U+1EE8B-1EE9B, U+1EEA1-1EEA3, U+1EEA5-1EEA9, U+1EEAB-1EEBB, U+1EEF0-1EEF1;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Noto Kufi Arabic';
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url('notokufiarabic-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Noto Kufi Arabic';
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url('notokufiarabic-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* Global font application across Astra theme & WordPress content */
+html, body, button, input, select, textarea, .ast-container, .entry-content, h1, h2, h3, h4, h5, h6, .site-title, .main-header-menu, .menu-link {
+  font-family: 'Outfit', 'Noto Kufi Arabic', -apple-system, BlinkMacSystemFont, sans-serif !important;
+}
+
+/* Neutralize WordPress Astra default blue links and focus rings */
+a, a:visited {
+  color: inherit;
+}
+a:hover, a:focus {
+  color: #ffffff;
+}
+
+/* ========================================================
+   DENT2025 UNIFIED DESIGN TOKENS (MASTER THEME HUB)
+   To change the website theme or palette, edit values HERE.
+   All components site-wide consume these tokens.
+   ======================================================== */
+:root {
+  /* Canvas & Page Backgrounds */
+  --dent-bg-page: #121212;
+  --dent-bg-canvas-subtle: rgba(255, 255, 255, 0.03);
+
+  /* Elevation Surfaces (Cards, Modals, Panels) */
+  --dent-bg-card: #1e1e1e;
+  --dent-bg-card-hover: rgba(255, 255, 255, 0.06);
+  --dent-bg-card-subtle: rgba(0, 0, 0, 0.35);
+  --dent-bg-modal: #181818;
+  --dent-bg-overlay: rgba(0, 0, 0, 0.85);
+
+  /* Interactive Elements (Buttons, Inputs, Tabs, Pills) */
+  --dent-bg-input: #121212;
+  --dent-bg-input-subtle: rgba(0, 0, 0, 0.45);
+  --dent-bg-button: #262626;
+  --dent-bg-button-hover: #333333;
+  --dent-bg-button-active: #3f3f46;
+  --dent-bg-pill: rgba(255, 255, 255, 0.06);
+  --dent-bg-pill-hover: rgba(255, 255, 255, 0.12);
+  --dent-bg-pill-active: rgba(255, 255, 255, 0.18);
+
+  /* Borders & Dividers */
+  --dent-border-subtle: rgba(255, 255, 255, 0.05);
+  --dent-border-card: rgba(255, 255, 255, 0.06);
+  --dent-border-hover: rgba(255, 255, 255, 0.18);
+  --dent-border-focus: rgba(255, 255, 255, 0.35);
+  --dent-border-dashed: rgba(255, 255, 255, 0.14);
+
+  /* Typography / Text Colors (Pure Neutral Monochrome & Zinc) */
+  --dent-text-primary: #f4f4f5;
+  --dent-text-secondary: #a1a1aa;
+  --dent-text-muted: #71717a;
+  --dent-text-dim: #52525b;
+  --dent-text-light: #ffffff;
+
+  /* Semantic Accent - Brand / Action (Pure Neutral Glass & White) */
+  --dent-accent-primary: #ffffff;
+  --dent-accent-primary-hover: #e4e4e7;
+  --dent-accent-primary-bg: rgba(255, 255, 255, 0.08);
+  --dent-accent-primary-border: rgba(255, 255, 255, 0.20);
+
+  /* Semantic Accent - Success / Safe / Completed */
+  --dent-accent-success: #10b981;
+  --dent-accent-success-bright: #34d399;
+  --dent-accent-success-bg: rgba(16, 185, 129, 0.14);
+  --dent-accent-success-border: rgba(16, 185, 129, 0.35);
+
+  /* Semantic Accent - Warning / Caution */
+  --dent-accent-warning: #f59e0b;
+  --dent-accent-warning-bright: #fbbf24;
+  --dent-accent-warning-bg: rgba(245, 158, 11, 0.14);
+  --dent-accent-warning-border: rgba(245, 158, 11, 0.35);
+
+  /* Semantic Accent - Danger / Denial / Delete */
+  --dent-accent-danger: #ef4444;
+  --dent-accent-danger-bright: #f87171;
+  --dent-accent-danger-bg: rgba(239, 68, 68, 0.14);
+  --dent-accent-danger-border: rgba(239, 68, 68, 0.35);
+
+  /* Shadows & Backdrops */
+  --dent-shadow-card: 0 6px 20px rgba(0, 0, 0, 0.35);
+  --dent-shadow-modal: 0 25px 60px rgba(0, 0, 0, 0.85);
+  --dent-backdrop-blur: blur(12px);
+}
+
+/* --------------------------------------------------
+   Dent2025 Universal UI: Banners, Overlays & Dialogs
+   -------------------------------------------------- */
+.gpa-banner,
+.dent-absence-banner,
+.dent-timer-banner-override {
+  background: #18191d !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: none !important;
+  border-width: 0 !important;
+  padding: 14px 20px !important;
+  border-radius: 18px !important;
+  color: var(--dent-text-primary, #f8fafc) !important;
+  font-family: 'Outfit', 'Noto Kufi Arabic', sans-serif !important;
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: center !important;
+  cursor: pointer !important;
+  direction: rtl !important;
+  transition: all 0.25s ease !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  margin: 10px 0 !important;
+  mask-image: none !important;
+  -webkit-mask-image: none !important;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.65), 0 8px 10px -6px rgba(0, 0, 0, 0.5) !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+  user-select: none !important;
+}
+
+.gpa-banner:hover,
+.dent-absence-banner:hover,
+.dent-timer-banner-override:hover {
+  background: #1f2025 !important;
+  border: none !important;
+  box-shadow: 0 25px 45px -8px rgba(0, 0, 0, 0.75), 0 10px 15px -5px rgba(0, 0, 0, 0.55) !important;
+  transform: translateY(-2px) !important;
+}
+
+.gpa-banner-text,
+.dent-absence-banner-text,
+.gpa-banner-text-timer {
+  flex: 1 !important;
+  text-align: right !important;
+}
+
+.gpa-banner-text h3,
+.dent-absence-banner-text h3,
+.gpa-banner-text-timer h3 {
+  margin: 0 !important;
+  font-size: 1.05rem !important;
+  font-weight: 700 !important;
+  color: var(--dent-text-primary, #f8fafc) !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+}
+
+.gpa-banner-text p,
+.dent-absence-banner-text p,
+.gpa-banner-text-timer p {
+  margin: 3px 0 0 0 !important;
+  font-size: 0.82rem !important;
+  color: var(--dent-text-secondary, #9ca3af) !important;
+}
+
+.gpa-banner-arrow,
+.dent-absence-banner-arrow {
+  color: var(--dent-text-primary, #f8fafc) !important;
+  font-size: 1.1rem !important;
+  font-weight: bold !important;
+  background: var(--dent-bg-pill, rgba(255, 255, 255, 0.06)) !important;
+  border: 1px solid var(--dent-border-subtle, rgba(255, 255, 255, 0.12)) !important;
+  width: 36px !important;
+  height: 36px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border-radius: 10px !important;
+  transition: all 0.2s ease !important;
+  flex-shrink: 0 !important;
+}
+
+#resources .wp-block-button__link,
+.wp-block-button__link,
+.wp-element-button {
+  border-radius: 10px !important;
+}
+
+.gpa-banner:hover .gpa-banner-arrow,
+.dent-absence-banner:hover .dent-absence-banner-arrow,
+.dent-timer-banner-override:hover .gpa-banner-arrow {
+  background: var(--dent-bg-pill-hover, rgba(255, 255, 255, 0.15)) !important;
+  transform: scale(1.05) !important;
+}
+
+/* Universal Modal Overlay & Close Buttons */
+.gpa-modal-overlay,
+.dent-absence-overlay,
+.dent-timer-overlay {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  background: var(--dent-bg-overlay, rgba(0, 0, 0, 0.82)) !important;
+  backdrop-filter: var(--dent-backdrop-blur, blur(10px));
+  -webkit-backdrop-filter: var(--dent-backdrop-blur, blur(10px));
+  z-index: 999999 !important;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  box-sizing: border-box;
+}
+
+.gpa-modal-overlay.active,
+.dent-absence-overlay.active,
+.dent-timer-overlay.active {
+  display: flex !important;
+}
+
+.gpa-modal-close,
+.dent-absence-close-btn,
+.dent-timer-close-btn {
+  background: var(--dent-bg-pill, rgba(255, 255, 255, 0.08));
+  border: 1px solid var(--dent-border-subtle, rgba(255, 255, 255, 0.12));
+  color: var(--dent-text-secondary, #9ca3af);
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 1.1rem;
+  transition: all 0.2s ease;
+}
+
+.gpa-modal-close:hover,
+.dent-absence-close-btn:hover,
+.dent-timer-close-btn:hover {
+  background: var(--dent-accent-danger-bg, rgba(239, 68, 68, 0.2));
+  color: var(--dent-accent-danger, #ef4444);
+  border-color: var(--dent-accent-danger-border, rgba(239, 68, 68, 0.4));
+}

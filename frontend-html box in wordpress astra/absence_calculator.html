@@ -1,0 +1,1753 @@
+<!-- absence_calculator.html (Dent2025 Absence & Denial Calculator) -->
+<style>
+    /* Banner styles (.dent-absence-banner) loaded sitewide via fonts.css */
+
+    /* --------------------------------------------------
+       2. MODAL OVERLAY & COMPACT CONTAINER
+       -------------------------------------------------- */
+    .dent-absence-overlay {
+        position: fixed !important;
+        top: 0 !important;
+        left: 0 !important;
+        right: 0 !important;
+        bottom: 0 !important;
+        width: 100vw !important;
+        height: 100vh !important;
+        background: rgba(0, 0, 0, 0.82) !important;
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        z-index: 9999999 !important;
+        display: none !important;
+        justify-content: center;
+        align-items: center;
+        opacity: 0;
+        transition: opacity 0.25s ease;
+        padding: 10px;
+        box-sizing: border-box;
+        margin: 0 !important;
+    }
+    .dent-absence-overlay.active {
+        display: flex !important;
+        opacity: 1;
+    }
+    .dent-absence-modal {
+        background: var(--dent-bg-modal, #18181b);
+        color: var(--dent-text-primary, #f8fafc);
+        font-family: 'Outfit', 'Noto Kufi Arabic', sans-serif;
+        padding: 14px 12px;
+        border-radius: 16px;
+        direction: rtl;
+        width: 100%;
+        max-width: 620px;
+        max-height: 90vh;
+        overflow-y: auto;
+        scrollbar-width: none !important;
+        -ms-overflow-style: none !important;
+        position: relative;
+        transform: translateY(20px);
+        transition: transform 0.25s ease;
+        box-shadow: var(--dent-shadow-modal, 0 25px 60px rgba(0, 0, 0, 0.75));
+        border: 1px solid var(--dent-border-subtle, rgba(255, 255, 255, 0.12));
+        box-sizing: border-box;
+        min-width: 0;
+    }
+    .dent-absence-modal::-webkit-scrollbar {
+        display: none !important;
+        width: 0 !important;
+        height: 0 !important;
+    }
+    .dent-absence-overlay.active .dent-absence-modal {
+        transform: translateY(0);
+    }
+
+    /* Close Button */
+    .dent-absence-close {
+        position: absolute;
+        top: 12px;
+        left: 12px;
+        background: var(--dent-bg-pill, rgba(255, 255, 255, 0.08));
+        border: 1px solid var(--dent-border-dashed, rgba(255, 255, 255, 0.15));
+        color: var(--dent-text-primary, #e2e8f0);
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        font-size: 1.15rem;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.2s ease;
+        line-height: 1;
+        z-index: 2;
+    }
+    .dent-absence-close:hover {
+        background: var(--dent-bg-pill-hover, rgba(255, 255, 255, 0.18));
+        color: var(--dent-text-light, #ffffff);
+    }
+
+    /* Header */
+    .dent-absence-header {
+        margin-bottom: 10px;
+        padding-left: 48px;
+        min-width: 0;
+    }
+    .dent-absence-title {
+        margin: 0;
+        font-size: 1.12rem;
+        font-weight: 700;
+        color: var(--dent-text-primary, #f8fafc);
+        line-height: 1.3;
+    }
+    .dent-absence-meta-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 5px;
+        flex-wrap: wrap;
+    }
+    .dent-absence-subtitle {
+        margin: 0;
+        font-size: 0.78rem;
+        color: var(--dent-text-secondary, #94a3b8);
+    }
+    .dent-absence-meta-dot {
+        color: var(--dent-border-hover, rgba(255, 255, 255, 0.25));
+        font-size: 0.75rem;
+    }
+    .dent-absence-timeline-badge {
+        font-size: 0.70rem;
+        color: var(--dent-text-secondary, #94a3b8);
+        background: var(--dent-bg-pill, rgba(255, 255, 255, 0.05));
+        border: 1px solid var(--dent-border-subtle, rgba(255, 255, 255, 0.08));
+        padding: 3px 10px;
+        border-radius: 8px;
+        font-weight: 500;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        white-space: nowrap;
+        box-sizing: border-box;
+    }
+    .dent-absence-timeline-badge svg {
+        flex-shrink: 0;
+        opacity: 0.8;
+    }
+
+    /* Top Subtle Arabic Disclaimer */
+    .dent-absence-disclaimer-top {
+        font-size: 0.70rem;
+        color: var(--dent-text-secondary, #94a3b8);
+        background: var(--dent-bg-canvas-subtle, rgba(255, 255, 255, 0.025));
+        border: 1px solid var(--dent-border-subtle, rgba(255, 255, 255, 0.06));
+        border-radius: 6px;
+        padding: 5px 8px;
+        margin-bottom: 8px;
+        line-height: 1.4;
+        text-align: center;
+        user-select: none;
+    }
+
+    /* Top Action Row */
+    .dent-absence-actions-row {
+        display: flex;
+        justify-content: flex-start;
+        margin-bottom: 8px;
+    }
+    .dent-absence-btn-action {
+        height: 34px;
+        background: var(--dent-bg-button, #27272a);
+        border: 1px solid var(--dent-border-card, rgba(255, 255, 255, 0.15));
+        color: var(--dent-text-primary, #f8fafc);
+        border-radius: 8px;
+        font-size: 0.76rem;
+        font-weight: 600;
+        font-family: inherit;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        padding: 0 14px;
+        white-space: nowrap;
+        transition: all 0.18s ease;
+        box-sizing: border-box;
+    }
+    .dent-absence-btn-action:hover {
+        background: var(--dent-border-card, rgba(255, 255, 255, 0.1));
+        border-color: var(--dent-border-hover, rgba(255, 255, 255, 0.22));
+        color: var(--dent-text-light, #ffffff);
+    }
+    .dent-absence-btn-action svg {
+        flex-shrink: 0;
+    }
+
+    /* Symmetrical Tools Bar (Settings + Day Log) */
+    .dent-absence-tools-bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        background: var(--dent-bg-canvas-subtle, rgba(255, 255, 255, 0.035));
+        border: 1px solid var(--dent-border-card, rgba(255, 255, 255, 0.1));
+        border-radius: 10px;
+        padding: 8px 12px;
+        margin-bottom: 10px;
+        gap: 12px;
+        box-sizing: border-box;
+        flex-wrap: wrap;
+    }
+    .dent-absence-tool-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+    }
+    .dent-absence-label-bright {
+        color: var(--dent-text-primary, #f8fafc) !important;
+        font-weight: 600;
+        font-size: 0.78rem;
+        white-space: nowrap;
+    }
+    .dent-absence-select {
+        background: var(--dent-bg-button, #27272a) !important;
+        border: 1px solid var(--dent-border-card, rgba(255, 255, 255, 0.15)) !important;
+        color: var(--dent-text-light, #ffffff) !important;
+        padding: 0 10px !important;
+        border-radius: 8px;
+        font-family: inherit;
+        font-size: 0.78rem;
+        font-weight: 600;
+        outline: none;
+        cursor: pointer;
+        height: 30px;
+        line-height: 28px;
+        text-align: center !important;
+        text-align-last: center !important;
+        box-sizing: border-box;
+        min-width: 95px;
+        transition: border-color 0.2s;
+    }
+    .dent-absence-select:focus {
+        border-color: var(--dent-border-focus, rgba(255, 255, 255, 0.35)) !important;
+    }
+    .dent-absence-select option {
+        background: var(--dent-bg-card, #1e1e1e);
+        color: var(--dent-text-light, #ffffff);
+        text-align: center;
+    }
+    .dent-absence-btn-mini {
+        background: var(--dent-bg-button, #27272a);
+        border: 1px solid var(--dent-border-card, rgba(255, 255, 255, 0.15));
+        color: var(--dent-text-primary, #f8fafc);
+        padding: 0 12px;
+        border-radius: 8px;
+        font-size: 0.74rem;
+        cursor: pointer;
+        font-family: inherit;
+        font-weight: 600;
+        height: 30px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        box-sizing: border-box;
+        white-space: nowrap;
+        transition: all 0.18s ease;
+    }
+    .dent-absence-btn-mini:hover {
+        background: var(--dent-border-card, rgba(255, 255, 255, 0.1));
+        border-color: var(--dent-border-hover, rgba(255, 255, 255, 0.22));
+        color: var(--dent-text-light, #ffffff);
+    }
+
+    /* Day Absence Quick-Logger Bar (Mobile First) */
+    .dent-absence-day-bar {
+        display: flex;
+        flex-direction: column;
+        background: var(--dent-bg-canvas-subtle, rgba(255, 255, 255, 0.025));
+        border: 1px solid var(--dent-border-subtle, rgba(255, 255, 255, 0.08));
+        border-radius: 8px;
+        padding: 8px 10px;
+        margin-bottom: 8px;
+        gap: 6px;
+        box-sizing: border-box;
+        min-width: 0;
+    }
+    .dent-absence-day-top-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        width: 100%;
+    }
+    .dent-absence-day-top-row .dent-absence-select {
+        flex: 1;
+    }
+    .dent-absence-day-bar .dent-absence-btn-add {
+        width: 100%;
+        justify-content: center;
+        background: var(--dent-bg-pill, rgba(255, 255, 255, 0.09));
+        border-color: var(--dent-border-hover, rgba(255, 255, 255, 0.2));
+    }
+
+    /* --------------------------------------------------
+       3. CLEAN STRUCTURED FEEDBACK CARD
+       -------------------------------------------------- */
+    .dent-day-feedback-container {
+        display: none;
+        margin-bottom: 8px;
+        animation: dentFadeIn 0.2s ease;
+    }
+    @keyframes dentFadeIn {
+        from { opacity: 0; transform: translateY(-4px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+    .dent-fb-card {
+        background: var(--dent-bg-card, #1f1f23);
+        border: 1px solid var(--dent-border-card, rgba(255, 255, 255, 0.15));
+        border-radius: 10px;
+        padding: 8px 12px;
+        text-align: right;
+        box-shadow: var(--dent-shadow-card, 0 4px 18px rgba(0, 0, 0, 0.35));
+        box-sizing: border-box;
+    }
+    .dent-fb-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 6px;
+    }
+    .dent-fb-title {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 0.78rem;
+        color: var(--dent-text-primary, #f8fafc);
+    }
+    .dent-fb-check {
+        background: var(--dent-accent-success, #10b981);
+        color: var(--dent-text-light, #ffffff);
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.65rem;
+        font-weight: bold;
+        flex-shrink: 0;
+    }
+    .dent-fb-actions {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+    .dent-fb-undo-btn {
+        background: var(--dent-accent-danger-bg, rgba(239, 68, 68, 0.12));
+        border: 1px solid var(--dent-accent-danger-border, rgba(239, 68, 68, 0.25));
+        color: var(--dent-accent-danger-bright, #fca5a5);
+        padding: 2px 8px;
+        border-radius: 5px;
+        font-size: 0.68rem;
+        font-weight: 600;
+        cursor: pointer;
+        font-family: inherit;
+        transition: all 0.15s;
+    }
+    .dent-fb-undo-btn:hover {
+        background: var(--dent-accent-danger, rgba(239, 68, 68, 0.24));
+        color: var(--dent-text-light, #ffffff);
+    }
+    .dent-fb-close-btn {
+        background: transparent;
+        border: none;
+        color: var(--dent-text-secondary, #94a3b8);
+        cursor: pointer;
+        font-size: 1.1rem;
+        line-height: 1;
+        padding: 0 3px;
+    }
+    .dent-fb-close-btn:hover {
+        color: var(--dent-text-light, #ffffff);
+    }
+    .dent-fb-chips-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 4px;
+    }
+    .dent-fb-chip {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        background: var(--dent-bg-canvas-subtle, rgba(255, 255, 255, 0.035));
+        border: 1px solid var(--dent-border-subtle, rgba(255, 255, 255, 0.07));
+        padding: 4px 8px;
+        border-radius: 6px;
+        font-size: 0.74rem;
+    }
+    .dent-fb-chip-name {
+        color: var(--dent-text-primary, #e2e8f0);
+        font-weight: 500;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        max-width: 80%;
+    }
+    .dent-fb-chip-badge {
+        color: var(--dent-text-light, #f8fafc);
+        background: var(--dent-bg-pill, rgba(255, 255, 255, 0.1));
+        border: 1px solid var(--dent-border-subtle, rgba(255, 255, 255, 0.12));
+        padding: 1px 6px;
+        border-radius: 4px;
+        font-size: 0.68rem;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    /* --------------------------------------------------
+       4. COMPACT STRUCTURED SUBJECT CARD & TAGS
+       -------------------------------------------------- */
+    .dent-absence-card {
+        background: var(--dent-bg-canvas-subtle, rgba(255, 255, 255, 0.025));
+        border: 1px solid var(--dent-border-subtle, rgba(255, 255, 255, 0.08));
+        border-radius: 10px;
+        padding: 10px 10px;
+        margin-bottom: 8px;
+        box-sizing: border-box;
+        transition: all 0.15s ease;
+        width: 100%;
+        overflow: hidden;
+    }
+    .dent-absence-card:hover {
+        background: var(--dent-bg-card-hover, rgba(255, 255, 255, 0.04));
+        border-color: var(--dent-border-hover, rgba(255, 255, 255, 0.14));
+    }
+    .dent-absence-card-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 8px;
+        margin-bottom: 6px;
+        width: 100%;
+    }
+    .dent-absence-sub-name {
+        margin: 0;
+        font-size: 0.88rem;
+        font-weight: 600;
+        color: var(--dent-text-primary, #f8fafc);
+        line-height: 1.35;
+        word-break: break-word;
+        overflow-wrap: anywhere;
+        flex: 1;
+    }
+    
+    /* Clean Metadata Row */
+    .dent-absence-meta-row {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        scrollbar-width: none;
+        margin-bottom: 8px;
+        width: 100%;
+    }
+    .dent-absence-meta-row::-webkit-scrollbar {
+        display: none;
+    }
+
+    /* Neutral Monochrome Type Tag (No Blue) */
+    .dent-absence-type-tag {
+        font-size: 0.67rem;
+        padding: 2px 6px;
+        border-radius: 5px;
+        cursor: pointer;
+        user-select: none;
+        font-weight: 600;
+        white-space: nowrap;
+        background: var(--dent-bg-pill, rgba(255, 255, 255, 0.07));
+        color: var(--dent-text-secondary, #e2e8f0);
+        border: 1px solid var(--dent-border-card, rgba(255, 255, 255, 0.14));
+        transition: all 0.15s;
+        height: 22px;
+        display: inline-flex;
+        align-items: center;
+        flex-shrink: 0;
+        font-family: inherit;
+    }
+    .dent-absence-type-tag:hover {
+        background: var(--dent-bg-pill-hover, rgba(255, 255, 255, 0.15));
+        color: var(--dent-text-light, #ffffff);
+    }
+
+    /* Clean Meta Pill */
+    .dent-meta-pill {
+        background: var(--dent-bg-canvas-subtle, rgba(255, 255, 255, 0.035));
+        border: 1px solid var(--dent-border-subtle, rgba(255, 255, 255, 0.08));
+        padding: 2px 5px;
+        border-radius: 5px;
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        font-size: 0.67rem;
+        color: var(--dent-text-secondary, #cbd5e1);
+        white-space: nowrap;
+        height: 22px;
+        flex-shrink: 0;
+        box-sizing: border-box;
+    }
+    .dent-meta-label {
+        color: var(--dent-text-muted, #94a3b8);
+        font-size: 0.67rem;
+        line-height: 1;
+    }
+    .dent-meta-val {
+        color: var(--dent-text-primary, #f8fafc);
+        font-weight: 700;
+        font-size: 0.70rem;
+        line-height: 1;
+    }
+
+    /* Fixed Clean Number Input */
+    .dent-meta-input {
+        background: var(--dent-bg-input, #111113) !important;
+        border: 1px solid var(--dent-border-hover, rgba(255, 255, 255, 0.2)) !important;
+        color: var(--dent-text-light, #ffffff) !important;
+        border-radius: 4px !important;
+        text-align: center !important;
+        font-size: 0.72rem !important;
+        font-weight: 700 !important;
+        font-family: inherit !important;
+        height: 18px !important;
+        min-height: 18px !important;
+        line-height: 16px !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        box-sizing: border-box !important;
+        -webkit-appearance: none !important;
+        -moz-appearance: textfield !important;
+        appearance: textfield !important;
+        display: inline-block !important;
+    }
+    .dent-meta-input::-webkit-outer-spin-button,
+    .dent-meta-input::-webkit-inner-spin-button {
+        -webkit-appearance: none !important;
+        margin: 0 !important;
+    }
+
+    /* Card Bottom: Stats & Stepper */
+    .dent-absence-card-bottom {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        padding-top: 6px;
+        border-top: 1px solid var(--dent-border-subtle, rgba(255, 255, 255, 0.05));
+        width: 100%;
+    }
+    .dent-absence-stat-group {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+        flex: 1;
+    }
+    .dent-absence-stat-top {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        flex-wrap: wrap;
+    }
+    .dent-absence-stat-ratio {
+        font-size: 0.80rem;
+        font-weight: 700;
+        color: var(--dent-text-primary, #f8fafc);
+        white-space: nowrap;
+    }
+    .dent-status-badge {
+        font-size: 0.65rem;
+        font-weight: 600;
+        padding: 1px 5px;
+        border-radius: 4px;
+        white-space: nowrap;
+    }
+    .dent-status-safe {
+        background: var(--dent-bg-pill, rgba(255, 255, 255, 0.07));
+        color: var(--dent-text-secondary, #cbd5e1);
+        border: 1px solid var(--dent-border-card, rgba(255, 255, 255, 0.14));
+    }
+    .dent-status-warn1 {
+        background: var(--dent-accent-warning-bg, rgba(251, 191, 36, 0.15));
+        color: var(--dent-accent-warning-bright, #fde047);
+        border: 1px solid var(--dent-accent-warning-border, rgba(251, 191, 36, 0.3));
+    }
+    .dent-status-warn2 {
+        background: var(--dent-accent-warning-bg, rgba(249, 115, 22, 0.18));
+        color: var(--dent-accent-warning-bright, #fdba74);
+        border: 1px solid var(--dent-accent-warning-border, rgba(249, 115, 22, 0.35));
+    }
+    .dent-status-dn {
+        background: var(--dent-accent-danger-bg, rgba(239, 68, 68, 0.22));
+        color: var(--dent-accent-danger-bright, #fca5a5);
+        border: 1px solid var(--dent-accent-danger-border, rgba(239, 68, 68, 0.45));
+    }
+    .dent-absence-stat-rem {
+        font-size: 0.68rem;
+        color: var(--dent-text-secondary, #94a3b8);
+        white-space: nowrap;
+    }
+
+    /* Stepper Controls */
+    .dent-absence-stepper {
+        display: flex;
+        align-items: center;
+        gap: 3px;
+        flex-shrink: 0;
+    }
+    .dent-step-btn {
+        background: var(--dent-bg-pill, rgba(255, 255, 255, 0.08));
+        border: 1px solid var(--dent-border-card, rgba(255, 255, 255, 0.15));
+        color: var(--dent-text-primary, #f8fafc);
+        width: 28px;
+        height: 28px;
+        border-radius: 6px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1rem;
+        font-weight: bold;
+        cursor: pointer;
+        transition: all 0.12s;
+        user-select: none;
+        line-height: 1;
+    }
+    .dent-step-btn:hover {
+        background: var(--dent-bg-pill-hover, rgba(255, 255, 255, 0.18));
+        border-color: var(--dent-border-hover, rgba(255, 255, 255, 0.25));
+    }
+    .dent-step-btn:active {
+        transform: scale(0.94);
+    }
+    .dent-step-input {
+        width: 36px;
+        height: 28px;
+        text-align: center;
+        background: var(--dent-bg-input, #141416);
+        border: 1px solid var(--dent-border-card, rgba(255, 255, 255, 0.18));
+        color: var(--dent-text-primary, #f8fafc);
+        border-radius: 6px;
+        font-size: 0.86rem;
+        font-weight: 700;
+        font-family: inherit;
+        -moz-appearance: textfield;
+    }
+    .dent-step-input::-webkit-outer-spin-button,
+    .dent-step-input::-webkit-inner-spin-button {
+        -webkit-appearance: none;
+        margin: 0;
+    }
+
+    /* Minimal Progress Line */
+    .dent-absence-progress-bg {
+        width: 100%;
+        height: 3px;
+        background: rgba(255, 255, 255, 0.06);
+        border-radius: 2px;
+        overflow: hidden;
+        margin-top: 6px;
+    }
+    .dent-absence-progress-fill {
+        height: 100%;
+        border-radius: 2px;
+        transition: width 0.25s ease, background 0.25s ease;
+    }
+
+    /* Collapsible Quick Calc Drawer */
+    .dent-quick-toggle {
+        background: transparent;
+        border: 1px dashed var(--dent-border-dashed, rgba(255, 255, 255, 0.12));
+        color: var(--dent-text-secondary, #94a3b8);
+        width: 100%;
+        padding: 6px;
+        border-radius: 8px;
+        font-size: 0.74rem;
+        font-family: inherit;
+        cursor: pointer;
+        margin-top: 8px;
+        transition: all 0.15s;
+    }
+    .dent-quick-toggle:hover {
+        background: var(--dent-bg-card-hover, rgba(255, 255, 255, 0.03));
+        color: var(--dent-text-primary, #e2e8f0);
+        border-color: var(--dent-border-hover, rgba(255, 255, 255, 0.22));
+    }
+    .dent-quick-body {
+        display: none;
+        background: var(--dent-bg-card-subtle, rgba(255, 255, 255, 0.02));
+        border: 1px solid var(--dent-border-subtle, rgba(255, 255, 255, 0.08));
+        border-radius: 8px;
+        padding: 10px;
+        margin-top: 6px;
+    }
+    .dent-quick-field {
+        margin-bottom: 6px;
+    }
+    .dent-quick-label {
+        display: block;
+        font-size: 0.72rem;
+        color: var(--dent-text-primary, #f8fafc);
+        margin-bottom: 2px;
+    }
+    .dent-quick-input {
+        width: 100%;
+        background: var(--dent-bg-input, #1e1e1e);
+        border: 1px solid var(--dent-border-subtle, rgba(255, 255, 255, 0.12));
+        color: var(--dent-text-primary, #f8fafc);
+        padding: 5px 8px;
+        border-radius: 6px;
+        font-size: 0.78rem;
+        font-family: inherit;
+        box-sizing: border-box;
+    }
+
+    /* Responsive Layout */
+    @media (min-width: 540px) {
+        .dent-absence-modal {
+            padding: 18px 20px;
+        }
+        .dent-absence-tools-bar {
+            flex-wrap: nowrap !important;
+        }
+    }
+    @media (max-width: 539px) {
+        .dent-absence-header {
+            padding-left: 40px;
+        }
+        .dent-absence-meta-row {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 4px;
+        }
+        .dent-absence-meta-dot {
+            display: none;
+        }
+        .dent-absence-actions-row {
+            width: 100%;
+        }
+        .dent-absence-actions-row .dent-absence-btn-action {
+            width: 100%;
+        }
+        .dent-absence-tools-bar {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 10px;
+        }
+        .dent-absence-tool-item {
+            justify-content: space-between;
+            width: 100%;
+        }
+    }
+</style>
+
+<!-- Main Page Banner -->
+<div class="dent-absence-banner" onclick="openAbsenceModal()">
+    <div class="dent-absence-banner-text">
+        <h3>حاسبة الغياب</h3>
+        <p>متابعة نسبة الغياب والمتبقي قبل الحرمان لمواد الفصل</p>
+    </div>
+    <div class="dent-absence-banner-arrow">←</div>
+</div>
+
+<!-- Modal Dialog -->
+<div class="dent-absence-overlay" id="dentAbsenceModal" onclick="closeAbsenceOnBgClick(event)">
+    <div class="dent-absence-modal">
+        <button type="button" class="dent-absence-close" onclick="closeAbsenceModal()" title="إغلاق">×</button>
+
+        <div class="dent-absence-header">
+            <h2 class="dent-absence-title">حاسبة الغياب</h2>
+            <div class="dent-absence-meta-row">
+                <span class="dent-absence-subtitle" id="dent-absence-subtitle">مواد الفصل الحالي</span>
+                <span class="dent-absence-meta-dot">•</span>
+                <div id="dent-absence-timeline-info" class="dent-absence-timeline-badge">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                    <span>الأسبوع الحالي: 1 • متبقي 17 أسبوعاً للاختبارات</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Top Subtle Arabic Disclaimer (No Emojis) -->
+        <div class="dent-absence-disclaimer-top">
+            ملاحظة: الحسابات تقريبية واسترشادية، وتظل السجلات الرسمية في بوابة النظام الأكاديمي هي المرجع المعتمد.
+        </div>
+
+        <!-- Top Action Bar -->
+        <div class="dent-absence-actions-row">
+            <button type="button" class="dent-absence-btn-action" onclick="addCustomAbsenceSubject()">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+                <span>+ إضافة مادة مخصصة</span>
+            </button>
+        </div>
+
+        <!-- Symmetrical Tools Bar (Settings + Day Absence Logger) -->
+        <div class="dent-absence-tools-bar">
+            <div class="dent-absence-tool-item">
+                <label for="dent-sem-weeks" class="dent-absence-label-bright">أسابيع الفصل:</label>
+                <select id="dent-sem-weeks" class="dent-absence-select" onchange="onSemesterWeeksChange(this.value)">
+                    <option value="12">12 أسبوع</option>
+                    <option value="14">14 أسبوع</option>
+                    <option value="15">15 أسبوع</option>
+                    <option value="16">16 أسبوع</option>
+                    <option value="17" selected>17 أسبوع</option>
+                    <option value="18">18 أسبوع</option>
+                </select>
+            </div>
+            
+            <div class="dent-absence-tool-item">
+                <label for="dent-day-skip-select" class="dent-absence-label-bright">تسجيل غياب يوم:</label>
+                <select id="dent-day-skip-select" class="dent-absence-select" style="min-width: 100px;">
+                    <option value="">-- اختر اليوم --</option>
+                    <option value="الأحد">الأحد</option>
+                    <option value="الاثنين">الاثنين</option>
+                    <option value="الثلاثاء">الثلاثاء</option>
+                    <option value="الأربعاء">الأربعاء</option>
+                    <option value="الخميس">الخميس</option>
+                </select>
+                <button type="button" class="dent-absence-btn-mini" onclick="applyDayAbsence()">تسجيل</button>
+            </div>
+        </div>
+
+        <!-- Live Structured Day Feedback Card -->
+        <div id="dent-day-feedback" class="dent-day-feedback-container"></div>
+
+        <!-- Subjects Container -->
+        <div id="dent-absence-subjects-container">
+            <div style="text-align: center; color: #9ca3af; padding: 16px; font-size: 0.82rem;">
+                جاري تحميل مواد الفصل...
+            </div>
+        </div>
+
+        <!-- Collapsible Quick Calculator -->
+        <button type="button" class="dent-quick-toggle" onclick="toggleQuickCalcDrawer()">+ حساب مقرر خارجي أو مخصص</button>
+        <div class="dent-quick-body" id="dent-quick-body">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;" class="dent-quick-field">
+                <div>
+                    <label class="dent-quick-label">المحاضرات أسبوعياً</label>
+                    <input type="number" id="quick-weekly-sessions" class="dent-quick-input" min="1" max="15" value="2" oninput="calculateQuickAbsence()">
+                </div>
+                <div>
+                    <label class="dent-quick-label">أسابيع الفصل</label>
+                    <input type="number" id="quick-weeks-count" class="dent-quick-input" min="1" max="20" value="17" oninput="calculateQuickAbsence()">
+                </div>
+            </div>
+            <div class="dent-quick-field">
+                <label class="dent-quick-label">عدد مرات الغياب</label>
+                <input type="number" id="quick-current-absence" class="dent-quick-input" min="0" max="100" value="1" oninput="calculateQuickAbsence()">
+            </div>
+            <div id="quick-calc-result" style="font-size: 0.76rem; color: #cbd5e1; margin-top: 4px; padding-top: 4px; border-top: 1px solid rgba(255,255,255,0.06);"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let dentAbsenceSelection = null;
+    let dentAbsenceSubjects = [];
+    let dentAbsenceWeeks = 17;
+    let dentAbsenceClassSchedule = [];
+    let lastLoggedDayAbsences = null;
+
+    const SEMESTER_START_DATE = new Date('2026-08-23T00:00:00');
+    const SEMESTER_EXAM_DATE = new Date('2026-12-20T00:00:00');
+
+    // Arabic normalization helper
+    function normAr(str) {
+        if (!str) return '';
+        return String(str)
+            .trim()
+            .toLowerCase()
+            .replace(/[إأآا]/g, 'ا')
+            .replace(/[ة]/g, 'ه')
+            .replace(/[يى]/g, 'ي')
+            .replace(/[\s\-_()&/]/g, '');
+    }
+
+    function isDayEqual(d1, d2) {
+        const n1 = normAr(d1);
+        const n2 = normAr(d2);
+        return n1 === n2 || n1.includes(n2) || n2.includes(n1);
+    }
+
+    function isGroupEqual(cGroup, studentGroup) {
+        if (!cGroup) return true;
+        const cg = normAr(cGroup);
+        const sg = normAr(studentGroup);
+        if (cg === 'الدفعهكامله' || cg === 'الكل' || cg === 'كلالدفعه' || !sg || sg === 'الدفعهكامله') return true;
+        return cg === sg || cg.includes(sg) || sg.includes(cg);
+    }
+
+    function cleanTokens(text) {
+        if (!text) return [];
+        const STOP_WORDS = ['and', 'the', 'for', 'with', 'pre', 'clinical', 'general', 'advanced', 'department', 'course', 'oral', 'dental', 'dentistry', 'health', 'public', 'مقرر', 'مادة', 'طب', 'عام', 'متقدم', 'اسنان', 'فم', 'صحة', 'صحه', 'الفم', 'الاسنان'];
+        return String(text)
+            .toLowerCase()
+            .replace(/&/g, ' and ')
+            .replace(/[إأآا]/g, 'ا')
+            .replace(/[ة]/g, 'ه')
+            .replace(/[يى]/g, 'ي')
+            .replace(/[^a-z0-9\u0600-\u06FF\s]/g, ' ')
+            .split(/\s+/)
+            .filter(t => t.length > 2 && !STOP_WORDS.includes(t));
+    }
+
+    // Official Jazan University Course Contact Hours Catalog (Matches Portal Percentages Exactly)
+    function getJazanUniversityCourseDefaults(subName, specialty, year) {
+        if (!subName) return null;
+        const clean = normAr(subName);
+
+        // --- YEARLY COURSES (Run Both Semesters) ---
+        // 1. PRO341 / 341عاض - Pre-clinical Removable Prosthodontics (Total: 54.0 contact hrs -> 4 absences = 7.41%)
+        if (clean.includes('341') || clean.includes('pro341') || clean.includes('عاض') || clean.includes('استعاض') || clean.includes('prostho')) {
+            return { weeklySessions: 3, totalSessions: 54.0, isYearly: true };
+        }
+        // 2. OPT321 / 321صحح - Pre-clinical Restorative / Operative Dentistry (Total: 44.0 contact hrs -> 3 absences = 6.82% ≈ 6.8% on portal)
+        if (clean.includes('321') || clean.includes('opt321') || clean.includes('صحح') || clean.includes('اصحاح') || clean.includes('تحفظي') || clean.includes('restor') || clean.includes('operat')) {
+            return { weeklySessions: 3, totalSessions: 44.0, isYearly: true };
+        }
+
+        // --- SEMESTER 1 ONLY COURSES (End This Semester) ---
+        // 1. DIG311 / 311شخص - Oral & Maxillofacial Radiology (Total: 34.80 contact hrs -> 3 absences = 8.62%)
+        if (clean.includes('311') || clean.includes('dig311') || clean.includes('شخص') || clean.includes('اشع') || clean.includes('radio') || clean.includes('radiology')) {
+            return { weeklySessions: 2, totalSessions: 34.80, isYearly: false };
+        }
+        // 2. DIG313-2 / 313شخص - Oral Diagnosis (Total: 26.0 contact hrs -> 2 absences = 7.69%)
+        if (clean.includes('313') || clean.includes('dig313') || clean.includes('تشخيص') || clean.includes('diagno') || clean.includes('diagnosis')) {
+            return { weeklySessions: 2, totalSessions: 26.0, isYearly: false };
+        }
+        // 3. PRO322 / 322عاض - Advanced Dental Biomaterials (Total: 27.0 contact hrs -> 2 absences = 7.41%)
+        if (clean.includes('322') || clean.includes('pro322') || clean.includes('مواد') || clean.includes('biomat')) {
+            return { weeklySessions: 2, totalSessions: 27.0, isYearly: false };
+        }
+        // 4. DMS351 / 351طبب - General Pathology (Total: 30.0 contact hrs -> 1 absence = 3.33%)
+        if (clean.includes('351') || clean.includes('dms351') || clean.includes('امراض') || clean.includes('patho') || clean.includes('pathology')) {
+            return { weeklySessions: 2, totalSessions: 30.0, isYearly: false };
+        }
+        // 5. DMS352 / 352طبب - Oral Microbiology & Immunology (Total: 25.82 contact hrs -> 4 absences = 15.49%)
+        if (clean.includes('352') || clean.includes('dms352') || clean.includes('ميكرو') || clean.includes('احياءدقيق') || clean.includes('microbio') || clean.includes('immunol') || clean.includes('مناع')) {
+            return { weeklySessions: 2, totalSessions: 25.82, isYearly: false };
+        }
+        // 6. DMS353 / 353طبب / 361طبب - Pharmacology (Total: 15.0 contact hrs -> 2 absences = 13.33%)
+        if (clean.includes('353') || clean.includes('dms353') || clean.includes('361') || clean.includes('ادوي') || clean.includes('pharma')) {
+            return { weeklySessions: 1, totalSessions: 15.0, isYearly: false };
+        }
+        // 7. DPH331 / 331صح - Dental Public Health (Total: 15.0 contact hrs -> 1 absence = 6.67%)
+        if (clean.includes('dph') || clean.includes('dph331') || clean.includes('331') || clean.includes('صحه') || clean.includes('صح') || clean.includes('health') || clean.includes('publichealth')) {
+            return { weeklySessions: 1, totalSessions: 15.0, isYearly: false };
+        }
+
+        return null;
+    }
+
+    // Auto-detect yearly / extended courses based on Jazan University curricula
+    function isAutoYearlySubject(subName, specialty, year) {
+        if (!subName) return false;
+        if (specialty === 'pre-med' || parseInt(year) === 0) return false;
+
+        const defaults = getJazanUniversityCourseDefaults(subName, specialty, year);
+        if (defaults && defaults.isYearly !== undefined) return defaults.isYearly;
+
+        const yearlyKeywords = [
+            'prostho', 'استعاضة', 'استعاضه', 'تركيبات',
+            'restorative', 'operative', 'تحفظي', 'حشوات',
+            'pharmacology', 'أدوية', 'ادوية', 'فارماكولوجي',
+            'periodont', 'لثة', 'لثه',
+            'orthodont', 'تقويم',
+            'pediatric', 'pedodont', 'أطفال', 'اطفال',
+            'surgery', 'جراحة', 'جراحه',
+            'endodont', 'عصب', 'جذور',
+            'anatomy', 'تشريح',
+            'physiology', 'وظائف الأعضاء', 'وظائف الاعضاء',
+            'biochemistry', 'كيمياء حيوية', 'كيمياء حيويه',
+            'oral biology', 'أحياء الفم', 'احياء الفم',
+            'medicine', 'clerkship', 'باطنة', 'باطنه', 'نساء وتوليد'
+        ];
+
+        const clean = normAr(subName);
+        return yearlyKeywords.some(kw => clean.includes(normAr(kw)));
+    }
+
+    // Smart Multi-Tier Subject Matcher
+    function isSubjectMatch(cSub, sName) {
+        if (!cSub || !sName) return false;
+        
+        // 1. Normalized direct match
+        const cClean = normAr(cSub.replace(/&/g, ' and '));
+        const sClean = normAr(sName.replace(/&/g, ' and '));
+        if (cClean === sClean) return true;
+
+        // 2. Domain dictionary mapping (English <-> Arabic / Key roots) - prioritized to prevent generic collisions
+        const roots = [
+            ['radio', 'اشعه', 'radiology', 'xray', 'maxillofacial'],
+            ['microbio', 'احياء', 'ميكرو', 'microbiology', 'immunology', 'مناعه'],
+            ['prostho', 'استعاضه', 'تركيبات', 'prosthodontics', 'removable', 'fixed'],
+            ['patho', 'امراض', 'باثولوجي', 'pathology'],
+            ['diagno', 'تشخيص', 'diagnosis'],
+            ['biomat', 'مواد', 'biomaterial', 'biomaterials'],
+            ['resto', 'operat', 'تحفظي', 'حشوات', 'restorative', 'operative'],
+            ['perio', 'لثه', 'periodont', 'periodontology'],
+            ['ortho', 'تقويم', 'orthodont', 'orthodontics'],
+            ['pedo', 'اطفال', 'pediatric', 'pedodontics'],
+            ['endo', 'عصب', 'جذور', 'endodont', 'endodontics'],
+            ['surg', 'جراحه', 'surgery'],
+            ['pharma', 'ادويه', 'فارما', 'pharmacology'],
+            ['anat', 'تشريح', 'anatomy'],
+            ['physio', 'وظائف', 'physiology'],
+            ['histo', 'انسجه', 'histology'],
+            ['biochem', 'كيمياء', 'biochemistry'],
+            ['publichealth', 'صحة عامة', 'صحه عامه', 'public oral health', 'dental public health']
+        ];
+
+        const cFull = (cSub + ' ' + cClean).toLowerCase();
+        const sFull = (sName + ' ' + sClean).toLowerCase();
+
+        for (let group of roots) {
+            const cHas = group.some(r => cFull.includes(r));
+            const sHas = group.some(r => sFull.includes(r));
+            if (cHas && sHas) return true;
+        }
+
+        // 3. Filtered token overlap (stops words like oral/dental filtered out)
+        const cTokens = cleanTokens(cSub);
+        const sTokens = cleanTokens(sName);
+        for (let ct of cTokens) {
+            for (let st of sTokens) {
+                if (ct === st) return true;
+                if (ct.length >= 5 && st.length >= 5 && (ct.includes(st) || st.includes(ct))) return true;
+            }
+        }
+
+        return false;
+    }
+
+    function updateSemesterTimelineInfo() {
+        const infoEl = document.getElementById('dent-absence-timeline-info');
+        if (!infoEl) return;
+
+        const now = new Date();
+        const msPerDay = 24 * 60 * 60 * 1000;
+
+        let curWeek = 1;
+        if (now >= SEMESTER_START_DATE) {
+            const diffDays = Math.floor((now - SEMESTER_START_DATE) / msPerDay);
+            curWeek = Math.max(1, Math.floor(diffDays / 7) + 1);
+        }
+
+        let remainingWeeks = 17;
+        if (now < SEMESTER_EXAM_DATE) {
+            const daysToExams = Math.max(0, Math.ceil((SEMESTER_EXAM_DATE - now) / msPerDay));
+            remainingWeeks = Math.ceil(daysToExams / 7);
+        } else {
+            remainingWeeks = 0;
+        }
+
+        let remText = '';
+        if (remainingWeeks === 0) {
+            remText = 'بدأت الاختبارات';
+        } else if (remainingWeeks === 1) {
+            remText = 'متبقي أسبوع للاختبارات';
+        } else if (remainingWeeks === 2) {
+            remText = 'متبقي أسبوعان للاختبارات';
+        } else if (remainingWeeks >= 3 && remainingWeeks <= 10) {
+            remText = `متبقي ${remainingWeeks} أسابيع للاختبارات`;
+        } else {
+            remText = `متبقي ${remainingWeeks} أسبوعاً للاختبارات`;
+        }
+
+        infoEl.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg><span>الأسبوع الحالي: ${curWeek} • ${remText}</span>`;
+    }
+
+    function openAbsenceModal() {
+        const modal = document.getElementById('dentAbsenceModal');
+        if (modal) {
+            if (modal.parentNode !== document.body) {
+                document.body.appendChild(modal);
+            }
+            modal.style.setProperty('display', 'flex', 'important');
+            void modal.offsetWidth;
+            modal.classList.add('active');
+            document.body.style.overflow = 'hidden';
+            updateSemesterTimelineInfo();
+            initAbsenceEngine();
+        }
+    }
+
+    function closeAbsenceModal() {
+        const modal = document.getElementById('dentAbsenceModal');
+        if (modal) {
+            modal.classList.remove('active');
+            document.body.style.overflow = '';
+            setTimeout(function() {
+                if (!modal.classList.contains('active')) {
+                    modal.style.setProperty('display', 'none', 'important');
+                }
+            }, 250);
+        }
+    }
+
+    function closeAbsenceOnBgClick(e) {
+        if (e.target.id === 'dentAbsenceModal') {
+            closeAbsenceModal();
+        }
+    }
+
+    function showDayFeedback(htmlContent) {
+        const fb = document.getElementById('dent-day-feedback');
+        if (!fb) return;
+        fb.innerHTML = `
+            <div class="dent-fb-card">
+                <div class="dent-fb-top" style="margin-bottom:0;">
+                    <div class="dent-fb-title">${htmlContent}</div>
+                    <button type="button" class="dent-fb-close-btn" onclick="hideDayFeedback()">×</button>
+                </div>
+            </div>
+        `;
+        fb.style.display = 'block';
+        clearTimeout(window.dentFbTimer);
+        window.dentFbTimer = setTimeout(() => {
+            hideDayFeedback();
+        }, 8000);
+    }
+
+    function hideDayFeedback() {
+        const fb = document.getElementById('dent-day-feedback');
+        if (fb) fb.style.display = 'none';
+    }
+
+    function renderDayAbsenceSuccessCard(dayName, sessionsCount, loggedItems) {
+        const fb = document.getElementById('dent-day-feedback');
+        if (!fb) return;
+
+        let itemsHtml = '';
+        loggedItems.forEach(item => {
+            const subName = String(item.sub.name || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[m]));
+            const typeLabel = item.sub.isYearly ? 'سنوي' : 'فصلي';
+            const addedUnits = item.added || 1;
+            const unitsLabel = addedUnits > 1 ? `+${addedUnits} غياب` : '+1 غياب';
+            itemsHtml += `
+                <div class="dent-fb-chip">
+                    <span class="dent-fb-chip-name" title="${subName}">${subName} (${typeLabel})</span>
+                    <span class="dent-fb-chip-badge">${unitsLabel} • إجمالي: ${item.sub.absences}</span>
+                </div>
+            `;
+        });
+
+        fb.innerHTML = `
+            <div class="dent-fb-card">
+                <div class="dent-fb-top">
+                    <div class="dent-fb-title">
+                        <span class="dent-fb-check">✓</span>
+                        <span>تم تسجيل غياب <strong>(${sessionsCount})</strong> محاضرات ليوم <strong>${dayName}</strong>:</span>
+                    </div>
+                    <div class="dent-fb-actions">
+                        <button type="button" class="dent-fb-undo-btn" onclick="undoDayAbsence()" title="تراجع عن هذه العملية">تراجع ↺</button>
+                        <button type="button" class="dent-fb-close-btn" onclick="hideDayFeedback()">×</button>
+                    </div>
+                </div>
+                <div class="dent-fb-chips-grid">
+                    ${itemsHtml}
+                </div>
+            </div>
+        `;
+
+        fb.style.display = 'block';
+        clearTimeout(window.dentFbTimer);
+        window.dentFbTimer = setTimeout(() => {
+            hideDayFeedback();
+        }, 10000);
+    }
+
+    function undoDayAbsence() {
+        if (!lastLoggedDayAbsences || lastLoggedDayAbsences.length === 0) return;
+        
+        lastLoggedDayAbsences.forEach(item => {
+            if (item.isNew) {
+                const idx = dentAbsenceSubjects.indexOf(item.sub);
+                if (idx !== -1) dentAbsenceSubjects.splice(idx, 1);
+            } else {
+                // Restore exactly the increment that was applied
+                item.sub.absences = Math.max(0, (parseInt(item.sub.absences) || 0) - (item.added || 1));
+            }
+        });
+
+        lastLoggedDayAbsences = null;
+        saveAbsenceState();
+        renderAbsenceSubjects();
+        showDayFeedback('<span style="color: #94a3b8;">تم التراجع عن تسجيل غياب اليوم بنجاح.</span>');
+    }
+
+    // Returns absence units for a class session (each scheduled timetable lecture/lab = 1 absence)
+    function getClassAbsenceUnits(c) {
+        return 1;
+    }
+
+    function applyDayAbsence() {
+        const selectEl = document.getElementById('dent-day-skip-select');
+        if (!selectEl || !selectEl.value) {
+            showDayFeedback('الرجاء اختيار اليوم أولاً من القائمة.');
+            return;
+        }
+        const selectedDay = selectEl.value.trim();
+        const selectedGroup = localStorage.getItem('dent2025_selected_group') || 'المجموعة A';
+
+        // 1. First attempt: filter timetable classes matching current student context and group
+        let matchedClasses = (dentAbsenceClassSchedule || []).filter(c => {
+            if (!dentAbsenceSelection) return false;
+            const matchSpec = normAr(c.specialty) === normAr(dentAbsenceSelection.specialty);
+            const matchYear = parseInt(c.year) === parseInt(dentAbsenceSelection.year);
+            const matchSem = parseInt(c.semester) === parseInt(dentAbsenceSelection.semester);
+            const matchDay = isDayEqual(c.day, selectedDay);
+            const matchGroup = isGroupEqual(c.group_name, selectedGroup);
+            return matchSpec && matchYear && matchSem && matchDay && matchGroup;
+        });
+
+        // 2. Fallback: if no specific group matched, look for any class on that day in this specialty/year/sem
+        if (matchedClasses.length === 0) {
+            matchedClasses = (dentAbsenceClassSchedule || []).filter(c => {
+                if (!dentAbsenceSelection) return false;
+                const matchSpec = normAr(c.specialty) === normAr(dentAbsenceSelection.specialty);
+                const matchYear = parseInt(c.year) === parseInt(dentAbsenceSelection.year);
+                const matchSem = parseInt(c.semester) === parseInt(dentAbsenceSelection.semester);
+                const matchDay = isDayEqual(c.day, selectedDay);
+                return matchSpec && matchYear && matchSem && matchDay;
+            });
+        }
+
+        if (matchedClasses.length === 0) {
+            showDayFeedback(`لا توجد محاضرات مسجلة في جدول يوم (${selectedDay}) لمجموعتك.`);
+            return;
+        }
+
+        lastLoggedDayAbsences = [];
+        let totalUnitsLogged = 0;
+
+        matchedClasses.forEach(c => {
+            const classSub = (c.subject || '').trim();
+            if (!classSub) return;
+
+            const units = getClassAbsenceUnits(c);
+            let targetSub = dentAbsenceSubjects.find(s => isSubjectMatch(classSub, s.name));
+
+            if (!targetSub) {
+                const autoYearly = dentAbsenceSelection ? isAutoYearlySubject(classSub, dentAbsenceSelection.specialty, dentAbsenceSelection.year) : false;
+                const defaults = dentAbsenceSelection ? getJazanUniversityCourseDefaults(classSub, dentAbsenceSelection.specialty, dentAbsenceSelection.year) : null;
+                targetSub = {
+                    id: `auto_${Date.now()}_${Math.floor(Math.random()*1000)}`,
+                    name: classSub,
+                    weeklySessions: defaults ? defaults.weeklySessions : 2,
+                    customTotalSessions: defaults ? defaults.totalSessions : null,
+                    absences: units,
+                    isYearly: defaults ? defaults.isYearly : autoYearly,
+                    isCustom: true
+                };
+                dentAbsenceSubjects.push(targetSub);
+                lastLoggedDayAbsences.push({ sub: targetSub, isNew: true, added: units });
+            } else {
+                targetSub.absences = (parseInt(targetSub.absences) || 0) + units;
+                lastLoggedDayAbsences.push({ sub: targetSub, isNew: false, added: units });
+            }
+            totalUnitsLogged += units;
+        });
+
+        saveAbsenceState();
+        renderAbsenceSubjects();
+
+        if (lastLoggedDayAbsences.length > 0) {
+            renderDayAbsenceSuccessCard(selectedDay, totalUnitsLogged, lastLoggedDayAbsences);
+        }
+    }
+
+    function toggleQuickCalcDrawer() {
+        const body = document.getElementById('dent-quick-body');
+        if (!body) return;
+        const isShown = body.style.display === 'block';
+        body.style.display = isShown ? 'none' : 'block';
+        if (!isShown) calculateQuickAbsence();
+    }
+
+    function onSemesterWeeksChange(val) {
+        dentAbsenceWeeks = parseInt(val) || 17;
+        saveAbsenceState();
+        renderAbsenceSubjects();
+    }
+
+    function getAbsenceStorageKey() {
+        if (dentAbsenceSelection && dentAbsenceSelection.specialty) {
+            return `dent2025_absence_${dentAbsenceSelection.specialty}_y${dentAbsenceSelection.year}_s${dentAbsenceSelection.semester}`;
+        }
+        return 'dent2025_absence_general';
+    }
+
+    function getYearlySyncStorageKey() {
+        if (dentAbsenceSelection && dentAbsenceSelection.specialty) {
+            return `dent2025_absence_${dentAbsenceSelection.specialty}_y${dentAbsenceSelection.year}_yearly_sync`;
+        }
+        return 'dent2025_absence_yearly_sync';
+    }
+
+    function initAbsenceEngine() {
+        const rawSel = localStorage.getItem('dent2025_selection');
+        if (rawSel) {
+            try {
+                dentAbsenceSelection = JSON.parse(rawSel);
+            } catch(e) {
+                dentAbsenceSelection = null;
+            }
+        }
+
+        const subTitleEl = document.getElementById('dent-absence-subtitle');
+        if (subTitleEl) {
+            if (dentAbsenceSelection && dentAbsenceSelection.specialty) {
+                const specName = dentAbsenceSelection.specialty === 'dentistry' ? 'طب الأسنان' : (dentAbsenceSelection.specialty === 'medicine' ? 'الطب البشري' : 'التحضيري');
+                const yrSem = dentAbsenceSelection.specialty === 'pre-med' ? `الفصل ${dentAbsenceSelection.semester}` : `السنة ${dentAbsenceSelection.year} - الفصل ${dentAbsenceSelection.semester}`;
+                subTitleEl.innerText = `${specName} (${yrSem})`;
+            } else {
+                subTitleEl.innerText = `مواد الفصل الحالي`;
+            }
+        }
+
+        loadAbsenceData();
+    }
+
+    function loadAbsenceData() {
+        const apiBase = '';
+        
+        let classPromise = Promise.resolve([]);
+        if (window.currentClassesData && Array.isArray(window.currentClassesData) && window.currentClassesData.length > 0) {
+            classPromise = Promise.resolve(window.currentClassesData);
+        } else if (dentAbsenceSelection) {
+            classPromise = fetch(`${apiBase}/dent2025_api.php?action=get_classes&specialty=${encodeURIComponent(dentAbsenceSelection.specialty)}&year=${dentAbsenceSelection.year}&semester=${dentAbsenceSelection.semester}`)
+                .then(r => r.json())
+                .then(res => (res.success && Array.isArray(res.data)) ? res.data : [])
+                .catch(() => []);
+        }
+
+        let subjectsPromise = Promise.resolve([]);
+        if (window.currentSubjectsData && Array.isArray(window.currentSubjectsData) && window.currentSubjectsData.length > 0) {
+            subjectsPromise = Promise.resolve(window.currentSubjectsData);
+        } else if (dentAbsenceSelection) {
+            const cacheKey = `dent2025_dashboard_data_${dentAbsenceSelection.specialty}_${dentAbsenceSelection.year}_${dentAbsenceSelection.semester}`;
+            const cached = localStorage.getItem(cacheKey);
+            if (cached) {
+                try {
+                    const parsed = JSON.parse(cached);
+                    if (parsed && Array.isArray(parsed.subjects)) {
+                        subjectsPromise = Promise.resolve(parsed.subjects);
+                    }
+                } catch(e){}
+            } else {
+                subjectsPromise = fetch(`${apiBase}/dent2025_api.php?action=data&specialty=${encodeURIComponent(dentAbsenceSelection.specialty)}&year=${dentAbsenceSelection.year}&semester=${dentAbsenceSelection.semester}`)
+                    .then(r => r.json())
+                    .then(res => (res.success && res.data && Array.isArray(res.data.subjects)) ? res.data.subjects : [])
+                    .catch(() => []);
+            }
+        }
+
+        Promise.all([subjectsPromise, classPromise]).then(([subjects, classes]) => {
+            dentAbsenceClassSchedule = (classes && classes.length > 0) ? classes : (window.currentClassesData || []);
+            buildAbsenceSubjectsList(subjects || []);
+        });
+    }
+
+    function buildAbsenceSubjectsList(apiSubjects) {
+        dentAbsenceSubjects = [];
+
+        const storageKey = getAbsenceStorageKey();
+        let savedState = null;
+        try {
+            const raw = localStorage.getItem(storageKey);
+            if (raw) savedState = JSON.parse(raw);
+        } catch(e){}
+
+        // Load shared yearly sync data
+        const yearlySyncKey = getYearlySyncStorageKey();
+        let yearlySyncData = {};
+        try {
+            const rawYearly = localStorage.getItem(yearlySyncKey);
+            if (rawYearly) yearlySyncData = JSON.parse(rawYearly);
+        } catch(e){}
+
+        if (savedState && savedState.weeks) {
+            dentAbsenceWeeks = parseInt(savedState.weeks) || 17;
+            const selEl = document.getElementById('dent-sem-weeks');
+            if (selEl) selEl.value = String(dentAbsenceWeeks);
+        }
+
+        const selectedGroup = localStorage.getItem('dent2025_selected_group') || 'المجموعة A';
+
+        const relevantClasses = (dentAbsenceClassSchedule || []).filter(c => {
+            if (!dentAbsenceSelection) return false;
+            const matchSpec = normAr(c.specialty) === normAr(dentAbsenceSelection.specialty);
+            const matchYear = parseInt(c.year) === parseInt(dentAbsenceSelection.year);
+            const matchSem = parseInt(c.semester) === parseInt(dentAbsenceSelection.semester);
+            const matchGroup = isGroupEqual(c.group_name, selectedGroup);
+            return matchSpec && matchYear && matchSem && matchGroup;
+        });
+
+        if (apiSubjects.length === 0 && (!savedState || !savedState.customSubjects || savedState.customSubjects.length === 0)) {
+            if (!dentAbsenceSelection) {
+                apiSubjects = [
+                    { id: "s1", name: "تشخيص الفم (Oral Diagnosis)", hours: 2 },
+                    { id: "s2", name: "علم الأمراض العام (General Pathology)", hours: 3 },
+                    { id: "s3", name: "الأحياء الدقيقة (Microbiology)", hours: 3 }
+                ];
+            }
+        }
+
+        apiSubjects.forEach((sub, idx) => {
+            let weeklySessions = 0;
+            const matchedClasses = relevantClasses.filter(c => isSubjectMatch(c.subject, sub.name));
+
+            // Check official university catalog defaults
+            const defaults = dentAbsenceSelection ? getJazanUniversityCourseDefaults(sub.name, dentAbsenceSelection.specialty, dentAbsenceSelection.year) : null;
+
+            if (matchedClasses.length > 0) {
+                weeklySessions = matchedClasses.length;
+            } else if (defaults) {
+                weeklySessions = defaults.weeklySessions;
+            } else {
+                let parsedHours = 2;
+                if (typeof sub.hours === 'string') {
+                    const tMatch = sub.hours.match(/(\d+)\s*نظري/);
+                    const pMatch = sub.hours.match(/(\d+)\s*عملي/);
+                    const th = tMatch ? parseInt(tMatch[1]) : 0;
+                    const pr = pMatch ? parseInt(pMatch[1]) : 0;
+                    if (th > 0 || pr > 0) parsedHours = th + pr;
+                    else parsedHours = parseInt(sub.hours) || 2;
+                } else {
+                    parsedHours = parseInt(sub.hours) || 2;
+                }
+                weeklySessions = parsedHours > 0 ? parsedHours : 2;
+            }
+
+            // Detect if yearly course automatically
+            let isYearly = defaults ? defaults.isYearly : (dentAbsenceSelection ? isAutoYearlySubject(sub.name, dentAbsenceSelection.specialty, dentAbsenceSelection.year) : false);
+            let customTotalSessions = defaults ? defaults.totalSessions : null;
+
+            let savedAbsence = 0;
+            if (savedState && savedState.subjects && savedState.subjects[sub.id || idx]) {
+                const s = savedState.subjects[sub.id || idx];
+                if (s.absences !== undefined) savedAbsence = parseInt(s.absences) || 0;
+                if (s.weeklySessions !== undefined) weeklySessions = parseInt(s.weeklySessions) || weeklySessions;
+                if (s.isYearly !== undefined) isYearly = s.isYearly;
+                if (s.customTotalSessions !== undefined && s.customTotalSessions !== null) {
+                    customTotalSessions = parseFloat(s.customTotalSessions) || customTotalSessions;
+                }
+            }
+
+            // Auto-heal legacy stale saved state for official catalog courses (e.g. 311, 313, 322, 331, 351, 321, 341, 352, 353)
+            if (defaults && defaults.totalSessions) {
+                const isLegacyState = !savedState || savedState.version !== 8;
+                const isStaleTotal = isLegacyState || customTotalSessions === 19.34 || customTotalSessions === 17.33 || customTotalSessions === 23.64 || customTotalSessions === 112 || customTotalSessions === 54 || customTotalSessions === 51 || customTotalSessions === 51.55 || customTotalSessions === 44.12 || customTotalSessions === 34 || customTotalSessions === 34.36 || customTotalSessions === null;
+                const isMismatchedYearly = (defaults.isYearly !== undefined && isYearly !== defaults.isYearly);
+                
+                if (isLegacyState || isStaleTotal || isMismatchedYearly) {
+                    customTotalSessions = defaults.totalSessions;
+                    isYearly = defaults.isYearly;
+                    if (defaults.weeklySessions) weeklySessions = defaults.weeklySessions;
+                }
+            }
+
+            // Sync with yearly shared records if applicable
+            const normKey = normAr(sub.name);
+            if (isYearly && yearlySyncData && yearlySyncData[normKey] !== undefined) {
+                savedAbsence = Math.max(savedAbsence, parseInt(yearlySyncData[normKey]) || 0);
+            }
+
+            dentAbsenceSubjects.push({
+                id: sub.id || `sub_${idx}`,
+                name: sub.name || `مادة ${idx + 1}`,
+                weeklySessions: weeklySessions,
+                customTotalSessions: customTotalSessions,
+                absences: savedAbsence,
+                isYearly: isYearly,
+                isCustom: false
+            });
+        });
+
+        if (savedState && Array.isArray(savedState.customSubjects)) {
+            savedState.customSubjects.forEach(cSub => {
+                const defaults = dentAbsenceSelection ? getJazanUniversityCourseDefaults(cSub.name, dentAbsenceSelection.specialty, dentAbsenceSelection.year) : null;
+                let isYearly = cSub.isYearly !== undefined ? cSub.isYearly : (defaults ? defaults.isYearly : (dentAbsenceSelection ? isAutoYearlySubject(cSub.name, dentAbsenceSelection.specialty, dentAbsenceSelection.year) : false));
+                let savedAbsence = parseInt(cSub.absences) || 0;
+                let customTotalSessions = (cSub.customTotalSessions !== undefined && cSub.customTotalSessions !== null) ? parseFloat(cSub.customTotalSessions) : (defaults ? defaults.totalSessions : null);
+
+                const normKey = normAr(cSub.name);
+                if (isYearly && yearlySyncData && yearlySyncData[normKey] !== undefined) {
+                    savedAbsence = Math.max(savedAbsence, parseInt(yearlySyncData[normKey]) || 0);
+                }
+
+                dentAbsenceSubjects.push({
+                    id: cSub.id || `custom_${Date.now()}_${Math.random()}`,
+                    name: cSub.name || 'مادة إضافية',
+                    weeklySessions: parseInt(cSub.weeklySessions) || (defaults ? defaults.weeklySessions : 2),
+                    customTotalSessions: customTotalSessions,
+                    absences: savedAbsence,
+                    isYearly: isYearly,
+                    isCustom: true
+                });
+            });
+        }
+
+        renderAbsenceSubjects();
+    }
+
+    function renderAbsenceSubjects() {
+        const container = document.getElementById('dent-absence-subjects-container');
+        if (!container) return;
+
+        if (dentAbsenceSubjects.length === 0) {
+            container.innerHTML = `
+                <div style="text-align: center; color: #9ca3af; padding: 16px; font-size: 0.82rem;">
+                    لا توجد مواد مسجلة لهذا الفصل حتى الآن.<br>
+                    يمكنك إضافة مادة يدوياً بالضغط على زر "+ إضافة مادة" أعلاه.
+                </div>
+            `;
+            return;
+        }
+
+        let html = '';
+        dentAbsenceSubjects.forEach((sub, idx) => {
+            const subjectWeeks = sub.isYearly ? (dentAbsenceWeeks * 2) : dentAbsenceWeeks;
+            const totalSessions = (sub.customTotalSessions && sub.customTotalSessions > 0) ? sub.customTotalSessions : Math.max(1, (sub.weeklySessions || 1) * subjectWeeks);
+            const absences = Math.max(0, sub.absences || 0);
+            const percentage = ((absences / totalSessions) * 100);
+            const dnThresholdCount = Math.floor(totalSessions * 0.25);
+
+            let statusLabel = 'آمن';
+            let statusClass = 'dent-status-safe';
+            let progressColor = 'rgba(255, 255, 255, 0.28)';
+            let remainingText = '';
+
+            if (percentage >= 25.0) {
+                statusLabel = 'حرمان (DN)';
+                statusClass = 'dent-status-dn';
+                progressColor = '#ef4444';
+                remainingText = `تجاوزت الحد (${dnThresholdCount})`;
+            } else if (percentage >= 20.0) {
+                statusLabel = 'إنذار ثاني';
+                statusClass = 'dent-status-warn2';
+                progressColor = '#f97316';
+                const leftForDn = Math.max(0, dnThresholdCount - absences);
+                remainingText = `متبقي ${leftForDn} قبل الحرمان`;
+            } else if (percentage >= 10.0) {
+                statusLabel = 'إنذار أول';
+                statusClass = 'dent-status-warn1';
+                progressColor = '#fbbf24';
+                const leftForDn = Math.max(0, dnThresholdCount - absences);
+                remainingText = `متبقي ${leftForDn} قبل الحرمان`;
+            } else {
+                statusLabel = 'آمن';
+                statusClass = 'dent-status-safe';
+                progressColor = 'rgba(255, 255, 255, 0.28)';
+                const leftForDn = Math.max(0, dnThresholdCount - absences);
+                remainingText = `متبقي ${leftForDn} قبل الحرمان`;
+            }
+
+            const clampedProgress = Math.min(100, percentage);
+            const safeName = String(sub.name || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[m]));
+
+            const deleteBtn = sub.isCustom ? `<button type="button" onclick="removeAbsenceSubject(${idx})" title="حذف المادة" style="background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.25); color: #fca5a5; cursor: pointer; font-size: 0.85rem; width: 22px; height: 22px; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">×</button>` : '';
+
+            const displayTotal = Number.isInteger(totalSessions) ? totalSessions : Number(totalSessions.toFixed(2));
+
+            html += `
+                <div class="dent-absence-card">
+                    <div class="dent-absence-card-top">
+                        ${sub.isCustom ? `
+                            <input type="text" value="${safeName}" onchange="updateAbsenceSubName(${idx}, this.value)" style="width: 100%; font-size: 0.86rem; padding: 3px 8px; background: #1e1e1e; color: #f8fafc; border: 1px solid rgba(255,255,255,0.18); border-radius: 6px;" placeholder="اسم المادة">
+                        ` : `
+                            <h4 class="dent-absence-sub-name" title="${safeName}">${safeName}</h4>
+                        `}
+                        ${deleteBtn}
+                    </div>
+
+                    <div class="dent-absence-meta-row">
+                        <button type="button" class="dent-absence-type-tag" onclick="toggleSubjectYearly(${idx})" title="انقر للتبديل بين مقرر سنوي ومقرر فصلي">
+                            ${sub.isYearly ? 'مقرر سنوي' : 'مقرر فصلي'}
+                        </button>
+                        
+                        <div class="dent-meta-pill">
+                            <input type="number" min="1" max="15" value="${sub.weeklySessions}" onchange="updateAbsenceWeeklySessions(${idx}, this.value)" class="dent-meta-input" style="width: 20px;">
+                            <span class="dent-meta-label">س/أسبوع</span>
+                        </div>
+
+                        <div class="dent-meta-pill">
+                            <span class="dent-meta-label">الإجمالي:</span>
+                            <input type="number" step="any" min="1" max="500" value="${displayTotal}" onchange="updateAbsenceTotalSessions(${idx}, this.value)" class="dent-meta-input" style="width: 28px;" title="إجمالي ساعات المقرر">
+                        </div>
+
+                        <div class="dent-meta-pill">
+                            <span class="dent-meta-label">الحرمان:</span>
+                            <span class="dent-meta-val">${dnThresholdCount}</span>
+                        </div>
+                    </div>
+
+                    <div class="dent-absence-card-bottom">
+                        <div class="dent-absence-stat-group">
+                            <div class="dent-absence-stat-top">
+                                <span class="dent-absence-stat-ratio">${absences}/${displayTotal} (${percentage.toFixed(2)}%)</span>
+                                <span class="dent-status-badge ${statusClass}">${statusLabel}</span>
+                            </div>
+                            <div class="dent-absence-stat-rem">${remainingText}</div>
+                        </div>
+
+                        <div class="dent-absence-stepper">
+                            <button type="button" class="dent-step-btn" onclick="stepAbsence(${idx}, -1)" title="إنقاص غياب">−</button>
+                            <input type="number" class="dent-step-input" min="0" max="${Math.ceil(totalSessions)}" value="${absences}" onchange="setAbsenceCount(${idx}, this.value)">
+                            <button type="button" class="dent-step-btn" onclick="stepAbsence(${idx}, 1)" title="زيادة غياب">+</button>
+                        </div>
+                    </div>
+
+                    <div class="dent-absence-progress-bg">
+                        <div class="dent-absence-progress-fill" style="width: ${clampedProgress}%; background: ${progressColor};"></div>
+                    </div>
+                </div>
+            `;
+        });
+
+        container.innerHTML = html;
+    }
+
+    function toggleSubjectYearly(idx) {
+        if (!dentAbsenceSubjects[idx]) return;
+        dentAbsenceSubjects[idx].isYearly = !dentAbsenceSubjects[idx].isYearly;
+        const defaults = dentAbsenceSelection ? getJazanUniversityCourseDefaults(dentAbsenceSubjects[idx].name, dentAbsenceSelection.specialty, dentAbsenceSelection.year) : null;
+        if (defaults && defaults.totalSessions && dentAbsenceSubjects[idx].isYearly === defaults.isYearly) {
+            dentAbsenceSubjects[idx].customTotalSessions = defaults.totalSessions;
+            if (defaults.weeklySessions) dentAbsenceSubjects[idx].weeklySessions = defaults.weeklySessions;
+        } else {
+            dentAbsenceSubjects[idx].customTotalSessions = null;
+        }
+        saveAbsenceState();
+        renderAbsenceSubjects();
+    }
+
+    function updateAbsenceTotalSessions(idx, val) {
+        if (!dentAbsenceSubjects[idx]) return;
+        const num = parseFloat(val);
+        dentAbsenceSubjects[idx].customTotalSessions = (num && num > 0) ? num : null;
+        saveAbsenceState();
+        renderAbsenceSubjects();
+    }
+
+    function stepAbsence(idx, delta) {
+        if (!dentAbsenceSubjects[idx]) return;
+        const cur = parseInt(dentAbsenceSubjects[idx].absences) || 0;
+        dentAbsenceSubjects[idx].absences = Math.max(0, cur + delta);
+        saveAbsenceState();
+        renderAbsenceSubjects();
+    }
+
+    function setAbsenceCount(idx, val) {
+        if (!dentAbsenceSubjects[idx]) return;
+        dentAbsenceSubjects[idx].absences = Math.max(0, parseInt(val) || 0);
+        saveAbsenceState();
+        renderAbsenceSubjects();
+    }
+
+    function updateAbsenceWeeklySessions(idx, val) {
+        if (!dentAbsenceSubjects[idx]) return;
+        dentAbsenceSubjects[idx].weeklySessions = Math.max(1, parseInt(val) || 1);
+        dentAbsenceSubjects[idx].customTotalSessions = null;
+        saveAbsenceState();
+        renderAbsenceSubjects();
+    }
+
+    function updateAbsenceSubName(idx, val) {
+        if (!dentAbsenceSubjects[idx]) return;
+        dentAbsenceSubjects[idx].name = val || 'مادة جديدة';
+        saveAbsenceState();
+    }
+
+    function addCustomAbsenceSubject() {
+        const autoYearly = dentAbsenceSelection ? isAutoYearlySubject('مادة إضافية', dentAbsenceSelection.specialty, dentAbsenceSelection.year) : false;
+        dentAbsenceSubjects.push({
+            id: `custom_${Date.now()}`,
+            name: 'مادة إضافية',
+            weeklySessions: 2,
+            customTotalSessions: null,
+            absences: 0,
+            isYearly: autoYearly,
+            isCustom: true
+        });
+        saveAbsenceState();
+        renderAbsenceSubjects();
+    }
+
+    function removeAbsenceSubject(idx) {
+        dentAbsenceSubjects.splice(idx, 1);
+        saveAbsenceState();
+        renderAbsenceSubjects();
+    }
+
+    function saveAbsenceState() {
+        const storageKey = getAbsenceStorageKey();
+        const yearlySyncKey = getYearlySyncStorageKey();
+
+        const state = {
+            version: 8,
+            weeks: dentAbsenceWeeks,
+            subjects: {},
+            customSubjects: []
+        };
+
+        let yearlySyncData = {};
+        try {
+            const rawYearly = localStorage.getItem(yearlySyncKey);
+            if (rawYearly) yearlySyncData = JSON.parse(rawYearly);
+        } catch(e){}
+
+        dentAbsenceSubjects.forEach(sub => {
+            if (sub.isCustom) {
+                state.customSubjects.push(sub);
+            } else {
+                state.subjects[sub.id] = {
+                    absences: sub.absences,
+                    weeklySessions: sub.weeklySessions,
+                    customTotalSessions: sub.customTotalSessions,
+                    isYearly: sub.isYearly
+                };
+            }
+
+            // Sync yearly courses
+            if (sub.isYearly) {
+                const normKey = normAr(sub.name);
+                yearlySyncData[normKey] = sub.absences;
+            }
+        });
+
+        try {
+            localStorage.setItem(storageKey, JSON.stringify(state));
+            localStorage.setItem(yearlySyncKey, JSON.stringify(yearlySyncData));
+        } catch(e){}
+    }
+
+    function calculateQuickAbsence() {
+        const weeklyInput = document.getElementById('quick-weekly-sessions');
+        const weeksInput = document.getElementById('quick-weeks-count');
+        const absenceInput = document.getElementById('quick-current-absence');
+        const resultBox = document.getElementById('quick-calc-result');
+        if (!resultBox) return;
+
+        const weekly = Math.max(1, parseInt(weeklyInput ? weeklyInput.value : 2) || 2);
+        const weeks = Math.max(1, parseInt(weeksInput ? weeksInput.value : 17) || 17);
+        const absences = Math.max(0, parseInt(absenceInput ? absenceInput.value : 0) || 0);
+
+        const total = weekly * weeks;
+        const pct = ((absences / total) * 100);
+        const dn = Math.floor(total * 0.25);
+        const left = Math.max(0, dn - absences);
+
+        resultBox.innerHTML = `
+            الإجمالي: <strong>${total}</strong> حصة (${weekly} أسبوعياً × ${weeks} أسبوع) • حد الحرمان: <strong>${dn}</strong><br>
+            نسبة الغياب: <strong>${pct.toFixed(2)}%</strong> • متبقي: <strong>${left}</strong> غيابات قبل الحرمان
+        `;
+    }
+</script>

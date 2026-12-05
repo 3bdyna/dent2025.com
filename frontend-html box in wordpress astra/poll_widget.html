@@ -1,0 +1,522 @@
+<!-- poll_widget.html -->
+<!-- Dent2025 Inline Academic Poll & Feedback Component -->
+<style>
+  .dent-poll-widget-container {
+    width: 100%;
+    max-width: 100%;
+    margin: 0 0 20px 0;
+    font-family: 'Outfit', 'Noto Kufi Arabic', -apple-system, BlinkMacSystemFont, sans-serif;
+    direction: rtl;
+    box-sizing: border-box;
+    display: none; /* Initially hidden until active poll is loaded and verified */
+  }
+
+  /* Glassmorphic translucent card matching website grid */
+  .dent-poll-widget-card {
+    background: rgba(20, 21, 26, 0.24);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 18px;
+    padding: 20px 24px;
+    color: #f8fafc;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+    position: relative;
+    box-sizing: border-box;
+    transition: opacity 0.3s ease, transform 0.3s ease;
+    overflow: hidden;
+  }
+
+  .dent-poll-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 1rem;
+  }
+
+  .dent-poll-question {
+    font-size: 1.08rem;
+    font-weight: 700;
+    line-height: 1.5;
+    margin: 0;
+    color: #f1f5f9;
+    flex: 1;
+  }
+
+  .dent-poll-dismiss-btn {
+    background: transparent;
+    border: none;
+    color: #64748b;
+    cursor: pointer;
+    padding: 4px;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: color 0.2s, background 0.2s;
+    outline: none !important;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+  .dent-poll-dismiss-btn:hover {
+    color: #e2e8f0;
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  .dent-poll-options {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 1rem;
+  }
+
+  .dent-poll-opt-btn {
+    position: relative;
+    overflow: hidden;
+    background: rgba(255, 255, 255, 0.035);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 12px;
+    padding: 12px 16px;
+    color: #e2e8f0;
+    font-size: 0.92rem;
+    font-family: inherit;
+    cursor: pointer;
+    text-align: right;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    transition: border-color 0.2s, background 0.2s, transform 0.15s;
+    user-select: none;
+    outline: none !important;
+    -webkit-tap-highlight-color: transparent !important;
+  }
+
+  .dent-poll-opt-btn:hover:not(.dent-voted) {
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.18);
+    transform: translateY(-1px);
+  }
+
+  /* Monochrome Progress Bar Fill (Zero Blue Colors) */
+  .dent-poll-progress-fill {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 0%;
+    background: rgba(255, 255, 255, 0.12);
+    border-left: 2px solid rgba(255, 255, 255, 0.45);
+    border-radius: 12px;
+    transition: width 0.65s cubic-bezier(0.16, 1, 0.3, 1);
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  .dent-poll-opt-btn.user-picked .dent-poll-progress-fill {
+    background: rgba(255, 255, 255, 0.22);
+    border-left: 2px solid #ffffff;
+  }
+
+  .dent-poll-opt-content {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .dent-poll-check-icon {
+    width: 14px;
+    height: 14px;
+    opacity: 0;
+    transition: opacity 0.2s, transform 0.2s;
+    transform: scale(0.6);
+    flex-shrink: 0;
+    stroke: #ffffff;
+  }
+
+  .dent-poll-opt-btn.user-picked .dent-poll-check-icon {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  .dent-poll-pct {
+    position: relative;
+    z-index: 2;
+    font-weight: 600;
+    font-size: 0.88rem;
+    color: #e2e8f0;
+    display: none;
+    font-family: 'Outfit', sans-serif;
+  }
+
+  /* Resolved & Peeking States */
+  .dent-poll-options.is-resolved .dent-poll-opt-btn {
+    cursor: default;
+    border-color: rgba(255, 255, 255, 0.06);
+  }
+  .dent-poll-options.is-resolved .dent-poll-pct,
+  .dent-poll-options.is-peeking-results .dent-poll-pct {
+    display: block;
+  }
+  .dent-poll-options.is-resolved .dent-poll-opt-btn.user-picked {
+    border-color: rgba(255, 255, 255, 0.35);
+  }
+  .dent-poll-options.is-resolved .dent-poll-opt-btn.user-picked span.dent-opt-text {
+    color: #ffffff;
+    font-weight: 600;
+  }
+
+  /* Prominent Button for Peeking Results */
+  .dent-poll-peek-btn {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: #f8fafc;
+    font-size: 0.82rem;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    padding: 6px 14px;
+    border-radius: 9px;
+    text-decoration: none !important;
+    outline: none !important;
+    -webkit-tap-highlight-color: transparent !important;
+    transition: all 0.2s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  }
+  .dent-poll-peek-btn:hover {
+    background: rgba(255, 255, 255, 0.16);
+    border-color: rgba(255, 255, 255, 0.35);
+    color: #ffffff;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  }
+
+  .dent-poll-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.78rem;
+    color: #64748b;
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+    padding-top: 0.85rem;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .dent-poll-meta-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+</style>
+
+<div class="dent-poll-widget-container" id="dentPollContainer">
+  <div class="dent-poll-widget-card" id="dentPollCard">
+    <div class="dent-poll-header">
+      <h3 class="dent-poll-question" id="dentPollQuestion">...</h3>
+      <button class="dent-poll-dismiss-btn" onclick="dentDismissCurrentPoll()" title="إخفاء الاستطلاع" aria-label="إخفاء">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+
+    <div class="dent-poll-options" id="dentPollOptionsContainer">
+      <!-- Options injected dynamically by JS -->
+    </div>
+
+    <div class="dent-poll-footer">
+      <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
+        <span class="dent-poll-meta-item">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+            <circle cx="9" cy="7" r="4"></circle>
+            <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+            <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+          </svg>
+          <span id="dentPollTotalCount">0 مصوّت</span>
+        </span>
+        <button type="button" class="dent-poll-peek-btn" id="dentPollPeekBtn" onclick="dentTogglePeekResults()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+            <circle cx="12" cy="12" r="3"></circle>
+          </svg>
+          <span>عرض النتائج بدون تصويت</span>
+        </button>
+      </div>
+      <span class="dent-poll-meta-item">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"></circle>
+          <polyline points="12 6 12 12 16 14"></polyline>
+        </svg>
+        <span id="dentPollExpiryText">مفتوح</span>
+      </span>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  if (window.dentPollWidgetLoaded) return;
+  window.dentPollWidgetLoaded = true;
+
+  const POLL_API_URL = '/polls_api.php';
+  let currentActivePoll = null;
+  let isPeeking = false;
+
+  // Retrieve current student context from localStorage or fallback to dentistry Year 3 Sem 1
+  function getStudentContext() {
+    let spec = 'dentistry', year = 3, sem = 1;
+    try {
+      const saved = localStorage.getItem('dent2025_selection');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed.specialty) spec = parsed.specialty;
+        if (parsed.year !== undefined) year = parsed.year;
+        if (parsed.semester !== undefined) sem = parsed.semester;
+      }
+    } catch (e) {}
+    return { spec, year, sem };
+  }
+
+  // Check if testing gate is active (hidden for regular visitors)
+  function isStealthTestActive() {
+    const urlParams = new URLSearchParams(window.location.search);
+    const hasTestParam = urlParams.has('test_poll') || urlParams.has('preview_poll') || urlParams.has('test');
+    const hasAdminSession = !!sessionStorage.getItem('dent2025_admin_pass');
+    return hasTestParam || hasAdminSession;
+  }
+
+  async function loadActivePoll() {
+    const ctx = getStudentContext();
+    const isTestGate = isStealthTestActive();
+    const adminPass = sessionStorage.getItem('dent2025_admin_pass') || '';
+
+    let url = `${POLL_API_URL}?action=get_active_poll&specialty=${encodeURIComponent(ctx.spec)}&year=${ctx.year}&semester=${ctx.sem}`;
+    if (isTestGate) {
+      url += '&test=1';
+      if (adminPass) url += `&pass=${encodeURIComponent(adminPass)}`;
+    }
+
+    try {
+      const res = await fetch(url);
+      if (!res.ok) return;
+      const json = await res.json();
+      if (!json || !json.success || !json.data) return;
+
+      const poll = json.data;
+
+      // Stealth Safeguard: If poll is in testing mode and current visitor has NO test gate, KEEP HIDDEN!
+      if (poll.status === 'testing' && !isTestGate) {
+        return;
+      }
+
+      // Check if student dismissed this specific poll on this browser
+      if (localStorage.getItem('dent2025_poll_dismissed_' + poll.id)) {
+        return;
+      }
+
+      currentActivePoll = poll;
+      renderPollCard(poll);
+    } catch (err) {
+      console.warn('Poll fetch error:', err);
+    }
+  }
+
+  function renderPollCard(poll) {
+    const container = document.getElementById('dentPollContainer');
+    if (!container) return;
+
+    // Question & Total Count
+    document.getElementById('dentPollQuestion').textContent = poll.question;
+    document.getElementById('dentPollTotalCount').textContent = (poll.total_votes || 0) + ' مصوّت';
+
+    // Expiry Text
+    const expiryEl = document.getElementById('dentPollExpiryText');
+    if (!poll.expires_at || poll.expires_at === 0) {
+      expiryEl.textContent = 'استطلاع مستمر';
+    } else {
+      const diffSec = Math.max(0, poll.expires_at - Math.floor(Date.now() / 1000));
+      const hours = Math.floor(diffSec / 3600);
+      if (hours > 24) {
+        const days = Math.floor(hours / 24);
+        expiryEl.textContent = `ينتهي خلال ${days} يوم`;
+      } else if (hours > 0) {
+        expiryEl.textContent = `ينتهي خلال ${hours} ساعة`;
+      } else {
+        expiryEl.textContent = 'ينتهي قريباً';
+      }
+    }
+
+    // Options Rendering
+    const optionsContainer = document.getElementById('dentPollOptionsContainer');
+    optionsContainer.innerHTML = '';
+
+    const savedLocalChoice = localStorage.getItem('dent2025_poll_vote_' + poll.id);
+    const hasVoted = poll.has_voted || savedLocalChoice !== null;
+    const votedIndex = savedLocalChoice !== null ? parseInt(savedLocalChoice, 10) : -1;
+
+    const peekBtn = document.getElementById('dentPollPeekBtn');
+    if (hasVoted) {
+      optionsContainer.classList.add('is-resolved');
+      if (peekBtn) peekBtn.style.display = 'none';
+    } else {
+      optionsContainer.classList.remove('is-resolved');
+      if (peekBtn) {
+        peekBtn.style.display = 'inline-flex';
+        const span = peekBtn.querySelector('span');
+        if (span) span.textContent = 'عرض النتائج بدون تصويت';
+      }
+    }
+
+    poll.options.forEach((optText, idx) => {
+      const pct = poll.percentages && poll.percentages[idx] !== undefined ? poll.percentages[idx] : 0;
+      const isUserPicked = (votedIndex === idx);
+
+      const btn = document.createElement('div');
+      btn.className = 'dent-poll-opt-btn' + (isUserPicked ? ' user-picked' : '') + (hasVoted ? ' dent-voted' : '');
+      btn.id = `dentPollOpt_${idx}`;
+
+      btn.innerHTML = `
+        <div class="dent-poll-progress-fill" id="dentPollFill_${idx}" style="width: ${hasVoted ? pct : 0}%"></div>
+        <div class="dent-poll-opt-content">
+          <svg class="dent-poll-check-icon" viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="20 6 9 17 4 12"></polyline>
+          </svg>
+          <span class="dent-opt-text">${escapeHtml(optText)}</span>
+        </div>
+        <span class="dent-poll-pct" id="dentPollPct_${idx}">${pct}%</span>
+      `;
+
+      if (!hasVoted) {
+        btn.addEventListener('click', () => handleVoteClick(idx));
+      }
+
+      optionsContainer.appendChild(btn);
+    });
+
+    // Make container visible smoothly
+    container.style.display = 'block';
+  }
+
+  // Toggle results without voting
+  window.dentTogglePeekResults = function() {
+    if (!currentActivePoll) return;
+    const optionsContainer = document.getElementById('dentPollOptionsContainer');
+    const peekBtn = document.getElementById('dentPollPeekBtn');
+    if (!optionsContainer || !peekBtn) return;
+
+    isPeeking = !isPeeking;
+    const btnSpan = peekBtn.querySelector('span');
+
+    if (isPeeking) {
+      optionsContainer.classList.add('is-peeking-results');
+      if (btnSpan) btnSpan.textContent = 'إخفاء النتائج والعودة للتصويت';
+      currentActivePoll.options.forEach((_, idx) => {
+        const pct = currentActivePoll.percentages[idx] || 0;
+        const fill = document.getElementById(`dentPollFill_${idx}`);
+        if (fill) fill.style.width = pct + '%';
+      });
+    } else {
+      optionsContainer.classList.remove('is-peeking-results');
+      if (btnSpan) btnSpan.textContent = 'عرض النتائج بدون تصويت';
+      currentActivePoll.options.forEach((_, idx) => {
+        const fill = document.getElementById(`dentPollFill_${idx}`);
+        if (fill) fill.style.width = '0%';
+      });
+    }
+  };
+
+  async function handleVoteClick(optIdx) {
+    if (!currentActivePoll) return;
+    const pollId = currentActivePoll.id;
+
+    if (localStorage.getItem('dent2025_poll_vote_' + pollId) !== null) return;
+
+    // Immediately resolve UI locally for snappy responsiveness
+    localStorage.setItem('dent2025_poll_vote_' + pollId, optIdx);
+
+    const container = document.getElementById('dentPollOptionsContainer');
+    container.classList.remove('is-peeking-results');
+    container.classList.add('is-resolved');
+
+    const peekBtn = document.getElementById('dentPollPeekBtn');
+    if (peekBtn) peekBtn.style.display = 'none';
+
+    const optBtn = document.getElementById(`dentPollOpt_${optIdx}`);
+    if (optBtn) optBtn.classList.add('user-picked');
+
+    // Post to API
+    try {
+      const res = await fetch(POLL_API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'vote',
+          poll_id: pollId,
+          option_index: optIdx
+        })
+      });
+
+      const json = await res.json();
+      if (json && json.data) {
+        updateResultsUI(json.data, optIdx);
+      }
+    } catch (err) {
+      console.warn('Vote submission error:', err);
+    }
+  }
+
+  function updateResultsUI(poll, userPickedIdx) {
+    currentActivePoll = poll;
+    document.getElementById('dentPollTotalCount').textContent = (poll.total_votes || 0) + ' مصوّت';
+
+    poll.options.forEach((_, idx) => {
+      const pct = poll.percentages[idx] || 0;
+      const fill = document.getElementById(`dentPollFill_${idx}`);
+      const pctLabel = document.getElementById(`dentPollPct_${idx}`);
+      const optBtn = document.getElementById(`dentPollOpt_${idx}`);
+
+      if (fill) fill.style.width = pct + '%';
+      if (pctLabel) pctLabel.textContent = pct + '%';
+      if (optBtn) {
+        optBtn.classList.add('dent-voted');
+        if (idx === userPickedIdx) optBtn.classList.add('user-picked');
+      }
+    });
+  }
+
+  window.dentDismissCurrentPoll = function() {
+    if (!currentActivePoll) return;
+    const container = document.getElementById('dentPollContainer');
+    const card = document.getElementById('dentPollCard');
+    if (!card || !container) return;
+
+    card.style.opacity = '0';
+    card.style.transform = 'translateY(-8px)';
+    setTimeout(() => {
+      container.style.display = 'none';
+      localStorage.setItem('dent2025_poll_dismissed_' + currentActivePoll.id, '1');
+    }, 250);
+  };
+
+  function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str || '';
+    return div.innerHTML;
+  }
+
+  // Load when DOM is ready
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', loadActivePoll);
+  } else {
+    loadActivePoll();
+  }
+})();
+</script>

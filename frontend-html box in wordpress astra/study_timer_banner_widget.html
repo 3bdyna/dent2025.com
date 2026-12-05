@@ -1,0 +1,940 @@
+<!-- Dent2025 Study Timer & Tracker - Banner, Adaptive Fullscreen Popup & Draggable Badge Block -->
+<!-- Zero Ampersand Version to defeat wpautop encoding -->
+
+<style>
+  /* Pure CSS subpage banner suppression - eliminates CLS and layout flashes */
+  body:not(.home):not(.front-page) #dent-timer-banner-trigger,
+  body:not(.home):not(.front-page) .dent-timer-banner-override {
+    display: none !important;
+  }
+
+  /* Banner styles (.gpa-banner.dent-timer-banner-override) loaded sitewide via fonts.css */
+
+
+  /* Live running badge pulse dot (Hidden by default) */
+  .dent-timer-banner-pulse {
+    display: none;
+    width: 8px !important;
+    height: 8px !important;
+    background-color: #22c55e !important;
+    border-radius: 50% !important;
+    box-shadow: 0 0 8px #22c55e !important;
+    animation: dentPulse 1.5s infinite ease-in-out !important;
+  }
+
+  @keyframes dentPulse {
+    0% { opacity: 0.4; transform: scale(0.9); }
+    50% { opacity: 1; transform: scale(1.2); }
+    100% { opacity: 0.4; transform: scale(0.9); }
+  }
+
+  /* --------------------------------------------------
+     2. FULLSCREEN ADAPTIVE POPUP MODAL
+     -------------------------------------------------- */
+  .dent-timer-modal-overlay {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    background: rgba(0, 0, 0, 0.85) !important;
+    backdrop-filter: blur(12px) !important;
+    -webkit-backdrop-filter: blur(12px) !important;
+    z-index: 999999 !important;
+    display: none;
+    justify-content: center !important;
+    align-items: center !important;
+    opacity: 0;
+    transition: opacity 0.25s ease !important;
+    padding: 16px !important;
+    box-sizing: border-box !important;
+    margin: 0 !important;
+    direction: rtl !important;
+  }
+
+  .dent-timer-modal-overlay.active {
+    display: flex !important;
+    opacity: 1 !important;
+  }
+
+  .dent-timer-modal-container {
+    background: var(--dent-bg-modal, #121316) !important;
+    color: var(--dent-text-primary, #f8fafc) !important;
+    font-family: 'Outfit', 'Noto Kufi Arabic', sans-serif !important;
+    padding: 24px !important;
+    border-radius: 20px !important;
+    direction: rtl !important;
+    width: 94% !important;
+    max-width: 860px !important; /* Spacious Widescreen Footprint */
+    max-height: 92vh !important;
+    overflow-y: auto !important;
+    position: relative !important;
+    transform: translateY(20px);
+    transition: transform 0.25s ease !important;
+    box-shadow: var(--dent-shadow-modal, 0 25px 60px rgba(0, 0, 0, 0.85)) !important;
+    border: 1px solid var(--dent-border-hover, rgba(255, 255, 255, 0.16)) !important;
+    box-sizing: border-box !important;
+  }
+
+  .dent-timer-modal-overlay.active .dent-timer-modal-container {
+    transform: translateY(0) !important;
+  }
+
+  /* Inline Flex X Close Button (Square-ish, Never Overlaps!) */
+  .dent-timer-modal-close {
+    position: static !important;
+    background: rgba(255, 255, 255, 0.08) !important;
+    border: 1px solid rgba(255, 255, 255, 0.16) !important;
+    color: #e2e8f0 !important;
+    width: 36px !important;
+    height: 36px !important;
+    border-radius: 10px !important; /* Square-ish */
+    font-size: 1.2rem !important;
+    cursor: pointer !important;
+    display: flex !important;
+    justify-content: center !important;
+    align-items: center !important;
+    transition: all 0.2s ease !important;
+    line-height: 1 !important;
+    flex-shrink: 0 !important;
+    outline: none !important;
+    box-shadow: none !important;
+  }
+
+  .dent-timer-modal-close:hover {
+    background: rgba(239, 68, 68, 0.18) !important;
+    color: #f87171 !important;
+    border-color: rgba(239, 68, 68, 0.35) !important;
+    transform: scale(1.05) !important;
+  }
+
+  /* --------------------------------------------------
+     3. DRAGGABLE FLOATING MINI-BADGE (Always visible site-wide)
+     -------------------------------------------------- */
+  .dent-timer-draggable-badge {
+    position: fixed !important;
+    z-index: 999990 !important;
+    background: rgba(18, 19, 22, 0.95) !important;
+    border: 1px solid rgba(255, 255, 255, 0.20) !important;
+    backdrop-filter: blur(12px) !important;
+    -webkit-backdrop-filter: blur(12px) !important;
+    border-radius: 10px !important;
+    padding: 8px 16px !important;
+    color: #f8fafc !important;
+    font-family: 'Outfit', 'Noto Kufi Arabic', sans-serif !important;
+    font-size: 0.88rem !important;
+    font-weight: 600 !important;
+    display: none !important; /* HIDDEN UNLESS TIMER IS ON */
+    align-items: center !important;
+    gap: 8px !important;
+    cursor: grab !important;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5) !important;
+    direction: rtl !important;
+    user-select: none !important;
+    touch-action: none !important;
+    transition: all 0.25s ease !important;
+  }
+
+  .dent-timer-draggable-badge.active-timer {
+    border-color: rgba(255, 255, 255, 0.35) !important;
+    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.6) !important;
+  }
+
+  .dent-timer-draggable-badge:active {
+    cursor: grabbing !important;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.7) !important;
+    border-color: rgba(255, 255, 255, 0.35) !important;
+  }
+
+  /* --------------------------------------------------
+     4. TIMER INNER WIDGET STYLES & HEADER FLEX LAYOUT
+     -------------------------------------------------- */
+  .dent-study-widget,
+  .dent-study-widget * {
+    box-sizing: border-box !important;
+  }
+
+  :root {
+    --dent-timer-bg: var(--dent-bg-modal, #121316);
+    --dent-timer-surface: var(--dent-bg-button, #1f222a);
+    --dent-timer-border: var(--dent-border-subtle, rgba(255, 255, 255, 0.10));
+    --dent-timer-text-primary: var(--dent-text-primary, #f8fafc);
+    --dent-timer-text-secondary: var(--dent-text-secondary, #cbd5e1);
+    --dent-timer-accent: var(--dent-text-light, #ffffff);
+    --dent-timer-danger: var(--dent-accent-danger, #ef4444);
+    --dent-timer-font: 'Outfit', 'Noto Kufi Arabic', sans-serif;
+  }
+
+  .dent-study-widget {
+    background: var(--dent-timer-bg) !important;
+    border: none !important;
+    border-radius: 18px !important;
+    color: var(--dent-timer-text-primary) !important;
+    font-family: var(--dent-timer-font) !important;
+    direction: rtl !important;
+    width: 100% !important;
+    margin: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+  }
+
+  /* Clean Flex Header: Title right, PIN + Close Button left */
+  .dent-study-header {
+    padding: 16px 20px !important;
+    border-bottom: 1px solid var(--dent-timer-border) !important;
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    background: rgba(255, 255, 255, 0.02) !important;
+    gap: 12px !important;
+  }
+
+  .dent-study-header-title {
+    font-size: 1.15rem !important;
+    font-weight: 700 !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    color: var(--dent-timer-text-primary) !important;
+    white-space: nowrap !important;
+  }
+
+  .dent-study-header-actions {
+    display: flex !important;
+    align-items: center !important;
+    gap: 10px !important;
+    flex-shrink: 0 !important;
+  }
+
+  .dent-study-pin-badge {
+    font-size: 0.85rem !important;
+    color: var(--dent-timer-text-secondary) !important;
+    background: var(--dent-timer-surface) !important;
+    padding: 6px 12px !important;
+    border-radius: 8px !important;
+    border: 1px solid var(--dent-timer-border) !important;
+    cursor: pointer !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    white-space: nowrap !important;
+  }
+
+  /* Clean Mobile Scrollable Tabs (No ugly scrollbars!) */
+  .dent-study-tabs {
+    display: flex !important;
+    padding: 16px !important;
+    background: var(--dent-timer-bg) !important;
+    gap: 10px !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    border-bottom: 1px solid var(--dent-timer-border) !important;
+    scrollbar-width: none !important; /* Firefox */
+    -ms-overflow-style: none !important;  /* IE/Edge */
+  }
+
+  .dent-study-tabs::-webkit-scrollbar {
+    display: none !important; /* Chrome, Safari, Opera */
+  }
+
+  .dent-study-tab {
+    padding: 10px 24px !important;
+    font-size: 0.95rem !important;
+    font-weight: 500 !important;
+    color: var(--dent-timer-text-secondary) !important;
+    background: rgba(255, 255, 255, 0.03) !important;
+    border: 1px solid var(--dent-timer-border) !important;
+    border-radius: 8px !important;
+    cursor: pointer !important;
+    white-space: nowrap !important;
+    font-family: var(--dent-timer-font) !important;
+    outline: none !important;
+    box-shadow: none !important;
+    transition: all 0.2s ease !important;
+    flex-shrink: 0 !important;
+  }
+
+  .dent-study-tab.dent-tab-active {
+    background: rgba(255, 255, 255, 0.12) !important;
+    color: #ffffff !important;
+    border-color: rgba(255, 255, 255, 0.25) !important;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35) !important;
+  }
+
+  /* Direct Explanation Info Bar in Main Popup */
+  .dent-study-pin-info-bar {
+    padding: 8px 16px !important;
+    background: rgba(255, 255, 255, 0.025) !important;
+    border-bottom: 1px solid var(--dent-timer-border) !important;
+    font-size: 0.81rem !important;
+    color: var(--dent-timer-text-secondary) !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 8px !important;
+    text-align: center !important;
+    line-height: 1.5 !important;
+    box-sizing: border-box !important;
+  }
+
+  .dent-study-pin-info-bar svg {
+    flex-shrink: 0 !important;
+    opacity: 0.85 !important;
+  }
+
+  .dent-study-pin-info-bar strong {
+    color: var(--dent-timer-text-primary) !important;
+    font-weight: 600 !important;
+  }
+
+  /* Mode selection pill buttons in manage card (Override Astra/theme blue buttons) */
+  .dent-study-mode-btn {
+    padding: 8px 18px !important;
+    font-size: 0.85rem !important;
+    font-weight: 500 !important;
+    color: var(--dent-timer-text-secondary) !important;
+    background: rgba(255, 255, 255, 0.05) !important;
+    border: 1px solid var(--dent-timer-border) !important;
+    border-radius: 8px !important;
+    cursor: pointer !important;
+    font-family: var(--dent-timer-font) !important;
+    outline: none !important;
+    box-shadow: none !important;
+    transition: all 0.2s ease !important;
+  }
+
+  .dent-study-mode-btn:hover {
+    background: rgba(255, 255, 255, 0.1) !important;
+    color: #ffffff !important;
+  }
+
+  .dent-study-mode-btn.dent-tab-active {
+    background: rgba(255, 255, 255, 0.12) !important;
+    color: #ffffff !important;
+    border-color: rgba(255, 255, 255, 0.25) !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3) !important;
+  }
+
+  .dent-study-content {
+    padding: 28px 24px !important;
+    flex: 1 !important;
+  }
+
+  .dent-study-tab-pane {
+    display: none !important;
+  }
+
+  .dent-study-tab-pane.dent-tab-active {
+    display: block !important;
+  }
+
+  .dent-study-timer-display {
+    text-align: center !important;
+    padding: 24px 0 !important;
+  }
+
+  .dent-current-datetime-pill {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 7px !important;
+    padding: 5px 14px !important;
+    margin-bottom: 14px !important;
+    border-radius: 8px !important;
+    background: rgba(255, 255, 255, 0.04) !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    font-size: 0.84rem !important;
+    color: #94a3b8 !important;
+    font-family: var(--dent-timer-font) !important;
+    font-variant-numeric: tabular-nums !important;
+    user-select: none !important;
+    letter-spacing: 0.2px !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15) !important;
+    transition: border-color 0.2s ease, background 0.2s ease !important;
+  }
+
+  .dent-current-datetime-pill:hover {
+    background: rgba(255, 255, 255, 0.07) !important;
+    border-color: rgba(255, 255, 255, 0.14) !important;
+  }
+
+  .dent-current-datetime-pill .dent-clock-icon {
+    opacity: 0.75 !important;
+    flex-shrink: 0 !important;
+    color: #94a3b8 !important;
+  }
+
+  .dent-current-datetime-pill .dent-datetime-sep {
+    opacity: 0.3 !important;
+    margin: 0 4px !important;
+  }
+
+  .dent-study-clock-time {
+    font-size: clamp(4rem, 12vw, 7.5rem) !important;
+    font-weight: 700 !important;
+    line-height: 1 !important;
+    font-family: monospace, var(--dent-timer-font) !important;
+    color: #ffffff !important;
+    text-shadow: 0 2px 20px rgba(255, 255, 255, 0.1) !important;
+    margin-bottom: 18px !important;
+    letter-spacing: -2px !important;
+  }
+
+  .dent-study-controls {
+    display: flex !important;
+    justify-content: center !important;
+    gap: 16px !important;
+    margin-top: 20px !important;
+  }
+
+  .dent-study-btn {
+    padding: 14px 34px !important;
+    border-radius: 12px !important;
+    font-size: 1.05rem !important;
+    font-weight: 600 !important;
+    font-family: var(--dent-timer-font) !important;
+    border: none !important;
+    cursor: pointer !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 8px !important;
+    min-width: 140px !important;
+    transition: all 0.2s ease !important;
+  }
+
+  .dent-study-btn-primary {
+    background-color: #262626 !important;
+    background: #262626 !important;
+    color: #ffffff !important;
+    border: 1px solid rgba(255, 255, 255, 0.18) !important;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25) !important;
+  }
+
+  .dent-study-btn-primary:hover {
+    background-color: #333333 !important;
+    background: #333333 !important;
+    border-color: rgba(255, 255, 255, 0.3) !important;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.40) !important;
+    transform: translateY(-1px) !important;
+  }
+
+  .dent-study-btn-primary:active {
+    transform: translateY(0) !important;
+    background: #3f3f46 !important;
+  }
+
+  .dent-study-btn-secondary {
+    background: var(--dent-timer-surface) !important;
+    color: var(--dent-timer-text-primary) !important;
+    border: 1px solid var(--dent-timer-border) !important;
+  }
+
+  .dent-study-btn-finish {
+    background: rgba(255, 255, 255, 0.05) !important;
+    color: var(--dent-timer-text-primary) !important;
+    border: 1px solid var(--dent-timer-border) !important;
+  }
+
+  .dent-study-input-group {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 6px !important;
+    margin-bottom: 16px !important;
+  }
+
+  .dent-study-input-group label {
+    font-size: 0.85rem !important;
+    color: var(--dent-timer-text-secondary) !important;
+  }
+
+  .dent-study-input {
+    background: var(--dent-timer-surface) !important;
+    border: 1px solid var(--dent-timer-border) !important;
+    border-radius: 8px !important;
+    padding: 12px 16px !important;
+    color: var(--dent-timer-text-primary) !important;
+    font-family: var(--dent-timer-font) !important;
+    font-size: 1rem !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+    outline: none !important;
+  }
+
+  .dent-study-input[type="date"] {
+    -webkit-appearance: none !important;
+    appearance: none !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    direction: rtl !important;
+    text-align: right !important;
+  }
+
+  .dent-study-grid-2 {
+    display: grid !important;
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 16px !important;
+  }
+
+  .dent-study-stat-card {
+    background: var(--dent-timer-surface) !important;
+    border: 1px solid var(--dent-timer-border) !important;
+    border-radius: 14px !important;
+    padding: 18px !important;
+    text-align: center !important;
+  }
+
+  .dent-study-stat-label {
+    font-size: 0.85rem !important;
+    color: var(--dent-timer-text-secondary) !important;
+    margin-bottom: 6px !important;
+  }
+
+  .dent-study-stat-value {
+    font-size: 1.5rem !important;
+    font-weight: 700 !important;
+    color: var(--dent-timer-text-primary) !important;
+  }
+
+  .dent-study-goal-bar-wrap {
+    margin-top: 24px !important;
+  }
+
+  .dent-study-goal-header {
+    display: flex !important;
+    justify-content: space-between !important;
+    font-size: 0.9rem !important;
+    margin-bottom: 8px !important;
+    color: var(--dent-timer-text-secondary) !important;
+  }
+
+  .dent-study-goal-track {
+    height: 10px !important;
+    background: var(--dent-timer-surface) !important;
+    border-radius: 5px !important;
+    overflow: hidden !important;
+  }
+
+  .dent-study-goal-fill {
+    height: 100% !important;
+    background: var(--dent-timer-accent) !important;
+    width: 0% !important;
+    border-radius: 5px !important;
+  }
+
+  .dent-study-log-item {
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    padding: 12px 0 !important;
+    border-bottom: 1px solid var(--dent-timer-border) !important;
+  }
+
+  .dent-study-log-info {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 4px !important;
+  }
+
+  .dent-study-log-title {
+    font-weight: 500 !important;
+    font-size: 0.95rem !important;
+  }
+
+  .dent-study-log-meta {
+    font-size: 0.8rem !important;
+    color: var(--dent-timer-text-secondary) !important;
+  }
+
+  .dent-study-log-duration {
+    font-weight: 600 !important;
+    font-size: 1rem !important;
+    color: var(--dent-timer-text-primary) !important;
+  }
+
+  .dent-study-delete-btn {
+    background: none !important;
+    border: none !important;
+    color: var(--dent-timer-text-secondary) !important;
+    cursor: pointer !important;
+    padding: 6px !important;
+  }
+
+  /* --------------------------------------------------
+     5. MOBILE RESPONSIVE OPTIMIZATIONS (< 600px)
+     -------------------------------------------------- */
+  @media (max-width: 600px) {
+    .dent-timer-modal-overlay {
+      padding: 10px !important;
+    }
+    
+    .dent-timer-modal-container {
+      padding: 14px 12px !important;
+      border-radius: 16px !important;
+      width: 98% !important;
+    }
+
+    .dent-study-header {
+      padding: 12px 14px !important;
+    }
+
+    .dent-study-header-title {
+      font-size: 1rem !important;
+    }
+
+    .dent-study-pin-badge {
+      padding: 5px 8px !important;
+      font-size: 0.78rem !important;
+    }
+
+    .dent-timer-modal-close {
+      width: 32px !important;
+      height: 32px !important;
+      font-size: 1.1rem !important;
+    }
+
+    .dent-study-content {
+      padding: 20px 14px !important;
+    }
+
+    .dent-current-datetime-pill {
+      font-size: 0.76rem !important;
+      padding: 3px 10px !important;
+      margin-bottom: 10px !important;
+      gap: 5px !important;
+    }
+
+    .dent-study-clock-time {
+      font-size: clamp(2.8rem, 14vw, 4.2rem) !important;
+      margin-bottom: 14px !important;
+    }
+
+    .dent-study-controls {
+      gap: 10px !important;
+    }
+
+    .dent-study-btn {
+      padding: 12px 20px !important;
+      font-size: 0.95rem !important;
+      min-width: 110px !important;
+    }
+
+    .dent-study-tabs {
+      padding: 12px 8px !important;
+      gap: 8px !important;
+      justify-content: flex-start !important;
+    }
+
+    .dent-study-tab {
+      padding: 8px 16px !important;
+      font-size: 0.85rem !important;
+    }
+
+  .dent-manual-grid {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    gap: 14px !important;
+    width: 100% !important;
+    align-items: end !important;
+  }
+
+  @media (max-width: 600px) {
+    .dent-manual-grid {
+      grid-template-columns: 1.1fr 1fr !important;
+      gap: 8px !important;
+    }
+  }
+
+  @media (max-width: 420px) {
+    .dent-study-pin-label-text {
+      display: none !important;
+    }
+  }
+</style>
+
+<!-- 1. HOMEPAGE BANNER (Exact Match to GPA Banner with Left Arrow ←) -->
+<div class="gpa-banner dent-timer-banner-override" id="dent-timer-banner-trigger" onclick="openDentTimerModal()">
+  <div class="gpa-banner-text-timer">
+    <h3>
+      <span id="dent-banner-pulse-homepage" class="dent-timer-banner-pulse"></span>
+      مؤقت المذاكرة والتركيز
+    </h3>
+    <p id="dent-banner-subtitle">تتبع ساعات الدراسة، إحصائيات التركيز، والمزامنة عبر الأجهزة (رمز السجل)</p>
+  </div>
+  <div class="gpa-banner-arrow">&#8592;</div>
+</div>
+
+<!-- 2. FULLSCREEN ADAPTIVE POPUP MODAL -->
+<div class="dent-timer-modal-overlay" id="dent-timer-modal" onclick="closeDentTimerModalOnBgClick(event)">
+  <div class="dent-timer-modal-container">
+
+    <!-- PRESERVED EXISTING TIMER WIDGET CONTENT -->
+    <div class="dent-study-widget" id="dent-study-widget">
+      
+      <!-- FLEX HEADER WITH TITLE, PIN BADGE AND SQUARE-ISH X BUTTON -->
+      <div class="dent-study-header">
+        <div class="dent-study-header-title">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline>
+          </svg>
+          مؤقت المذاكرة
+        </div>
+        
+        <div class="dent-study-header-actions">
+          <div class="dent-study-pin-badge" id="dent-pin-badge" title="إدارة الرمز أو الدخول من جهاز آخر">
+            <span class="dent-study-pin-label-text">رمز السجل:</span> <span id="dent-pin-display">----</span>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"></path></svg>
+          </div>
+          
+          <button type="button" class="dent-timer-modal-close" onclick="closeDentTimerModal()" title="إغلاق النافذة">✕</button>
+        </div>
+      </div>
+
+      <!-- PIN EXPLANATION SUB-BAR (Always visible on the main timer view) -->
+      <div class="dent-study-pin-info-bar" id="dent-study-pin-info-bar">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line>
+        </svg>
+        <span><strong>رمز السجل:</strong> لحفظ ومزامنة ساعات مذاكرتك والوصول إليها من أي جهاز آخر دون الحاجة لحساب. (انقر على الرمز بالأعلى لإدارته).</span>
+      </div>
+
+      <div id="dent-pin-setup-card" style="display:none; padding: 28px 20px; text-align: center;">
+        <div style="font-size: 1.15rem; font-weight: 700; color: var(--dent-timer-text-primary); margin-bottom: 6px;">
+          رمز حفظ ومزامنة سجل المذاكرة
+        </div>
+
+        <div style="background: rgba(255, 255, 255, 0.035); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 12px 16px; margin: 12px auto 18px auto; max-width: 440px; text-align: right; line-height: 1.6; direction: rtl;">
+          <div style="display: flex; align-items: center; gap: 6px; font-weight: 600; color: #f4f4f5; font-size: 0.86rem; margin-bottom: 4px;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+            <span>ما فائدة رمز السجل؟</span>
+          </div>
+          <p style="margin: 0; color: #a1a1aa; font-size: 0.82rem;">
+            رمز السجل (4 أرقام) هو مفتاحك الخاص لحفظ ساعات مذاكرتك، أهدافك اليومية، وإحصائياتك لمزامنتها والوصول إليها من أي جهاز آخر (جوال أو لابتوب) دون الحاجة لإنشاء حساب أو بريد إلكتروني.
+          </p>
+        </div>
+
+        <div style="font-size: 0.88rem; color: var(--dent-timer-text-secondary); margin-bottom: 14px; max-width: 380px; margin-left: auto; margin-right: auto;" id="dent-setup-pin-subtitle">
+          أدخل 4 أرقام لحفظ ومزامنة سجل مذاكرتك:
+        </div>
+        
+        <div style="margin-bottom: 16px;">
+          <input type="text" id="dent-setup-pin-input" maxlength="4" inputmode="numeric" pattern="[0-9]*" placeholder="0000" style="width: 170px; text-align: center; font-size: 1.8rem; letter-spacing: 8px; font-weight: 700; background: var(--dent-timer-surface); border: 1px solid var(--dent-timer-border); border-radius: 12px; color: var(--dent-timer-text-primary); padding: 10px 14px; outline: none; box-shadow: none;" />
+        </div>
+
+        <div id="dent-setup-pin-error" style="color: var(--dent-timer-danger); font-size: 0.85rem; margin-bottom: 14px; display: none;"></div>
+
+        <button id="dent-btn-save-pin" class="dent-study-btn dent-study-btn-primary" style="width: 100%; max-width: 220px; margin: 0 auto 16px auto;">
+          حفظ الرمز
+        </button>
+
+        <div style="font-size: 0.82rem; color: var(--dent-timer-text-secondary);">
+          <button type="button" id="dent-link-sync-existing" style="background: none; border: none; color: var(--dent-timer-text-secondary); text-decoration: underline; cursor: pointer; font-size: 0.82rem; font-family: var(--dent-timer-font);">
+            لديك رمز من 4 أرقام من جهاز آخر؟ اضغط للمزامنة
+          </button>
+        </div>
+      </div>
+
+      <div id="dent-pin-manage-card" style="display:none; padding: 28px 20px; text-align: center; background: rgba(255, 255, 255, 0.02); border-bottom: 1px solid var(--dent-timer-border);">
+        <div style="font-size: 1.05rem; font-weight: 700; color: var(--dent-timer-text-primary); margin-bottom: 6px;">
+          إدارة رمز السجل المكون من 4 أرقام
+        </div>
+        <div style="font-size: 0.85rem; color: var(--dent-timer-text-secondary); margin-bottom: 12px;">
+          الرمز الحالي على هذا الجهاز: <span id="dent-manage-current-pin" style="font-weight:700; color:var(--dent-timer-text-primary); font-size:1.1rem; letter-spacing:2px;">----</span>
+        </div>
+
+        <div style="font-size: 0.8rem; color: #a1a1aa; max-width: 420px; margin: 0 auto 14px auto; line-height: 1.5;">
+          يُستخدم هذا الرمز لحفظ ومزامنة جلسات المذاكرة بين أجهزتك. احتفظ به لتسجيل الدخول به على جهازك الآخر.
+        </div>
+
+        <div style="display: flex; justify-content: center; gap: 8px; margin-bottom: 16px; flex-wrap: wrap;">
+          <button type="button" id="dent-btn-mode-change" class="dent-study-mode-btn dent-tab-active" style="font-size:0.8rem; padding:6px 12px;">تغيير إلى رمز جديد</button>
+          <button type="button" id="dent-btn-mode-ditch" class="dent-study-mode-btn" style="font-size:0.8rem; padding:6px 12px;">التخلي عنه والدخول برمز آخر</button>
+        </div>
+
+        <div style="font-size: 0.85rem; color: var(--dent-timer-text-secondary); margin-bottom: 12px;" id="dent-manage-subtext">
+          أدخل 4 أرقام جديدة لرمزك:
+        </div>
+
+        <div style="margin-bottom: 14px;">
+          <input type="text" id="dent-manage-pin-input" maxlength="4" inputmode="numeric" pattern="[0-9]*" placeholder="0000" style="width: 160px; text-align: center; font-size: 1.7rem; letter-spacing: 8px; font-weight: 700; background: var(--dent-timer-surface); border: 1px solid var(--dent-timer-border); border-radius: 12px; color: var(--dent-timer-text-primary); padding: 8px 12px; outline: none; box-shadow: none;" />
+        </div>
+
+        <div id="dent-manage-pin-error" style="color: var(--dent-timer-danger); font-size: 0.85rem; margin-bottom: 12px; display: none;"></div>
+
+        <div style="display: flex; justify-content: center; gap: 10px;">
+          <button id="dent-btn-confirm-manage" class="dent-study-btn dent-study-btn-primary" style="min-width: 120px; padding: 10px 20px;">تأكيد</button>
+          <button id="dent-btn-cancel-manage" class="dent-study-btn dent-study-btn-secondary" style="min-width: 100px; padding: 10px 20px;">إلغاء</button>
+        </div>
+      </div>
+
+      <div class="dent-study-tabs" id="dent-study-tabs-bar">
+        <button class="dent-study-tab dent-tab-active" data-tab="timer">المؤقت</button>
+        <button class="dent-study-tab" data-tab="history">السجل والإحصائيات</button>
+        <button class="dent-study-tab" data-tab="manual">إضافة يدوية</button>
+      </div>
+
+      <div class="dent-study-content">
+        
+        <div class="dent-study-tab-pane dent-tab-active" id="dent-tab-timer">
+          
+          <div class="dent-study-timer-display">
+            <div class="dent-current-datetime-pill" id="dent-current-datetime-pill" title="الوقت والتاريخ الحالي">
+              <svg class="dent-clock-icon" viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"></circle>
+                <polyline points="12 6 12 12 16 14"></polyline>
+              </svg>
+              <span id="dent-current-datetime-text">--:--</span>
+            </div>
+
+            <div class="dent-study-clock-time" id="dent-clock-digits">00:00:00</div>
+            
+            <div style="max-width: 500px; margin: 0 auto 20px auto;">
+              <input type="text" class="dent-study-input" id="dent-subject-input" placeholder="اسم المادة (اختياري)" style="text-align:center; background: transparent; border:none; border-bottom: 1px solid var(--dent-timer-border); border-radius:0;">
+            </div>
+          </div>
+
+          <div class="dent-study-controls">
+            <button class="dent-study-btn dent-study-btn-primary" id="dent-btn-start" onclick="dentToggleTimer()">بدء</button>
+            <button class="dent-study-btn dent-study-btn-finish" id="dent-btn-finish" onclick="dentFinishTimer()">إنهاء وحفظ</button>
+            <button class="dent-study-btn dent-study-btn-secondary" id="dent-btn-reset" onclick="dentResetTimer()">مسح</button>
+          </div>
+
+          <div class="dent-study-goal-bar-wrap">
+            <div class="dent-study-goal-header">
+              <span>الهدف اليومي: <span id="dent-goal-current">0</span> / <span id="dent-goal-target">2</span> س</span>
+              <span id="dent-goal-pct">0%</span>
+            </div>
+            <div class="dent-study-goal-track">
+              <div class="dent-study-goal-fill" id="dent-goal-fill"></div>
+            </div>
+          </div>
+
+        </div>
+
+        <div class="dent-study-tab-pane" id="dent-tab-history">
+          
+          <div class="dent-study-grid-2" style="margin-bottom: 24px;">
+            <div class="dent-study-stat-card">
+              <div class="dent-study-stat-label">اليوم</div>
+              <div class="dent-study-stat-value" id="dent-stat-today">0 س</div>
+            </div>
+            <div class="dent-study-stat-card">
+              <div class="dent-study-stat-label">الأمس</div>
+              <div class="dent-study-stat-value" id="dent-stat-yesterday">0 س</div>
+            </div>
+            <div class="dent-study-stat-card">
+              <div class="dent-study-stat-label">طوال الوقت</div>
+              <div class="dent-study-stat-value" id="dent-stat-all-time">0 س</div>
+            </div>
+            <div class="dent-study-stat-card">
+              <div class="dent-study-stat-label">سلسلة الأيام</div>
+              <div class="dent-study-stat-value" id="dent-stat-streak" style="color:var(--dent-timer-accent);">0</div>
+            </div>
+          </div>
+
+          <div class="dent-study-input-group" style="max-width: 150px; margin-bottom:20px;">
+            <label>تغيير الهدف اليومي (ساعات)</label>
+            <input type="number" min="0.5" step="0.5" id="dent-setting-goal" class="dent-study-input">
+          </div>
+
+          <div style="font-size: 0.9rem; font-weight: 600; margin-bottom: 12px; border-bottom: 1px solid var(--dent-timer-border); padding-bottom: 8px;">
+            سجل الجلسات
+          </div>
+          
+          <div id="dent-logs-container" style="max-height: 250px; overflow-y: auto;"></div>
+
+        </div>
+
+        <div class="dent-study-tab-pane" id="dent-tab-manual">
+          
+          <div class="dent-study-input-group" style="margin-bottom: 16px;">
+            <label>اسم المادة</label>
+            <input type="text" id="dent-man-subject" class="dent-study-input" placeholder="اسم المادة (اختياري)">
+          </div>
+
+          <div class="dent-manual-grid" style="margin-bottom: 20px;">
+            
+            <div class="dent-study-input-group" style="margin-bottom: 0;">
+              <label>التاريخ</label>
+              <input type="date" id="dent-man-date" class="dent-study-input">
+            </div>
+
+            <div class="dent-study-input-group" style="margin-bottom: 0;">
+              <div style="display: flex; gap: 8px; width: 100%;">
+                <div style="flex: 1; min-width: 0;">
+                  <label style="display: block; font-size: 0.85rem; color: var(--dent-timer-text-secondary); margin-bottom: 6px;">ساعات</label>
+                  <input type="number" min="0" value="1" id="dent-man-hours" class="dent-study-input" style="text-align: center;">
+                </div>
+                <div style="flex: 1; min-width: 0;">
+                  <label style="display: block; font-size: 0.85rem; color: var(--dent-timer-text-secondary); margin-bottom: 6px;">دقائق</label>
+                  <input type="number" min="0" max="59" value="0" id="dent-man-mins" class="dent-study-input" style="text-align: center;">
+                </div>
+              </div>
+            </div>
+
+          </div>
+
+          <button class="dent-study-btn dent-study-btn-secondary" style="width:100%;" id="dent-btn-manual-save">
+            إضافة للسجل
+          </button>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- 3. DRAGGABLE FLOATING MINI-BADGE (Always visible site-wide) -->
+<div class="dent-timer-draggable-badge" id="dent-draggable-badge" title="انقر للفتح، أو اسحب لتغيير مكان الشارة">
+  <span id="dent-banner-pulse-badge" class="dent-timer-banner-pulse"></span>
+  <span id="dent-mini-clock">00:00:00</span>
+  <span id="dent-mini-subject" style="color:#a1a1aa; font-weight:400; font-size:0.8rem; display:none;"></span>
+</div>
+
+<script>
+(function() {
+  var src = '/frontend_components/study_timer.js';
+  var loading = false;
+  var queue = [];
+  function loadTimer(cb) {
+    if (window.dentTimerScriptLoaded) {
+      if (cb) cb();
+      return;
+    }
+    if (cb) queue.push(cb);
+    if (loading) return;
+    loading = true;
+    var s = document.createElement('script');
+    s.src = src;
+    s.onload = function() {
+      loading = false;
+      var q = queue;
+      queue = [];
+      for (var i = 0; i < q.length; i++) {
+        try { q[i](); } catch (e) {}
+      }
+    };
+    document.head.appendChild(s);
+  }
+  window.openDentTimerModal = function() {
+    loadTimer(function() {
+      if (window.dentTimerScriptLoaded && typeof window.openDentTimerModal === 'function') {
+        window.openDentTimerModal();
+      }
+    });
+  };
+  var hasActive = false;
+  try { hasActive = !!localStorage.getItem('dent2025_timer_active_session'); } catch (e) {}
+  if (hasActive) {
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', function() { loadTimer(); }, { once: true });
+    } else {
+      loadTimer();
+    }
+  }
+})();
+</script>

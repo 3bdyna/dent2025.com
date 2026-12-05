@@ -1,0 +1,2298 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+ <meta charset="UTF-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+ <title>Dent2025 - Admin Dashboard</title>
+ <!-- Tailwind CSS -->
+ <script src="https://cdn.tailwindcss.com"></script>
+ <script>
+ tailwind.config = {
+ theme: {
+ extend: {
+ colors: {
+ dark: '#121212',
+ darker: '#0a0a0a',
+ card: '#1e1e1e',
+ primary: '#475569',
+ accent: '#cbd5e1'
+ },
+ fontFamily: {
+ sans: ['Outfit', 'Noto Kufi Arabic', 'sans-serif'],
+ }
+ }
+ }
+ }
+ </script>
+    <!-- Self-Hosted Fonts & Favicon (Zero External Latency) -->
+    <link rel="icon" type="image/webp" href="/logos/dentistry.webp">
+    <link rel="stylesheet" href="/frontend_components/fonts/fonts.css">
+    <style>
+ body { 
+ background-color: #121212; 
+ background-image: radial-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px); 
+ background-size: 20px 20px; 
+ color: #f8fafc; 
+ font-family: 'Outfit', 'Noto Kufi Arabic', sans-serif;
+ -webkit-tap-highlight-color: transparent;
+ }
+ .glass { background: #1e1e1e; backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.08); }
+ .btn { padding: 0.5rem 1rem; border-radius: 0.5rem; transition: all 0.2s; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; min-height: 38px; }
+ .btn-primary { background: #262626; color: #ffffff; border: 1px solid rgba(255, 255, 255, 0.15); box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
+ .btn-primary:hover { background: #383838; border-color: rgba(255, 255, 255, 0.3); }
+ .btn-danger { background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.25); }
+ .btn-danger:hover { background: rgba(239, 68, 68, 0.25); }
+ .btn-secondary { background: rgba(255, 255, 255, 0.05); color: #e2e8f0; border: 1px solid rgba(255, 255, 255, 0.1); }
+ .btn-secondary:hover { background: rgba(255, 255, 255, 0.12); }
+ .input-field { background: #1e1e1e; border: 1px solid rgba(255, 255, 255, 0.1); padding: 0.5rem 0.75rem; border-radius: 0.5rem; color: white; width: 100%; min-height: 40px; }
+ .input-field:focus { outline: none; border-color: rgba(255, 255, 255, 0.3); box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.05); }
+ 
+ /* Ensure font size on mobile is at least 16px to prevent iOS Safari auto-zoom */
+ @media (max-width: 768px) {
+ .input-field, select, input, textarea {
+ font-size: 16px !important;
+ }
+ }
+
+  /* Safe area padding for mobile home indicator */
+  .pb-safe { padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
+
+ /* Custom Scrollbar */
+ .custom-scrollbar::-webkit-scrollbar,
+ ::-webkit-scrollbar { width: 6px; height: 6px; }
+ .custom-scrollbar::-webkit-scrollbar-track,
+ ::-webkit-scrollbar-track { background: transparent; }
+ .custom-scrollbar::-webkit-scrollbar-thumb,
+ ::-webkit-scrollbar-thumb { background: #333; border-radius: 4px; }
+ .custom-scrollbar::-webkit-scrollbar-thumb:hover,
+ ::-webkit-scrollbar-thumb:hover { background: #555; }
+ 
+ /* Mobile horizontal pill scroll without scrollbar */
+ #mobile-pill-bar::-webkit-scrollbar { display: none; }
+ #mobile-pill-bar { -ms-overflow-style: none; scrollbar-width: none; }
+
+ /* Muted admin palette: preserve status meaning without saturated accents. */
+ :root {
+ --muted-lilac: #aaa6b6;
+ --muted-lilac-bg: rgba(142, 136, 158, 0.14);
+ --muted-lilac-border: rgba(142, 136, 158, 0.32);
+ --muted-rose: #c09a9a;
+ --muted-rose-bg: rgba(158, 111, 111, 0.14);
+ --muted-rose-border: rgba(158, 111, 111, 0.32);
+ --muted-sage: #9ab5a6;
+ --muted-sage-bg: rgba(111, 146, 128, 0.14);
+ --muted-sage-border: rgba(111, 146, 128, 0.32);
+ --muted-sand: #b9a987;
+ --muted-sand-bg: rgba(154, 132, 89, 0.14);
+ --muted-sand-border: rgba(154, 132, 89, 0.32);
+ --muted-blue: #9eb1c2;
+ --muted-blue-bg: rgba(113, 135, 158, 0.14);
+ --muted-blue-border: rgba(113, 135, 158, 0.32);
+ }
+
+ /* Color groups are intentionally desaturated while remaining distinguishable. */
+ [class*="text-purple-"], [class*="text-indigo-"], [class*="text-pink-"],
+ [class*="text-violet-"], [class*="text-fuchsia-"] { color: var(--muted-lilac) !important; }
+ [class*="bg-purple-"], [class*="bg-indigo-"], [class*="bg-pink-"],
+ [class*="bg-violet-"], [class*="bg-fuchsia-"] { background-color: var(--muted-lilac-bg) !important; }
+ [class*="border-purple-"], [class*="border-indigo-"], [class*="border-pink-"],
+ [class*="border-violet-"], [class*="border-fuchsia-"] { border-color: var(--muted-lilac-border) !important; }
+
+ [class*="text-red-"], [class*="text-rose-"] { color: var(--muted-rose) !important; }
+ [class*="bg-red-"], [class*="bg-rose-"] { background-color: var(--muted-rose-bg) !important; }
+ [class*="border-red-"], [class*="border-rose-"] { border-color: var(--muted-rose-border) !important; }
+
+ [class*="text-emerald-"], [class*="text-green-"], [class*="text-teal-"] { color: var(--muted-sage) !important; }
+ [class*="bg-emerald-"], [class*="bg-green-"], [class*="bg-teal-"] { background-color: var(--muted-sage-bg) !important; }
+ [class*="border-emerald-"], [class*="border-green-"], [class*="border-teal-"] { border-color: var(--muted-sage-border) !important; }
+
+ [class*="text-amber-"], [class*="text-yellow-"], [class*="text-orange-"] { color: var(--muted-sand) !important; }
+ [class*="bg-amber-"], [class*="bg-yellow-"], [class*="bg-orange-"] { background-color: var(--muted-sand-bg) !important; }
+ [class*="border-amber-"], [class*="border-yellow-"], [class*="border-orange-"] { border-color: var(--muted-sand-border) !important; }
+
+ [class*="text-blue-"], [class*="text-sky-"], [class*="text-cyan-"] { color: var(--muted-blue) !important; }
+ [class*="bg-blue-"], [class*="bg-sky-"], [class*="bg-cyan-"] { background-color: var(--muted-blue-bg) !important; }
+ [class*="border-blue-"], [class*="border-sky-"], [class*="border-cyan-"] { border-color: var(--muted-blue-border) !important; }
+
+ /* Keep hover states in the same restrained palette. */
+ [class*="hover:bg-purple-"]:hover, [class*="hover:bg-indigo-"]:hover,
+ [class*="hover:bg-pink-"]:hover, [class*="hover:bg-violet-"]:hover,
+ [class*="hover:bg-fuchsia-"]:hover { background-color: var(--muted-lilac-bg) !important; }
+ [class*="hover:bg-red-"]:hover, [class*="hover:bg-rose-"]:hover { background-color: var(--muted-rose-bg) !important; }
+ [class*="hover:bg-emerald-"]:hover, [class*="hover:bg-green-"]:hover,
+ [class*="hover:bg-teal-"]:hover { background-color: var(--muted-sage-bg) !important; }
+ [class*="hover:bg-amber-"]:hover, [class*="hover:bg-yellow-"]:hover,
+ [class*="hover:bg-orange-"]:hover { background-color: var(--muted-sand-bg) !important; }
+ [class*="hover:bg-blue-"]:hover, [class*="hover:bg-sky-"]:hover,
+ [class*="hover:bg-cyan-"]:hover { background-color: var(--muted-blue-bg) !important; }
+ [class*="hover:text-red-"]:hover, [class*="hover:text-rose-"]:hover { color: var(--muted-rose) !important; }
+ [class*="hover:text-emerald-"]:hover, [class*="hover:text-green-"]:hover,
+ [class*="hover:text-teal-"]:hover { color: var(--muted-sage) !important; }
+ [class*="hover:text-blue-"]:hover, [class*="hover:text-sky-"]:hover,
+ [class*="hover:text-cyan-"]:hover { color: var(--muted-blue) !important; }
+
+ /* Current-event badges should communicate state without drawing attention. */
+ .animate-pulse { animation: none !important; }
+
+ /* Dent2025 AI Exam Portal - Exact Quiz Bank Player Styles */
+ .dent-quiz-container { max-width: 850px; margin: 20px auto; padding: 0 10px; font-family: 'Outfit', 'Noto Kufi Arabic', sans-serif; color: #e2e8f0; direction: rtl; }
+ .dent-quiz-card { background: #1e1e1e; padding: 20px 18px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.2); border: 1px solid rgba(255, 255, 255, 0.1); margin-bottom: 20px; overflow: hidden; box-sizing: border-box; }
+ .dent-quiz-header { text-align: center; margin-bottom: 14px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); padding-bottom: 10px; font-weight: 700; font-size: 1.25rem; background: linear-gradient(90deg, #e2e8f0, #94a3b8); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+ .dent-player-area { display: block; }
+ .dent-player-controls { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
+ .dent-player-controls button { flex: 1; min-width: 140px; padding: 9px 12px; font-size: 0.85rem; }
+ .dent-player-modes-row { display: flex; gap: 10px; margin-bottom: 18px; text-align: right; }
+ .dent-quiz-label { display: block; font-weight: 500; margin-bottom: 5px; color: #9ca3af; font-size: 0.82rem; }
+ .dent-quiz-input { width: 100% !important; height: 38px !important; min-height: 38px !important; max-height: none !important; padding: 0 12px !important; line-height: 36px !important; background: #121212 !important; border: 1px solid rgba(255, 255, 255, 0.12) !important; border-radius: 8px !important; box-sizing: border-box !important; color: #fff !important; transition: all 0.2s !important; font-family: inherit !important; font-size: 0.88rem !important; vertical-align: middle !important; margin: 0 !important; }
+ select.dent-quiz-input { appearance: none !important; -webkit-appearance: none !important; -moz-appearance: none !important; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%239ca3af' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E") !important; background-repeat: no-repeat !important; background-position: left 14px center !important; background-size: 14px 14px !important; padding-top: 0 !important; padding-bottom: 0 !important; padding-left: 36px !important; padding-right: 12px !important; height: 38px !important; line-height: 36px !important; cursor: pointer !important; }
+ select.dent-quiz-input option { background-color: #18181b !important; color: #f8fafc !important; padding: 8px !important; }
+ .dent-quiz-btn { width: 100%; height: 40px; padding: 0 14px; background: #27272a; color: #f8fafc; border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 8px; font-size: 0.9rem; font-weight: 600; font-family: inherit; cursor: pointer; transition: all 0.2s; margin-top: 8px; display: flex; align-items: center; justify-content: center; }
+ .dent-quiz-btn:hover { background: #3f3f46; border-color: rgba(255, 255, 255, 0.25); }
+ .dent-quiz-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+ .dent-btn-secondary { background: rgba(255, 255, 255, 0.05); color: #cbd5e1; border: 1px solid rgba(255, 255, 255, 0.1); height: auto; padding: 6px 10px; }
+ .dent-btn-secondary:hover { background: rgba(255, 255, 255, 0.1); color: #ffffff; }
+ .dent-q-block { background: rgba(0, 0, 0, 0.2); padding: 16px; border-radius: 8px; margin-bottom: 14px; border: 1px solid rgba(255,255,255,0.06); }
+ .dent-q-text { font-size: 0.96rem; font-weight: 600; margin-bottom: 12px; color: #f8fafc; line-height: 1.55; }
+ .dent-q-badge-row { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+ .dent-q-tag { font-size: 0.74rem; padding: 2px 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.05); color: #94a3b8; border: 1px solid rgba(255, 255, 255, 0.06); }
+ .dent-q-converted-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); color: #94a3b8; font-size: 0.72rem; font-weight: 500; border-radius: 4px; }
+ .dent-opt-list { display: flex; flex-direction: column; gap: 8px; }
+ .dent-opt-item { display: flex; align-items: center; padding: 9px 12px; background: #121212; border: 1px solid rgba(255,255,255,0.06); border-radius: 6px; cursor: pointer; transition: 0.2s; font-size: 0.88rem; color: #cbd5e1; }
+ .dent-opt-item:hover { background: rgba(255, 255, 255, 0.04); border-color: rgba(255, 255, 255, 0.15); }
+ .dent-opt-item input[type="radio"] { margin-left: 10px; width: 14px; height: 14px; accent-color: #94a3b8; cursor: pointer; } 
+ .dent-opt-item .dent-opt-letter { display: inline-block; flex: 0 0 auto; margin-left: 6px; color: #f8fafc; font-weight: 600; direction: ltr; unicode-bidi: isolate; white-space: nowrap; }
+ .dent-opt-item .dent-opt-text { flex: 1 1 auto; min-width: 0; text-align: right; }
+ .dent-q-block[data-language="en"] { direction: ltr; }
+ .dent-q-block[data-language="en"] .dent-q-text { direction: ltr; text-align: left; }
+ .dent-q-block[data-language="en"] .dent-opt-item { direction: ltr; }
+ .dent-q-block[data-language="en"] .dent-opt-item input[type="radio"] { margin-left: 0; margin-right: 10px; }
+ .dent-q-block[data-language="en"] .dent-opt-letter { margin-left: 0; margin-right: 6px; }
+ .dent-q-block[data-language="en"] .dent-opt-text { direction: ltr; text-align: left; }
+ .dent-q-block[data-language="en"] .dent-explanation-box { direction: ltr; text-align: left; }
+ .dent-q-block[data-language="ar"] { direction: rtl; }
+ .dent-q-block[data-language="ar"] .dent-q-text,
+ .dent-q-block[data-language="ar"] .dent-opt-text { direction: rtl; text-align: right; }
+ .dent-q-block[data-language="ar"] .dent-explanation-box { direction: rtl; text-align: right; }
+ .dent-opt-item.selected { border-color: rgba(255, 255, 255, 0.3); background: rgba(255, 255, 255, 0.06); color: #fff; }
+ .dent-opt-item.correct { border-color: rgba(34, 197, 94, 0.35) !important; background: rgba(34, 197, 94, 0.04) !important; color: #a7f3d0 !important; font-weight: 500; }
+ .dent-opt-item.wrong { border-color: rgba(239, 68, 68, 0.3) !important; background: rgba(239, 68, 68, 0.03) !important; color: #fca5a5 !important; }
+ .dent-explanation-box { display: none; margin-top: 10px; background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 6px; padding: 10px; font-size: 0.82rem; color: #cbd5e1; line-height: 1.5; }
+ .dent-explanation-box ol, .dent-explanation-box ul { margin-left: 20px; margin-top: 4px; }
+ .dent-ans-toggle { background: transparent; border: 1px solid rgba(255, 255, 255, 0.12); color: #94a3b8; font-size: 0.78rem; font-weight: 500; padding: 4px 10px; border-radius: 6px; cursor: pointer; transition: all 0.2s ease; display: inline-flex; align-items: center; gap: 5px; font-family: inherit; margin-top: 10px; }
+ .dent-ans-toggle:hover { color: #f8fafc; border-color: rgba(255, 255, 255, 0.25); background: rgba(255, 255, 255, 0.04); }
+ .dent-ans-toggle.active { color: #e2e8f0; background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.2); }
+ .dent-info-body { font-size: 0.86rem; color: #cbd5e1; line-height: 1.6; margin-top: 8px; direction: ltr; text-align: left; }
+ .dent-score-board { text-align: center; font-size: 1.05rem; font-weight: 600; color: #f8fafc; margin-bottom: 18px; display: none; padding: 14px; background: rgba(255, 255, 255, 0.02); border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.06); }
+ .dent-nav-bar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; padding: 8px; background: rgba(0, 0, 0, 0.2); border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.06); justify-content: center; align-items: center; }
+ .dent-nav-pill { width: 11px; height: 11px; min-width: 11px; padding: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.15); cursor: pointer; transition: all 0.2s; position: relative; }
+ .dent-nav-pill:hover { background: rgba(255, 255, 255, 0.3); border-color: rgba(255, 255, 255, 0.35); }
+ .dent-nav-pill.answered { background: #475569 !important; border-color: #64748b !important; }
+ .dent-nav-pill.correct { background: rgba(34, 197, 94, 0.4) !important; border-color: rgba(34, 197, 94, 0.5) !important; }
+ .dent-nav-pill.wrong { background: rgba(239, 68, 68, 0.4) !important; border-color: rgba(239, 68, 68, 0.5) !important; }
+ .dent-nav-pill.active-focused { background: #f8fafc !important; border-color: #ffffff !important; box-shadow: 0 0 6px rgba(255, 255, 255, 0.5); transform: scale(1.25); }
+ .dent-nav-pill.is-card-pill { border-radius: 2px; }
+ .dent-q-header-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+ </style>
+</head>
+<body class="min-h-screen md:h-screen flex flex-col md:flex-row md:overflow-hidden bg-dark text-slate-100 font-sans">
+
+ <!-- Login Overlay -->
+ <div id="login-overlay" class="fixed inset-0 z-50 flex items-center justify-center bg-darker bg-opacity-95 backdrop-blur-md p-4">
+ <div class="glass p-6 sm:p-8 rounded-2xl w-full max-w-md text-center shadow-2xl border border-white/10">
+ <h2 class="text-xl sm:text-2xl font-bold mb-6 text-white">تسجيل دخول الإدارة</h2>
+ <input type="password" id="admin-password" class="input-field mb-4 text-center text-lg sm:text-xl tracking-widest" placeholder="كلمة المرور" onkeydown="if(event.key==='Enter') AdminApp.login()">
+ <button id="login-btn" onclick="AdminApp.login()" class="btn btn-primary w-full py-3 text-base sm:text-lg cursor-pointer">دخول</button>
+ <p id="login-error" class="text-red-400 font-semibold text-xs sm:text-sm mt-4 hidden">كلمة المرور غير صحيحة</p>
+ </div>
+ </div>
+
+ <!-- Immediate pre-check to prevent overlay flash if already authenticated -->
+ <script>
+ (function() {
+   try {
+     var savedPass = localStorage.getItem('dent2025_admin_pass') || sessionStorage.getItem('dent2025_admin_pass');
+     if (savedPass) {
+       var overlay = document.getElementById('login-overlay');
+       if (overlay) overlay.classList.add('hidden');
+     }
+   } catch(e) {}
+ })();
+ </script>
+
+ <!-- Inline fallback: guarantees login works even if admin_app.js fails to load -->
+ <script>
+ (function() {
+ function fallbackLogin() {
+ var passInput = document.getElementById('admin-password');
+ var pass = passInput ? passInput.value.trim() : '';
+ if (!pass) {
+ var err = document.getElementById('login-error');
+ if (err) { err.innerText = 'يرجى إدخال كلمة المرور أولاً'; err.classList.remove('hidden'); }
+ return;
+ }
+ if (window.AdminApp && typeof window.AdminApp.login === 'function') {
+ window.AdminApp.login();
+ return;
+ }
+ var btn = document.getElementById('login-btn');
+ if (btn) { btn.innerText = 'جاري التحقق...'; btn.disabled = true; }
+ var base = window.location.origin;
+ fetch(base + '/dent2025_api.php?action=check_auth', {
+ method: 'POST',
+ headers: { 'Content-Type': 'application/json' },
+ body: JSON.stringify({ password: pass })
+ })
+ .then(function(r) { return r.json(); })
+ .then(function(res) {
+ if (btn) { btn.innerText = 'دخول'; btn.disabled = false; }
+ if (res.success && res.data) {
+ try {
+   localStorage.setItem('dent2025_admin_pass', pass);
+   localStorage.setItem('dent2025_permissions', JSON.stringify(res.data.permissions || {}));
+   localStorage.setItem('dent2025_passkey_info', JSON.stringify(res.data));
+ } catch(e) {}
+ sessionStorage.setItem('dent2025_admin_pass', pass);
+ sessionStorage.setItem('dent2025_permissions', JSON.stringify(res.data.permissions || {}));
+ sessionStorage.setItem('dent2025_passkey_info', JSON.stringify(res.data));
+ var overlay = document.getElementById('login-overlay');
+ if (overlay) overlay.classList.add('hidden');
+ if (window.AdminApp) {
+ window.AdminApp.pass = pass;
+ window.AdminApp.passkeyInfo = res.data;
+ window.AdminApp.permissions = res.data.permissions || {};
+ window.AdminApp.applyPermissionsUI();
+ window.AdminApp.showMain();
+ }
+ } else {
+ var err = document.getElementById('login-error');
+ if (err) { err.innerText = res.message || 'كلمة المرور غير صحيحة'; err.classList.remove('hidden'); }
+ }
+ })
+ .catch(function(e) {
+ if (btn) { btn.innerText = 'دخول'; btn.disabled = false; }
+ var err = document.getElementById('login-error');
+ if (err) { err.innerText = 'خطأ في الاتصال: ' + (e.message || 'Network Error'); err.classList.remove('hidden'); }
+ });
+ }
+
+ document.addEventListener('DOMContentLoaded', function() {
+ var btn = document.getElementById('login-btn');
+ if (btn) {
+ btn.onclick = fallbackLogin;
+ btn.style.cursor = 'pointer';
+ btn.style.pointerEvents = 'auto';
+ }
+ var inp = document.getElementById('admin-password');
+ if (inp) {
+ inp.onkeydown = function(e) { if (e.key === 'Enter') fallbackLogin(); };
+ inp.style.pointerEvents = 'auto';
+ }
+ var overlay = document.getElementById('login-overlay');
+ var savedPass = null;
+ try { savedPass = localStorage.getItem('dent2025_admin_pass') || sessionStorage.getItem('dent2025_admin_pass'); } catch(e) {}
+ if (overlay) {
+ overlay.style.pointerEvents = 'auto';
+ overlay.style.zIndex = '9999';
+ if (savedPass) {
+   overlay.classList.add('hidden');
+ }
+ }
+ });
+ })();
+ </script>
+
+  <!-- Mobile Header -->
+  <header class="sticky top-0 z-30 flex md:hidden items-center justify-between px-3.5 py-2 glass border-b border-white/10 shrink-0 shadow-lg">
+    <div class="flex items-center gap-2 min-w-0">
+      <button id="mobile-menu-btn" onclick="AdminApp.toggleMobileDrawer()" class="p-2 rounded-lg bg-white/5 border border-white/10 text-white hover:bg-white/10 active:scale-95 transition" aria-label="القائمة">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
+        </svg>
+      </button>
+      
+      <!-- Compact Mobile Track Picker Pill -->
+      <button type="button" onclick="AdminApp.openMobileTrackSheet()" id="mobile-header-track-btn" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/5 border border-white/10 hover:bg-white/10 text-xs text-gray-200 transition truncate max-w-[190px]" title="تغيير المسار والترم">
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0"></span>
+        <span id="mobile-header-track-text" class="truncate font-medium">طب الأسنان - س3 - ت1</span>
+        <svg class="w-3 h-3 text-gray-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+        </svg>
+      </button>
+    </div>
+
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button type="button" id="portal-mode-mobile-toggle" onclick="AdminApp.togglePortalModeFromTop()" class="px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/15 border border-white/20 text-gray-200 text-xs font-medium transition flex items-center gap-1.5 select-none" title="تغيير وضع تعدد التخصصات للموقع" aria-label="تغيير وضع تعدد التخصصات للموقع">
+        <span id="portal-mode-mobile-dot" class="w-2 h-2 rounded-full bg-gray-400 shrink-0"></span>
+        <span id="portal-mode-mobile-label" class="whitespace-nowrap font-medium text-[11px]">جاري التحميل</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Mobile Track Sheet Modal (Bottom Sheet on Phones) -->
+  <div id="mobile-track-sheet" class="hidden fixed inset-0 z-50 flex flex-col justify-end bg-black/75 backdrop-blur-sm transition-opacity duration-300 md:hidden">
+    <div class="bg-[#181818] border-t border-white/15 rounded-t-2xl p-4 space-y-3 shadow-2xl pb-safe">
+      <div class="w-10 h-1 rounded-full bg-white/20 mx-auto mb-1"></div>
+      <div class="flex items-center justify-between pb-2 border-b border-white/10 text-xs font-semibold text-gray-200">
+        <span>تحديد المسار والترم النشط</span>
+        <button type="button" onclick="AdminApp.closeMobileTrackSheet()" class="text-gray-400 hover:text-white text-lg leading-none p-1">&times;</button>
+      </div>
+
+      <div class="space-y-2.5 text-xs">
+        <div>
+          <label class="block text-[11px] text-gray-400 mb-1">التخصص</label>
+          <select id="mobile-sheet-spec" class="input-field text-xs py-1.5 px-2.5" onchange="AdminApp.onMobileTrackSheetSpecChange()">
+            <option value="dentistry">طب الأسنان</option>
+            <option value="medicine">الطب البشري</option>
+            <option value="pre-med">السنة التحضيرية</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[11px] text-gray-400 mb-1">السنة</label>
+            <select id="mobile-sheet-year" class="input-field text-xs py-1.5 px-2.5"></select>
+          </div>
+          <div>
+            <label class="block text-[11px] text-gray-400 mb-1">الترم</label>
+            <select id="mobile-sheet-sem" class="input-field text-xs py-1.5 px-2.5">
+              <option value="1">الترم 1</option>
+              <option value="2">الترم 2</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between pt-2 border-t border-white/10 gap-2">
+          <button type="button" onclick="AdminApp.toggleFocusMode(); AdminApp.closeMobileTrackSheet();" class="btn btn-secondary text-xs py-1 px-3">
+            <span id="mobile-sheet-toggle-text">عرض شامل (الكل)</span>
+          </button>
+          <div class="flex gap-2">
+            <button type="button" onclick="AdminApp.closeMobileTrackSheet()" class="btn btn-secondary text-xs py-1.5 px-3">إلغاء</button>
+            <button type="button" onclick="AdminApp.applyMobileTrackSheet()" class="btn btn-primary text-xs py-1.5 px-4 font-semibold">تطبيق</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile Horizontal Tab Pills Bar (Hidden on mobile; navigation is via Bottom Nav Bar) -->
+  <div class="hidden md:hidden overflow-x-auto bg-darker/95 backdrop-blur-md border-b border-white/10 px-2.5 py-2 gap-1.5 shrink-0 select-none shadow-md" id="mobile-pill-bar">
+    <button onclick="AdminApp.switchTab('subjects')" class="pill-tab-btn whitespace-nowrap text-xs px-3 py-1.5 rounded-full bg-white/10 text-white font-medium border border-white/10" data-tab="subjects">المواد والروابط</button>
+    <button onclick="AdminApp.switchTab('classes')" class="pill-tab-btn whitespace-nowrap text-xs px-3 py-1.5 rounded-full bg-white/5 text-gray-400 hover:text-white border border-white/5" data-tab="classes">الجداول</button>
+    <button onclick="AdminApp.switchTab('events')" class="pill-tab-btn whitespace-nowrap text-xs px-3 py-1.5 rounded-full bg-white/5 text-gray-400 hover:text-white border border-white/5" data-tab="events">التقويم</button>
+    <button onclick="AdminApp.switchTab('announcements')" class="pill-tab-btn whitespace-nowrap text-xs px-3 py-1.5 rounded-full bg-white/5 text-gray-400 hover:text-white border border-white/5" data-tab="announcements">الإعلانات</button>
+    <button onclick="AdminApp.switchTab('quizzes')" class="pill-tab-btn whitespace-nowrap text-xs px-3 py-1.5 rounded-full bg-white/5 text-gray-400 hover:text-white border border-white/5" data-tab="quizzes">بنك الاختبارات</button>
+    <button onclick="AdminApp.switchTab('cache')" class="pill-tab-btn whitespace-nowrap text-xs px-3 py-1.5 rounded-full bg-white/5 text-gray-400 hover:text-white border border-white/5" data-tab="cache">الكاش</button>
+    <button onclick="AdminApp.switchTab('gemini')" class="pill-tab-btn whitespace-nowrap text-xs px-3 py-1.5 rounded-full bg-white/5 text-gray-400 hover:text-white border border-white/5" data-tab="gemini">المعالجة الذكية</button>
+    <button onclick="AdminApp.switchTab('passwords')" class="pill-tab-btn whitespace-nowrap text-xs px-3 py-1.5 rounded-full bg-white/5 text-gray-400 hover:text-white border border-white/5" data-tab="passwords">الصلاحيات</button>
+    <button onclick="AdminApp.switchTab('history')" class="pill-tab-btn whitespace-nowrap text-xs px-3 py-1.5 rounded-full bg-white/5 text-gray-400 hover:text-white border border-white/5" data-tab="history">سجل التغييرات</button>
+    <button onclick="AdminApp.switchTab('backups')" class="pill-tab-btn whitespace-nowrap text-xs px-3 py-1.5 rounded-full bg-white/5 text-gray-400 hover:text-white border border-white/5" data-tab="backups">النسخ الاحتياطي</button>
+    <button onclick="AdminApp.switchTab('analytics')" class="pill-tab-btn whitespace-nowrap text-xs px-3 py-1.5 rounded-full bg-white/5 text-gray-400 hover:text-white border border-white/5" data-tab="analytics">تحليلات الزوار</button>
+  </div>
+
+ <!-- Mobile Drawer Overlay -->
+ <div id="mobile-drawer-overlay" onclick="AdminApp.closeMobileDrawer()" class="fixed inset-0 z-40 bg-black/70 backdrop-blur-sm hidden md:hidden transition-opacity duration-300 opacity-0"></div>
+
+ <!-- Mobile Navigation Drawer -->
+ <div id="mobile-drawer" class="fixed inset-y-0 right-0 z-50 w-72 max-w-[85vw] bg-[#161616] border-l border-white/10 flex flex-col justify-between transform translate-x-full md:hidden transition-transform duration-300 ease-in-out shadow-2xl">
+ <div class="overflow-y-auto custom-scrollbar flex-1">
+ <div class="p-5 border-b border-white/10 flex items-center justify-between">
+ <div>
+ <h2 class="text-xl font-bold text-white tracking-wide">Dent2025 Admin</h2>
+ <p class="text-xs text-gray-400 mt-0.5">لوحة التحكم والإدارة الأكاديمية</p>
+ </div>
+ <button onclick="AdminApp.closeMobileDrawer()" class="p-2 rounded-lg text-gray-400 hover:text-white hover:bg-white/10" aria-label="إغلاق">
+ <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+ <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+ </svg>
+ </button>
+ </div>
+ <div class="px-4 pt-3 pb-1 text-[11px] font-bold text-gray-400 uppercase tracking-wider">الأقسام الأكاديمية</div>
+ <nav class="px-3 space-y-1" id="mobile-sidebar-nav">
+ <button onclick="AdminApp.switchTab('subjects')" class="mobile-tab-btn w-full text-right p-3 rounded-xl transition flex items-center gap-3 bg-white/10 text-white font-semibold" data-tab="subjects">
+ المواد والروابط
+ </button>
+ <button onclick="AdminApp.switchTab('classes')" class="mobile-tab-btn w-full text-right p-3 rounded-xl transition flex items-center gap-3 text-gray-400 hover:bg-white/5" data-tab="classes">
+ الجداول الدراسية
+ </button>
+ <button onclick="AdminApp.switchTab('events')" class="mobile-tab-btn w-full text-right p-3 rounded-xl transition flex items-center gap-3 text-gray-400 hover:bg-white/5" data-tab="events">
+ التقويم والأحداث
+ </button>
+ <button onclick="AdminApp.switchTab('announcements')" class="mobile-tab-btn w-full text-right p-3 rounded-xl transition flex items-center gap-3 text-gray-400 hover:bg-white/5" data-tab="announcements">
+ الإعلانات
+ </button>
+ <button onclick="AdminApp.switchTab('quizzes')" class="mobile-tab-btn w-full text-right p-3 rounded-xl transition flex items-center gap-3 text-gray-400 hover:bg-white/5" data-tab="quizzes">
+ بنك الاختبارات الذكية
+ </button>
+ 
+ <div class="pt-4 px-1 pb-1 text-[11px] font-bold text-gray-400 uppercase tracking-wider">النظام والأدوات</div>
+ <button onclick="AdminApp.switchTab('cache')" class="mobile-tab-btn w-full text-right p-3 rounded-xl transition flex items-center gap-3 text-gray-400 hover:bg-white/5" data-tab="cache">
+ ذاكرة الكاش والتجهيز
+ </button>
+ <button onclick="AdminApp.switchTab('gemini')" class="mobile-tab-btn w-full text-right p-3 rounded-xl transition flex items-center gap-3 text-gray-400 hover:bg-white/5" data-tab="gemini">
+ مراقبة مفاتيح المعالجة الذكية
+ </button>
+ <button onclick="AdminApp.switchTab('passwords')" class="mobile-tab-btn w-full text-right p-3 rounded-xl transition flex items-center gap-3 text-gray-400 hover:bg-white/5" data-tab="passwords">
+ كلمات المرور والصلاحيات
+ </button>
+ <button onclick="AdminApp.switchTab('history')" class="mobile-tab-btn w-full text-right p-3 rounded-xl transition flex items-center gap-3 text-gray-400 hover:bg-white/5" data-tab="history">
+ سجل التغييرات والاستعادة
+ </button>
+ <button onclick="AdminApp.switchTab('backups')" class="mobile-tab-btn w-full text-right p-3 rounded-xl transition flex items-center gap-3 text-gray-400 hover:bg-white/5" data-tab="backups">
+ النسخ الاحتياطي
+ </button>
+ <button onclick="AdminApp.switchTab('analytics')" class="mobile-tab-btn w-full text-right p-3 rounded-xl transition flex items-center gap-3 text-gray-400 hover:bg-white/5" data-tab="analytics">
+ تحليلات الحضور والزوار
+ </button>
+ </nav>
+ </div>
+ <div class="p-4 border-t border-white/10 shrink-0">
+ <button onclick="AdminApp.logout()" class="btn btn-danger w-full py-2.5 flex items-center justify-center gap-2">
+ تسجيل الخروج
+ </button>
+ </div>
+ </div>
+
+ <!-- Desktop Sidebar -->
+ <aside class="w-64 flex-shrink-0 glass border-l border-white/5 flex flex-col justify-between hidden md:flex z-10">
+ <div class="overflow-y-auto custom-scrollbar flex-1">
+ <div class="p-6 border-b border-white/5">
+ <h1 class="text-2xl font-bold text-white tracking-wide">Dent2025 Admin</h1>
+ </div>
+ <nav class="p-4 space-y-2" id="sidebar-nav">
+ <button onclick="AdminApp.switchTab('subjects')" class="tab-btn w-full text-right p-3 rounded-xl transition flex items-center gap-3 bg-white/5 text-white font-semibold" data-tab="subjects">
+ المواد والروابط
+ </button>
+ <button onclick="AdminApp.switchTab('classes')" class="tab-btn w-full text-right p-3 rounded-xl transition flex items-center gap-3 text-gray-400 hover:bg-white/5" data-tab="classes">
+ الجداول الدراسية
+ </button>
+ <button onclick="AdminApp.switchTab('events')" class="tab-btn w-full text-right p-3 rounded-xl transition flex items-center gap-3 text-gray-400 hover:bg-white/5" data-tab="events">
+ التقويم والأحداث
+ </button>
+ <button onclick="AdminApp.switchTab('announcements')" class="tab-btn w-full text-right p-3 rounded-xl transition flex items-center gap-3 text-gray-400 hover:bg-white/5" data-tab="announcements">
+ الإعلانات
+ </button>
+ <button onclick="AdminApp.switchTab('quizzes')" class="tab-btn w-full text-right p-3 rounded-xl transition flex items-center gap-3 text-gray-400 hover:bg-white/5" data-tab="quizzes">
+ بنك الاختبارات الذكية
+ </button>
+ <button onclick="AdminApp.switchTab('cache')" class="tab-btn w-full text-right p-3 rounded-xl transition flex items-center gap-3 text-gray-400 hover:bg-white/5" data-tab="cache" title="إدارة الذاكرة السريعة والتجهيز المسبق">
+ ذاكرة الكاش والتجهيز
+ </button>
+ <button onclick="AdminApp.switchTab('gemini')" class="tab-btn w-full text-right p-3 rounded-xl transition flex items-center gap-3 text-gray-400 hover:bg-white/5" data-tab="gemini">
+ مراقبة مفاتيح المعالجة الذكية
+ </button>
+ <button onclick="AdminApp.switchTab('passwords')" class="tab-btn w-full text-right p-3 rounded-xl transition flex items-center gap-3 text-gray-400 hover:bg-white/5" data-tab="passwords">
+ كلمات المرور والصلاحيات
+ </button>
+ <button onclick="AdminApp.switchTab('history')" class="tab-btn w-full text-right p-3 rounded-xl transition flex items-center gap-3 text-gray-400 hover:bg-white/5" data-tab="history">
+ سجل التغييرات والاستعادة
+ </button>
+ <button onclick="AdminApp.switchTab('backups')" class="tab-btn w-full text-right p-3 rounded-xl transition flex items-center gap-3 text-gray-400 hover:bg-white/5" data-tab="backups" title="متابعة جميع النسخ الاحتياطية للموقع">
+ النسخ الاحتياطي
+ </button>
+ <button onclick="AdminApp.switchTab('analytics')" class="tab-btn w-full text-right p-3 rounded-xl transition flex items-center gap-3 text-gray-400 hover:bg-white/5" data-tab="analytics" title="تحليلات الحضور والتفاعل اليومي للطلاب">
+ تحليلات الحضور والزوار
+ </button>
+ </nav>
+ </div>
+ <div class="p-4 border-t border-white/5 shrink-0">
+ <button onclick="AdminApp.logout()" class="btn btn-danger w-full">تسجيل الخروج</button>
+ </div>
+ </aside>
+
+ <!-- Main Content -->
+ <main class="flex-1 md:overflow-y-auto bg-dark p-3 sm:p-5 md:p-7 relative min-h-0 md:custom-scrollbar pb-20 md:pb-7 max-w-full overflow-x-hidden">
+ <!-- Toast Notification -->
+ <div id="toast" class="fixed top-4 sm:top-5 left-1/2 transform -translate-x-1/2 glass px-4 sm:px-6 py-2.5 sm:py-3 rounded-full text-white shadow-lg transition-all duration-300 opacity-0 pointer-events-none z-50 flex items-center gap-2 max-w-[90vw] text-xs sm:text-sm">
+ <span id="toast-icon"></span>
+ <span id="toast-msg">تم بنجاح</span>
+ </div>
+
+ <!-- Loading Overlay -->
+ <div id="loading" class="absolute inset-0 bg-dark/50 backdrop-blur-sm z-40 hidden flex flex-col items-center justify-center">
+ <div class="animate-spin rounded-full h-12 w-12 border-4 border-primary border-t-transparent"></div>
+ <p class="mt-4 text-gray-300 animate-pulse text-sm">جاري التحميل...</p>
+ </div>
+
+ 	<!-- Minimal Focus Bar (Desktop View Only - Integrated into Mobile Header on Phone) -->
+	<div id="focus-context-bar" class="mb-4 hidden md:flex items-center justify-between gap-2.5 py-2 px-3 rounded-xl bg-white/[0.04] border border-white/10 text-xs">
+		<div class="flex items-center gap-2">
+			<span class="text-gray-400 font-medium" id="focus-bar-label">التركيز:</span>
+			
+			<!-- Track Trigger & Popover -->
+			<div class="relative" id="focus-popover-wrapper">
+				<button type="button" id="focus-track-btn" onclick="AdminApp.toggleFocusPopover()" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 border border-white/20 text-white font-medium flex items-center gap-1.5 transition text-xs">
+					<span id="focus-track-text">طب الأسنان - سنة 3 - ترم 1</span>
+					<svg class="w-3.5 h-3.5 text-gray-400 transition-transform duration-200" id="focus-caret-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+					</svg>
+				</button>
+
+				<!-- Compact Popover -->
+				<div id="focus-track-popover" class="hidden absolute top-full mt-1.5 right-0 w-72 sm:w-80 bg-[#161616] border border-white/15 rounded-xl shadow-2xl p-3.5 z-50">
+					<div class="flex items-center justify-between pb-2 mb-2.5 border-b border-white/10 text-xs font-semibold text-gray-200">
+						<span>تحديد المسار والترم</span>
+						<button type="button" onclick="AdminApp.closeFocusPopover()" class="text-gray-400 hover:text-white text-base leading-none p-1">&times;</button>
+					</div>
+
+					<div class="space-y-2.5">
+						<div>
+							<label class="block text-[11px] text-gray-400 mb-1">التخصص</label>
+							<select id="pop-focus-spec" class="input-field text-xs py-1 px-2 h-8" onchange="AdminApp.onFocusPopoverSpecChange()">
+								<option value="dentistry">طب الأسنان</option>
+								<option value="medicine">الطب البشري</option>
+								<option value="pre-med">السنة التحضيرية</option>
+							</select>
+						</div>
+
+						<div class="grid grid-cols-2 gap-2">
+							<div>
+								<label class="block text-[11px] text-gray-400 mb-1">السنة</label>
+								<select id="pop-focus-year" class="input-field text-xs py-1 px-2 h-8"></select>
+							</div>
+							<div>
+								<label class="block text-[11px] text-gray-400 mb-1">الترم</label>
+								<select id="pop-focus-sem" class="input-field text-xs py-1 px-2 h-8">
+									<option value="1">الترم 1</option>
+									<option value="2">الترم 2</option>
+								</select>
+							</div>
+						</div>
+
+						<div class="flex items-center justify-end gap-2 pt-2 border-t border-white/10">
+							<button type="button" onclick="AdminApp.closeFocusPopover()" class="btn btn-secondary text-xs py-1 px-2.5 min-h-[30px]">إلغاء</button>
+							<button type="button" onclick="AdminApp.applyFocusFromPopover()" class="btn btn-primary text-xs py-1 px-3.5 min-h-[30px]">تطبيق</button>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<!-- Master portal mode control, kept beside the focus control -->
+			<div id="portal-mode-top-control" class="hidden items-center gap-1.5 mr-1">
+				<span class="text-gray-400 font-medium">تعدد التخصصات:</span>
+				<button type="button" id="portal-mode-top-toggle" onclick="AdminApp.togglePortalModeFromTop()" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 border border-white/20 text-gray-200 font-medium transition text-xs" aria-label="تغيير وضع تعدد التخصصات">
+					<span id="portal-mode-top-label">جاري التحميل</span>
+				</button>
+			</div>
+		</div>
+
+		<!-- Right Side: Show All Toggle Button -->
+		<button type="button" id="focus-toggle-btn" onclick="AdminApp.toggleFocusMode()" class="px-2.5 py-1 rounded-lg bg-transparent hover:bg-white/5 border border-white/10 text-gray-400 hover:text-white text-xs transition">
+			<span id="focus-toggle-text">عرض الكل</span>
+		</button>
+	</div>
+
+	<div id="tab-content" class="h-full max-w-full overflow-x-hidden">
+	<!-- Content will be injected here by JS -->
+	</div>
+ </main>
+
+ <!-- Templates for different tabs -->
+ <template id="tpl-dashboard">
+ <div>
+ <h2 class="text-2xl sm:text-3xl font-bold mb-4 sm:mb-6">مرحباً بك في لوحة الإدارة</h2>
+ <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+ <div class="glass p-5 sm:p-6 rounded-2xl border-l-4 border-primary">
+ <h3 class="text-gray-400 mb-2 font-semibold">اختر القسم للبدء</h3>
+ <p class="text-xs sm:text-sm text-gray-300">استخدم القائمة للتنقل بين الأقسام المختلفة وتعديل محتوى الموقع.</p>
+ </div>
+ </div>
+ </div>
+ </template>
+
+
+ <template id="tpl-analytics">
+ <div class="space-y-3 sm:space-y-4">
+ <!-- Header with Refresh & Period Controls -->
+ <div class="flex justify-between items-center gap-2 shrink-0">
+ <div>
+ <h2 class="text-base sm:text-2xl font-bold text-white leading-tight">تحليلات الحضور وزوار الدفعة</h2>
+ <p class="text-gray-400 text-xs hidden sm:block mt-0.5">إحصائيات تفاعلية دقيقة مستخرجة مباشرة من متصفحات الطلاب</p>
+ </div>
+ <div class="flex items-center gap-2">
+ <select id="analytics-range" onchange="AdminApp.loadAnalytics()" class="input-field text-xs py-1 px-2 h-8 w-auto">
+ <option value="7">آخر 7 أيام</option>
+ <option value="14" selected>آخر 14 يوم</option>
+ <option value="30">آخر شهر (30 يوم)</option>
+ <option value="60">آخر شهرين (60 يوم)</option>
+ <option value="90">آخر 3 أشهر (90 يوم)</option>
+ <option value="180">الفصل الدراسي كامل (180 يوم)</option>
+ </select>
+ <button onclick="AdminApp.loadAnalytics()" class="btn btn-primary text-xs py-1.5 px-3 flex items-center gap-1.5 whitespace-nowrap shrink-0">
+ <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+ <span>تحديث</span>
+ </button>
+ </div>
+ </div>
+
+ <!-- 4 Key Summary Counter Cards (Muted Palette) -->
+ <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3 shrink-0">
+ <div class="glass p-3 sm:p-4 rounded-xl border border-white/10 text-center">
+ <span class="text-[11px] sm:text-xs text-gray-400 block mb-1">الطلاب النشطون اليوم</span>
+ <span id="analytics-stat-today" class="text-lg sm:text-2xl font-bold text-white font-mono">0</span>
+ </div>
+ <div class="glass p-3 sm:p-4 rounded-xl border border-white/10 text-center">
+ <span class="text-[11px] sm:text-xs text-gray-400 block mb-1">أعلى حضور يومي</span>
+ <span id="analytics-stat-peak" class="text-lg sm:text-2xl font-bold text-slate-200 font-mono">0 طالب</span>
+ </div>
+ <div class="glass p-3 sm:p-4 rounded-xl border border-white/10 text-center">
+ <span class="text-[11px] sm:text-xs text-gray-400 block mb-1">متوسط البقاء اليومي</span>
+ <span id="analytics-stat-avg-dwell" class="text-lg sm:text-2xl font-bold text-slate-200 font-mono">0s</span>
+ </div>
+ <div class="glass p-3 sm:p-4 rounded-xl border border-white/10 text-center">
+ <span class="text-[11px] sm:text-xs text-gray-400 block mb-1">إجمالي الحضور للفترة</span>
+ <span id="analytics-stat-total-visits" class="text-lg sm:text-2xl font-bold text-slate-200 font-mono">0 طالب</span>
+ </div>
+ </div>
+
+ <!-- Data Table Container -->
+ <div class="glass rounded-xl border border-white/10 overflow-hidden shrink-0">
+ <div class="p-3 border-b border-white/5 flex justify-between items-center bg-white/[0.02]">
+ <h3 class="font-semibold text-white text-xs sm:text-sm flex items-center gap-1.5">
+ <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
+ <span>جدول التفاعل اليومي للمسار الحالي</span>
+ </h3>
+ </div>
+
+ <div class="overflow-x-auto custom-scrollbar">
+ <table class="w-full text-right text-xs min-w-[450px]">
+ <thead class="bg-white/5 text-gray-400 border-b border-white/10 sticky top-0">
+ <tr>
+ <th class="p-3 font-semibold">التاريخ</th>
+ <th class="p-3 font-semibold">اليوم</th>
+ <th class="p-3 font-semibold text-center">الطلاب المتفاعلون</th>
+ <th class="p-3 font-semibold text-center">متوسط مدة البقاء</th>
+ </tr>
+ </thead>
+ <tbody id="analytics-table-body" class="divide-y divide-white/5 font-mono">
+ <tr>
+ <td colspan="4" class="p-6 text-center text-gray-500">جاري تحميل بيانات التحليلات...</td>
+ </tr>
+ </tbody>
+ </table>
+ </div>
+ </div>
+ </div>
+ </template>
+
+ <template id="tpl-backups">
+ <div class="space-y-3 sm:space-y-4">
+ <!-- Header -->
+ <div class="flex justify-between items-center gap-2 shrink-0">
+ <div>
+ <h2 class="text-base sm:text-2xl font-bold text-white leading-tight">النسخ الاحتياطي للموقع</h2>
+ <p class="text-gray-400 text-xs hidden sm:block mt-0.5">ملخص بسيط لحالة جميع نسخ الموقع والبيانات والملفات</p>
+ </div>
+ <button onclick="AdminApp.loadBackupsDashboard(true)" class="btn btn-primary text-xs py-1.5 px-3 flex items-center gap-1.5 whitespace-nowrap shrink-0">
+ <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+ <span>تحديث</span>
+ </button>
+ </div>
+
+ <!-- Top 4 Summary Cards -->
+ <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3 shrink-0">
+ <div class="glass p-3 sm:p-4 rounded-xl border border-white/10 text-center">
+ <span class="text-[11px] sm:text-xs text-gray-400 block mb-1">الحالة العامة</span>
+ <span id="bk-kpi-health" class="text-sm sm:text-lg font-bold text-white">--</span>
+ </div>
+ <div class="glass p-3 sm:p-4 rounded-xl border border-white/10 text-center">
+ <span class="text-[11px] sm:text-xs text-gray-400 block mb-1">آخر نسخة للموقع</span>
+ <span id="bk-kpi-last-vps" class="text-sm sm:text-lg font-bold text-slate-200 font-mono">--</span>
+ </div>
+ <div class="glass p-3 sm:p-4 rounded-xl border border-white/10 text-center">
+ <span class="text-[11px] sm:text-xs text-gray-400 block mb-1">إجمالي النسخ</span>
+ <span id="bk-kpi-total-count" class="text-sm sm:text-lg font-bold text-slate-200 font-mono">--</span>
+ </div>
+ <div class="glass p-3 sm:p-4 rounded-xl border border-white/10 text-center">
+ <span class="text-[11px] sm:text-xs text-gray-400 block mb-1">المساحة المستخدمة</span>
+ <span id="bk-kpi-total-size" class="text-sm sm:text-lg font-bold text-slate-200 font-mono">--</span>
+ </div>
+ </div>
+
+ <!-- 6 Backup Systems Grid -->
+ <div id="bk-systems-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+ <div class="glass p-6 rounded-xl border border-white/10 text-center text-gray-400 text-xs lg:col-span-2">
+ جاري فحص النسخ الاحتياطية...
+ </div>
+ </div>
+
+ <!-- Latest VPS Archives Table -->
+ <div class="glass rounded-xl border border-white/10 overflow-hidden shrink-0">
+ <div class="p-3 border-b border-white/5 flex justify-between items-center bg-white/[0.02] gap-2 flex-wrap">
+ <div>
+ <h3 class="font-semibold text-white text-xs sm:text-sm">أحدث النسخ اليومية على السيرفر</h3>
+ <p class="text-[11px] text-gray-400">سجل آخر النسخ المحفوظة تلقائياً للموقع</p>
+ </div>
+ <span id="bk-archives-summary" class="text-[11px] text-gray-400 font-mono">--</span>
+ </div>
+ <div class="overflow-x-auto custom-scrollbar">
+ <table class="w-full text-right text-xs min-w-[480px]">
+ <thead class="bg-white/5 text-gray-400 border-b border-white/10">
+ <tr>
+ <th class="p-3 font-semibold">التاريخ والوقت</th>
+ <th class="p-3 font-semibold text-center">قاعدة البيانات</th>
+ <th class="p-3 font-semibold text-center">ملفات الموقع</th>
+ <th class="p-3 font-semibold text-center">الإجمالي</th>
+ </tr>
+ </thead>
+ <tbody id="bk-archives-tbody" class="divide-y divide-white/5 font-mono">
+ <tr>
+ <td colspan="4" class="p-6 text-center text-gray-500 font-sans">جاري تحميل قائمة النسخ...</td>
+ </tr>
+ </tbody>
+ </table>
+ </div>
+ </div>
+ </div>
+ </template>
+
+ <template id="tpl-passwords">
+ <div class="space-y-3 sm:space-y-4">
+ <!-- Compact Header -->
+ <div class="flex justify-between items-center gap-2 shrink-0">
+ <div>
+ <h2 class="text-base sm:text-2xl font-bold text-white leading-tight">إدارة الصلاحيات والمفاتيح</h2>
+ <p class="text-gray-400 text-xs hidden sm:block mt-0.5">التحكم في مفاتيح المرور والصلاحيات الصريحة</p>
+ </div>
+ <button onclick="AdminApp.openPasswordModal()" class="btn btn-primary text-xs sm:text-sm py-1.5 px-3 flex items-center gap-1.5 whitespace-nowrap shrink-0">
+ <span>+</span> إضافة كلمة مرور
+ </button>
+ </div>
+ <div id="passwords-list" class="space-y-3 sm:space-y-4">
+ <!-- Populated by JS -->
+ </div>
+ </div>
+ </template>
+
+ <template id="tpl-events">
+ <div class="space-y-3 sm:space-y-4">
+ <!-- Compact Header -->
+ <div class="flex justify-between items-center gap-2 shrink-0">
+ <div>
+ <h2 class="text-base sm:text-2xl font-bold text-white leading-tight">إدارة التقويم والأحداث</h2>
+ <p class="text-gray-400 text-xs hidden sm:block mt-0.5">تتبع وتصنيف أحداث الأجندة الدراسية</p>
+ </div>
+ <button onclick="AdminApp.openEventModal()" class="btn btn-primary text-xs sm:text-sm py-1.5 px-3 flex items-center gap-1.5 whitespace-nowrap shrink-0">
+ <span>+</span> إضافة حدث
+ </button>
+ </div>
+
+ <!-- Summary Stats Counters -->
+ <div class="grid grid-cols-3 sm:grid-cols-5 gap-1.5 sm:gap-2 shrink-0">
+ <div class="bg-black/30 p-1.5 sm:p-2 rounded-xl border border-white/10 text-center">
+ <span class="text-[10px] sm:text-xs text-gray-400 block">الإجمالي</span>
+ <span id="evt-stat-total" class="text-sm sm:text-lg font-bold text-white font-mono">0</span>
+ </div>
+ <div class="bg-black/30 p-1.5 sm:p-2 rounded-xl border border-purple-500/20 text-center">
+ <span class="text-[10px] sm:text-xs text-purple-300 block">عامة</span>
+ <span id="evt-stat-global" class="text-sm sm:text-lg font-bold text-purple-400 font-mono">0</span>
+ </div>
+ <div class="bg-black/30 p-1.5 sm:p-2 rounded-xl border border-red-500/20 text-center">
+ <span class="text-[10px] sm:text-xs text-red-300 block">اختبارات</span>
+ <span id="evt-stat-exams" class="text-sm sm:text-lg font-bold text-red-400 font-mono">0</span>
+ </div>
+ <div class="bg-black/30 p-1.5 sm:p-2 rounded-xl border border-emerald-500/20 text-center">
+ <span class="text-[10px] sm:text-xs text-emerald-300 block">إجازات</span>
+ <span id="evt-stat-holidays" class="text-sm sm:text-lg font-bold text-emerald-400 font-mono">0</span>
+ </div>
+ <div class="bg-black/30 p-1.5 sm:p-2 rounded-xl border border-amber-500/20 text-center col-span-2 sm:col-span-1">
+ <span class="text-[10px] sm:text-xs text-amber-300 block">قادمة</span>
+ <span id="evt-stat-upcoming" class="text-sm sm:text-lg font-bold text-amber-400 font-mono">0</span>
+ </div>
+ </div>
+
+ <!-- Compact Multi-level Filter Bar -->
+ <div class="glass p-2.5 sm:p-3 rounded-xl shrink-0">
+ <div class="grid grid-cols-2 md:grid-cols-4 gap-2">
+ <div>
+ <label class="block text-[11px] text-gray-400 mb-1 font-medium">التخصص / النطاق</label>
+ <select id="evt-filter-scope" class="input-field text-xs py-1 px-1.5 h-9" onchange="AdminApp.onEventFilterChange()">
+ <option value="all">الكل</option>
+ <option value="global">عام فقط</option>
+ <option value="dentistry">أسنان</option>
+ <option value="medicine">بشري</option>
+ <option value="pre-med">تحضيري</option>
+ </select>
+ </div>
+ <div>
+ <label class="block text-[11px] text-gray-400 mb-1 font-medium">السنة</label>
+ <select id="evt-filter-year" class="input-field text-xs py-1 px-1.5 h-9" onchange="AdminApp.onEventFilterChange()">
+ <option value="all">جميع السنوات</option>
+ <option value="1">تحضيري (سنة 1)</option>
+ <option value="2">سنة 2</option>
+ <option value="3">سنة 3</option>
+ <option value="4">سنة 4</option>
+ <option value="5">سنة 5</option>
+ <option value="6">سنة 6</option>
+ </select>
+ </div>
+ <div>
+ <label class="block text-[11px] text-gray-400 mb-1 font-medium">نوع الحدث</label>
+ <select id="evt-filter-type" class="input-field text-xs py-1 px-1.5 h-9" onchange="AdminApp.onEventFilterChange()">
+ <option value="all">الكل</option>
+ <option value="exam">اختبارات</option>
+ <option value="holiday">إجازات</option>
+ <option value="start">بداية ترم</option>
+ <option value="payment">مكافآت</option>
+ <option value="other">أخرى</option>
+ </select>
+ </div>
+ <div>
+ <label class="block text-[11px] text-gray-400 mb-1 font-medium">بحث</label>
+ <input type="text" id="evt-search-input" class="input-field text-xs py-1 px-2 h-9" placeholder="بحث باسم الحدث..." oninput="AdminApp.onEventFilterChange()">
+ </div>
+ </div>
+ </div>
+
+ <!-- Categorized Events List Container -->
+ <div id="events-list" class="space-y-3 sm:space-y-4">
+ <!-- Populated by JS -->
+ </div>
+ </div>
+ </template>
+
+ <template id="tpl-subjects">
+ <div class="space-y-3 sm:space-y-4">
+ <!-- Compact Header -->
+ <div class="flex justify-between items-center gap-2 shrink-0">
+ <div>
+ <h2 class="text-base sm:text-2xl font-bold text-white leading-tight">إدارة المواد والروابط</h2>
+ <p class="text-gray-400 text-xs hidden sm:block mt-0.5">تعديل مقررات التخصصات، روابط Drive واليوتيوب والمصادر</p>
+ </div>
+ <button onclick="AdminApp.openAddSubjectModal()" class="btn btn-primary text-xs sm:text-sm py-1.5 px-3 flex items-center gap-1.5 whitespace-nowrap shrink-0">
+ <span>+</span> إضافة مادة جديدة
+ </button>
+ </div>
+
+ <!-- Compact 3-Column Filter Bar -->
+ <div class="glass p-2.5 sm:p-3 rounded-xl grid grid-cols-3 gap-2 shrink-0">
+ <div>
+ <label class="block text-[11px] text-gray-400 mb-1 font-medium">التخصص</label>
+ <select id="sub-spec" class="input-field text-xs py-1 px-1.5 h-9" onchange="AdminApp.onSubjectSpecChange()">
+ <option value="dentistry">أسنان</option>
+ <option value="medicine">بشري</option>
+ <option value="pre-med">تحضيري</option>
+ </select>
+ </div>
+ <div>
+ <label class="block text-[11px] text-gray-400 mb-1 font-medium">السنة</label>
+ <select id="sub-year" class="input-field text-xs py-1 px-1.5 h-9" onchange="AdminApp.onSubjectFilterChange()">
+ <option value="2">سنة 2</option>
+ <option value="3" selected>سنة 3</option>
+ <option value="4">سنة 4</option>
+ <option value="5">سنة 5</option>
+ <option value="6">سنة 6</option>
+ </select>
+ </div>
+ <div>
+ <label class="block text-[11px] text-gray-400 mb-1 font-medium">الترم</label>
+ <select id="sub-sem" class="input-field text-xs py-1 px-1.5 h-9" onchange="AdminApp.onSubjectFilterChange()">
+ <option value="1">الترم 1</option>
+ <option value="2">الترم 2</option>
+ </select>
+ </div>
+ </div>
+
+ <!-- Subjects List Container -->
+ <div id="subjects-list" class="space-y-3 sm:space-y-4">
+ <!-- Populated by JS -->
+ </div>
+ </div>
+ </template>
+
+ <template id="tpl-classes">
+ <div class="space-y-3 sm:space-y-4">
+ <!-- Compact Header -->
+ <div class="flex justify-between items-center gap-2 shrink-0">
+ <div>
+ <h2 class="text-base sm:text-2xl font-bold text-white leading-tight">إدارة الجداول الدراسية</h2>
+ <p class="text-gray-400 text-xs hidden sm:block mt-0.5">تحديد مواعيد الحصص والمحاضرات اليومية</p>
+ </div>
+ <button onclick="AdminApp.openClassModal()" class="btn btn-primary text-xs sm:text-sm py-1.5 px-3 flex items-center gap-1.5 whitespace-nowrap shrink-0">
+ <span>+</span> إضافة حصة
+ </button>
+ </div>
+
+ <!-- Compact 2x2 Filter bar on mobile, 4-col on desktop -->
+ <div class="glass p-2.5 sm:p-3 rounded-xl grid grid-cols-2 sm:grid-cols-4 gap-2 shrink-0">
+ <div>
+ <label class="block text-[11px] text-gray-400 mb-1 font-medium">التخصص</label>
+ <select id="cls-spec" class="input-field text-xs py-1 px-1.5 h-9" onchange="AdminApp.onClassSpecChange()">
+ <option value="dentistry">أسنان</option>
+ <option value="medicine">بشري</option>
+ <option value="pre-med">تحضيري</option>
+ </select>
+ </div>
+ <div>
+ <label class="block text-[11px] text-gray-400 mb-1 font-medium">السنة</label>
+ <select id="cls-year" class="input-field text-xs py-1 px-1.5 h-9" onchange="AdminApp.onClassFilterChange()">
+ <option value="2">سنة 2</option>
+ <option value="3" selected>سنة 3</option>
+ <option value="4">سنة 4</option>
+ <option value="5">سنة 5</option>
+ <option value="6">سنة 6</option>
+ </select>
+ </div>
+ <div>
+ <label class="block text-[11px] text-gray-400 mb-1 font-medium">الترم</label>
+ <select id="cls-sem" class="input-field text-xs py-1 px-1.5 h-9" onchange="AdminApp.onClassFilterChange()">
+ <option value="1">الترم 1</option>
+ <option value="2">الترم 2</option>
+ </select>
+ </div>
+ <div>
+ <label class="block text-[11px] text-gray-400 mb-1 font-medium">المجموعة</label>
+ <select id="cls-group" class="input-field text-xs py-1 px-1.5 h-9" onchange="AdminApp.renderClasses()">
+ <option value="all">كل المجموعات</option>
+ <option value="المجموعة A">المجموعة A</option>
+ <option value="المجموعة B">المجموعة B</option>
+ </select>
+ </div>
+ </div>
+
+ <!-- Timetable View Container by Days -->
+ <!-- Segmented Day Tabs & View Switcher (Visible on ALL devices) -->
+ <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 shrink-0">
+   <div id="classes-day-tabs" class="grid grid-cols-5 sm:flex sm:items-center gap-1 p-1 bg-black/40 border border-white/10 rounded-xl select-none flex-1 max-w-full overflow-x-auto">
+     <button type="button" onclick="AdminApp.switchClassDay('الأحد')" class="day-tab-btn py-1.5 px-3 rounded-lg text-xs font-semibold bg-white/20 text-white shadow border border-white/20 transition text-center whitespace-nowrap" data-day="الأحد">الأحد</button>
+     <button type="button" onclick="AdminApp.switchClassDay('الإثنين')" class="day-tab-btn py-1.5 px-3 rounded-lg text-xs font-medium text-gray-400 hover:text-white transition text-center whitespace-nowrap" data-day="الإثنين">الإثنين</button>
+     <button type="button" onclick="AdminApp.switchClassDay('الثلاثاء')" class="day-tab-btn py-1.5 px-3 rounded-lg text-xs font-medium text-gray-400 hover:text-white transition text-center whitespace-nowrap" data-day="الثلاثاء">الثلاثاء</button>
+     <button type="button" onclick="AdminApp.switchClassDay('الأربعاء')" class="day-tab-btn py-1.5 px-3 rounded-lg text-xs font-medium text-gray-400 hover:text-white transition text-center whitespace-nowrap" data-day="الأربعاء">الأربعاء</button>
+     <button type="button" onclick="AdminApp.switchClassDay('الخميس')" class="day-tab-btn py-1.5 px-3 rounded-lg text-xs font-medium text-gray-400 hover:text-white transition text-center whitespace-nowrap" data-day="الخميس">الخميس</button>
+   </div>
+   <button type="button" id="btn-toggle-all-week" onclick="AdminApp.toggleAllWeekView()" class="btn btn-secondary !min-h-0 !h-9 !py-0 !px-3 text-xs flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap font-medium" title="عرض أو إخفاء كامل أيام الأسبوع في شبكة متجاورة">
+     <svg class="w-3.5 h-3.5 text-sky-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+     <span id="all-week-btn-text">عرض كامل الأسبوع</span>
+   </button>
+ </div>
+
+ <div id="classes-timetable" class="w-full">
+ <!-- Populated by JS for Sun to Thu -->
+ </div>
+ </div>
+ </template>
+
+ <!-- 6. HISTORY & ROLLBACK TAB -->
+ <template id="tpl-history">
+ <div class="space-y-3 sm:space-y-4">
+ <!-- Live Backup Status Card -->
+ <div id="backup-status-card" class="glass p-3 sm:p-4 rounded-xl border border-white/10 space-y-3 shrink-0">
+ <div class="flex items-center justify-between gap-2 flex-wrap">
+ <div class="flex items-center gap-2">
+ <h3 class="font-semibold text-white text-xs sm:text-sm">حالة النسخ الاحتياطي للموقع</h3>
+ <span id="backup-health-badge" class="inline-flex items-center px-2 py-0.5 rounded-lg text-[10px] font-medium bg-white/5 text-gray-400 border border-white/10">جاري الفحص...</span>
+ </div>
+ <div class="flex items-center gap-1.5">
+ <button onclick="AdminApp.switchTab('backups')" class="text-xs text-sky-300 hover:text-white px-2.5 py-1 rounded-lg bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/20 transition">كل الأنظمة</button>
+ <button onclick="AdminApp.loadBackupStatus()" class="text-xs text-gray-300 hover:text-white px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 transition">تحديث</button>
+ </div>
+ </div>
+ <div class="grid grid-cols-2 lg:grid-cols-4 gap-2 text-xs">
+ <div class="p-2.5 rounded-lg bg-white/[0.03] border border-white/5">
+ <div class="text-[10px] text-gray-400 mb-0.5">آخر نسخة احتياطية</div>
+ <div id="backup-last-time" class="font-mono text-white text-xs">--</div>
+ </div>
+ <div class="p-2.5 rounded-lg bg-white/[0.03] border border-white/5">
+ <div class="text-[10px] text-gray-400 mb-0.5">حجم النسخة الكاملة</div>
+ <div id="backup-total-size" class="font-mono text-white text-xs">--</div>
+ </div>
+ <div class="p-2.5 rounded-lg bg-white/[0.03] border border-white/5">
+ <div class="text-[10px] text-gray-400 mb-0.5">النسخ المحفوظة بالخادم</div>
+ <div id="backup-archive-count" class="font-mono text-white text-xs">--</div>
+ </div>
+ <div class="p-2.5 rounded-lg bg-white/[0.03] border border-white/5">
+ <div class="text-[10px] text-gray-400 mb-0.5">نسخة Google Drive</div>
+ <div id="backup-gdrive-status" class="text-white text-xs">--</div>
+ </div>
+ </div>
+ <div id="backup-included-summary" class="text-[11px] text-gray-400">يشمل: قاعدة البيانات والمواد، الاختبارات، التقويم، الإعلانات، الاستطلاعات، الإحصائيات، مؤقت الدراسة، والصلاحيات.</div>
+ </div>
+
+ <!-- Top row: Save Checkpoint + Undo button -->
+ <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 sm:gap-3.5 shrink-0">
+ <!-- Save Named Checkpoint box -->
+ <div class="glass p-3 sm:p-4 rounded-xl border border-white/10">
+ <h3 class="font-semibold text-white mb-1.5 text-xs sm:text-sm flex items-center gap-2">
+ حفظ نقطة مرجعية يدوية
+ </h3>
+ <textarea id="manual-snapshot-note" rows="1" class="input-field text-xs w-full mb-2 resize-none" placeholder="وصف النقطة المرجعية..."></textarea>
+ <button onclick="AdminApp.saveManualSnapshot()" class="btn btn-primary text-xs w-full py-1.5 flex items-center justify-center gap-1.5">
+ حفظ النقطة المرجعية الآن
+ </button>
+ </div>
+
+ <!-- Saved Manual Checkpoints -->
+ <div class="glass p-3 sm:p-4 rounded-xl border border-white/10 flex flex-col">
+ <div class="flex justify-between items-center mb-1.5">
+ <h3 class="font-semibold text-white text-xs sm:text-sm flex items-center gap-1.5">
+ النقاط المرجعية المحفوظة
+ </h3>
+ <button onclick="AdminApp.loadManualSnapshots()" class="text-xs text-sky-400 hover:text-sky-300">تحديث</button>
+ </div>
+ <div id="manual-snapshots-list" class="flex-1 overflow-auto space-y-1.5 max-h-28 pr-1 custom-scrollbar">
+ <p class="text-xs text-gray-500">جاري التحميل...</p>
+ </div>
+ </div>
+ </div>
+
+ <!-- Audit Log Section -->
+ <div class="flex flex-col flex-1 min-h-0 space-y-2.5">
+ <div class="flex justify-between items-center gap-2">
+ <div>
+ <h3 class="font-semibold text-white text-xs sm:text-sm flex items-center gap-1.5">
+ سجل التغييرات والعمليات التلقائي
+ </h3>
+ </div>
+ <div class="flex items-center gap-1.5">
+ <button id="btn-undo-rollback" onclick="AdminApp.undoLastRollback()" class="btn bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/30 text-xs py-1 px-2.5 hidden flex items-center gap-1 font-semibold">
+ تراجع عن الاستعادة
+ </button>
+ <button onclick="AdminApp.loadHistory()" class="btn btn-secondary text-xs py-1 px-2.5 flex items-center gap-1">
+ تحديث
+ </button>
+ </div>
+ </div>
+
+ <!-- Filters -->
+ <div class="glass p-2.5 sm:p-3 rounded-xl grid grid-cols-2 lg:grid-cols-4 gap-2 border border-white/10 shrink-0">
+ <div>
+ <label class="block text-[11px] text-gray-400 mb-0.5">القسم</label>
+ <select id="hist-filter-category" class="input-field text-xs py-1 px-1.5 h-8" onchange="AdminApp.filterHistory()">
+ <option value="">جميع الأقسام</option>
+ <option value="subjects"> المواد والروابط</option>
+ <option value="classes"> الجداول الدراسية</option>
+ <option value="announcements"> الإعلانات والمهام</option>
+ <option value="events"> التقويم والأحداث</option>
+ <option value="passkeys"> الصلاحيات والمفاتيح</option>
+ <option value="rollback">الاستعادة والتراجع</option>
+ <option value="manual"> نقاط يدوية</option>
+ </select>
+ </div>
+ <div>
+ <label class="block text-[11px] text-gray-400 mb-0.5">نوع الإجراء</label>
+ <select id="hist-filter-action" class="input-field text-xs py-1 px-1.5 h-8" onchange="AdminApp.filterHistory()">
+ <option value="">جميع الإجراءات</option>
+ <option value="add"> إضافة جديدة</option>
+ <option value="edit"> تعديل</option>
+ <option value="delete"> حذف</option>
+ <option value="bulk_update"> تحديث مجمع</option>
+ <option value="bulk_clear"> مسح شامل</option>
+ <option value="rollback">استعادة نظام</option>
+ <option value="safety_backup"> نسخ أمان تلقائي</option>
+ </select>
+ </div>
+ <div>
+ <label class="block text-[11px] text-gray-400 mb-0.5">الفترة الزمنية</label>
+ <select id="hist-filter-period" class="input-field text-xs py-1 px-1.5 h-8" onchange="AdminApp.filterHistory()">
+ <option value="all">كل الأوقات</option>
+ <option value="today">اليوم</option>
+ <option value="week">آخر 7 أيام</option>
+ <option value="month">آخر 30 يوم</option>
+ </select>
+ </div>
+ <div>
+ <label class="block text-[11px] text-gray-400 mb-0.5">بحث</label>
+ <input type="text" id="hist-filter-search" class="input-field text-xs py-1 px-2 h-8" placeholder="بحث بالوصف..." oninput="AdminApp.filterHistory()">
+ </div>
+ </div>
+
+ <!-- Timeline Container -->
+ <div id="history-timeline-container" class="space-y-2">
+ <!-- Populated by AdminApp.renderHistory() -->
+ </div>
+ </div>
+ </div>
+ </template>
+
+ <template id="tpl-announcements">
+ <div class="space-y-3 sm:space-y-4">
+ <!-- Compact Header -->
+ <div class="flex justify-between items-center gap-2 shrink-0">
+ <div>
+ <h2 class="text-base sm:text-2xl font-bold text-white leading-tight">إدارة الإعلانات</h2>
+ <p class="text-gray-400 text-xs hidden sm:block mt-0.5">نشر وتعديل الإعلانات الموجهة للدفعات</p>
+ </div>
+ <div class="flex gap-1.5 shrink-0">
+ <button onclick="AdminApp.undoAnnouncements()" class="btn btn-secondary text-xs py-1.5 px-2.5" title="تراجع">تراجع</button>
+ <button onclick="AdminApp.clearAllAnnouncements()" class="btn btn-danger text-xs py-1.5 px-2.5">مسح الكل</button>
+ </div>
+ </div>
+
+ <!-- Add/Edit Form Box -->
+ <div class="glass p-3 sm:p-4 rounded-xl shrink-0 space-y-2.5">
+ <div class="grid grid-cols-3 gap-2">
+ <div>
+ <label class="block text-[11px] text-gray-400 mb-1 font-medium">التخصص</label>
+ <select id="ann-spec" class="input-field text-xs py-1 px-1.5 h-9" onchange="AdminApp.updateYearOptions('ann-spec', 'ann-year')">
+ <option value="all">الكل (شامل)</option>
+ <option value="dentistry">أسنان</option>
+ <option value="medicine">بشري</option>
+ <option value="pre-med">تحضيري</option>
+ </select>
+ </div>
+ <div>
+ <label class="block text-[11px] text-gray-400 mb-1 font-medium">السنة</label>
+ <select id="ann-year" class="input-field text-xs py-1 px-1.5 h-9">
+ <option value="all">الكل</option>
+ <option value="1">سنة 1</option>
+ <option value="2">سنة 2</option>
+ <option value="3">سنة 3</option>
+ <option value="4">سنة 4</option>
+ <option value="5">سنة 5</option>
+ <option value="6">سنة 6</option>
+ </select>
+ </div>
+ <div>
+ <label class="block text-[11px] text-gray-400 mb-1 font-medium">الترم</label>
+ <select id="ann-sem" class="input-field text-xs py-1 px-1.5 h-9">
+ <option value="all">الكل</option>
+ <option value="1">الترم 1</option>
+ <option value="2">الترم 2</option>
+ </select>
+ </div>
+ </div>
+ 
+ <div>
+ <label class="block text-[11px] text-gray-400 mb-1 font-medium">نص الإعلان</label>
+ <div id="ann-editor-container" class="bg-black/30 border border-white/10 rounded-b-lg text-white" style="height: 110px;"></div>
+ </div>
+ 
+ <button onclick="AdminApp.saveAnnouncements()" class="btn btn-primary w-full py-2 text-xs sm:text-sm font-semibold">حفظ الإعلان الآن</button>
+ </div>
+
+ <!-- Compact Filter Bar -->
+ <div class="glass p-2.5 sm:p-3 rounded-xl grid grid-cols-2 md:grid-cols-4 gap-2 shrink-0">
+ <div>
+ <label class="block text-[11px] text-gray-400 mb-1 font-medium">التخصص</label>
+ <select id="ann-filter-spec" class="input-field text-xs py-1 px-1.5 h-9" onchange="AdminApp.updateYearOptions('ann-filter-spec', 'ann-filter-year'); AdminApp.renderAnnouncements()">
+ <option value="all">الكل</option>
+ <option value="dentistry">أسنان</option>
+ <option value="medicine">بشري</option>
+ <option value="pre-med">تحضيري</option>
+ </select>
+ </div>
+ <div>
+ <label class="block text-[11px] text-gray-400 mb-1 font-medium">السنة</label>
+ <select id="ann-filter-year" class="input-field text-xs py-1 px-1.5 h-9" onchange="AdminApp.renderAnnouncements()">
+ <option value="all">الكل</option>
+ <option value="1">سنة 1</option>
+ <option value="2">سنة 2</option>
+ <option value="3">سنة 3</option>
+ <option value="4">سنة 4</option>
+ <option value="5">سنة 5</option>
+ <option value="6">سنة 6</option>
+ </select>
+ </div>
+ <div>
+ <label class="block text-[11px] text-gray-400 mb-1 font-medium">الترم</label>
+ <select id="ann-filter-sem" class="input-field text-xs py-1 px-1.5 h-9" onchange="AdminApp.renderAnnouncements()">
+ <option value="all">الكل</option>
+ <option value="1">الترم 1</option>
+ <option value="2">الترم 2</option>
+ </select>
+ </div>
+ <div>
+ <label class="block text-[11px] text-gray-400 mb-1 font-medium">بحث</label>
+ <input type="text" id="ann-filter-search" class="input-field text-xs py-1 px-2 h-9" placeholder="ابحث في المحتوى..." oninput="AdminApp.renderAnnouncements()">
+ </div>
+ </div>
+
+ <!-- Announcements List Container -->
+ <div id="announcements-list" class="space-y-3 sm:space-y-4">
+ <!-- Populated by JS -->
+ </div>
+ </div>
+ </template>
+
+
+ <!-- AI Monitoring Template -->
+ <template id="tpl-gemini">
+ <div class="space-y-3 sm:space-y-4">
+ <!-- Compact Header -->
+ <div class="flex justify-between items-center gap-2 shrink-0">
+ <div>
+ <h2 class="text-base sm:text-2xl font-bold text-white flex items-center gap-2">
+ مراقبة مفاتيح المعالجة الذكية
+ </h2>
+ <p class="text-gray-400 text-xs hidden sm:block mt-0.5">مراقبة الكوتا اليومية واستهلاك الرموز</p>
+ </div>
+ <div class="flex items-center gap-1.5 shrink-0">
+ <button onclick="AdminApp.openAddGeminiKeyModal()" class="btn btn-primary text-xs py-1.5 px-2.5">+ مفتاح</button>
+ <button id="gemini-test-all-btn" onclick="AdminApp.testGeminiKeys()" class="btn btn-secondary text-xs py-1.5 px-2.5">اختبار</button>
+ <button onclick="AdminApp.loadGeminiStatus(true)" class="btn btn-secondary text-xs py-1.5 px-2.5">تحديث</button>
+ </div>
+ </div>
+
+ <!-- Summary Cards -->
+ <div class="grid grid-cols-2 md:grid-cols-4 gap-2 shrink-0">
+ <div class="glass p-2.5 sm:p-3.5 rounded-xl border-l-4 border-slate-400">
+ <span class="text-[10px] sm:text-xs text-gray-400 block">طلبات اليوم</span>
+ <span id="gemini-stat-requests" class="text-lg sm:text-xl font-bold text-white font-mono">0</span>
+ </div>
+ <div class="glass p-2.5 sm:p-3.5 rounded-xl border-l-4 border-blue-500">
+ <span class="text-[10px] sm:text-xs text-gray-400 block">الرموز (Tokens)</span>
+ <span id="gemini-stat-tokens" class="text-lg sm:text-xl font-bold text-blue-400 font-mono">0</span>
+ </div>
+ <div class="glass p-2.5 sm:p-3.5 rounded-xl border-l-4 border-emerald-500">
+ <span class="text-[10px] sm:text-xs text-gray-400 block">المفاتيح النشطة</span>
+ <span id="gemini-stat-active" class="text-lg sm:text-xl font-bold text-emerald-400 font-mono">0</span>
+ </div>
+ <div class="glass p-2.5 sm:p-3.5 rounded-xl border-l-4 border-amber-500">
+ <span class="text-[10px] sm:text-xs text-gray-400 block">المفاتيح المتوقفة</span>
+ <span id="gemini-stat-exhausted" class="text-lg sm:text-xl font-bold text-amber-400 font-mono">0</span>
+ </div>
+ </div>
+
+ <!-- Keys Grid -->
+ <div class="shrink-0">
+ <h3 class="text-xs sm:text-sm font-bold text-white mb-2">حالة المفاتيح المثبتة</h3>
+ <div id="gemini-keys-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-4">
+ <!-- Populated by JS -->
+ </div>
+ </div>
+
+ <!-- Recent Activity Log -->
+ <div class="glass rounded-xl p-3 sm:p-4 space-y-2">
+ <h3 class="text-xs sm:text-sm font-bold text-white mb-2">سجل الطلبات والاستهلاك</h3>
+ <div class="overflow-x-auto -mx-1 sm:mx-0">
+ <table class="w-full text-right text-xs min-w-[450px]">
+ <thead class="text-[11px] text-gray-400 uppercase bg-black/40 sticky top-0 border-b border-white/10">
+ <tr>
+ <th class="p-2">الوقت</th>
+ <th class="p-2">المفتاح</th>
+ <th class="p-2">النموذج</th>
+ <th class="p-2">الأسئلة</th>
+ <th class="p-2">الرموز</th>
+ <th class="p-2">الاستجابة</th>
+ <th class="p-2">الحالة</th>
+ </tr>
+ </thead>
+ <tbody id="gemini-logs-body" class="divide-y divide-white/5">
+ <!-- Populated by JS -->
+ </tbody>
+ </table>
+ </div>
+ </div>
+ </div>
+ </template>
+
+ <!-- Quizzes Management Template -->
+ <template id="tpl-quizzes">
+ <div class="space-y-3 sm:space-y-4">
+ <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3.5 glass p-3.5 sm:p-4 rounded-xl border border-white/5 shrink-0">
+  <div class="space-y-0.5 min-w-0">
+    <h2 class="text-base sm:text-xl font-bold text-white">إدارة بنك الاختبارات</h2>
+    <p class="text-gray-400 text-xs hidden sm:block mt-0.5">عرض وتعديل واستعادة وحذف الاختبارات المولدة ذكياً واستطلاعات الرأي</p>
+  </div>
+  <div class="flex items-center gap-2 self-stretch lg:self-auto justify-start lg:justify-end overflow-x-auto custom-scrollbar pb-1 lg:pb-0">
+    <!-- Sub-Tabs: Active Quizzes vs Trash vs Polls -->
+    <div class="inline-flex p-1 rounded-xl bg-black/40 border border-white/10 shrink-0 gap-1">
+      <button id="btn-quiz-subtab-active" type="button" onclick="AdminApp.switchQuizSubTab('active')" class="text-xs px-3 py-1.5 rounded-lg transition font-medium bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center gap-1.5 shrink-0">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+        <span>النشطة</span>
+        <span id="quizzes-count" class="bg-black/40 text-emerald-300 px-1.5 py-0.2 rounded-full font-mono text-[10px]">0</span>
+      </button>
+      <button id="btn-quiz-subtab-trash" type="button" onclick="AdminApp.switchQuizSubTab('trash')" class="text-xs px-3 py-1.5 rounded-lg transition font-medium text-gray-400 hover:text-white flex items-center gap-1.5 shrink-0">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
+        <span>سلة المحذوفات</span>
+        <span id="quizzes-trash-count" class="bg-rose-500/20 text-rose-300 border border-rose-500/30 px-1.5 py-0.2 rounded-full font-mono text-[10px]">0</span>
+      </button>
+      <button id="btn-quiz-subtab-polls" type="button" onclick="AdminApp.switchQuizSubTab('polls')" class="text-xs px-3 py-1.5 rounded-lg transition font-medium text-gray-400 hover:text-white flex items-center gap-1.5 shrink-0">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+        <span>استطلاعات الرأي</span>
+        <span id="quizzes-polls-count" class="bg-black/40 text-gray-300 px-1.5 py-0.2 rounded-full font-mono text-[10px]">0</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+  <!-- Active Quizzes Container Wrapper -->
+  <div id="quizzes-active-container" class="space-y-3 sm:space-y-4">
+
+ <!-- Filters -->
+ <div class="glass p-2.5 sm:p-3 rounded-xl flex flex-wrap sm:flex-nowrap gap-2 border border-white/5 shrink-0">
+ <input type="text" id="quizzes-search-input" onkeyup="AdminApp.filterQuizzesTable()" class="input-field flex-1 text-xs py-1 px-2 h-9 min-w-[140px]" placeholder="بحث باسم الاختبار...">
+ <select id="quizzes-visibility-filter" onchange="AdminApp.filterQuizzesTable()" class="input-field text-xs py-1 px-2 h-9 bg-black/40 border-white/10 text-gray-200 shrink-0">
+  <option value="all">كل الحالات</option>
+  <option value="visible">المرئية للطلاب فقط</option>
+  <option value="hidden">المخفية فقط</option>
+ </select>
+ <button onclick="AdminApp.loadQuizzes()" class="btn btn-secondary text-xs py-1 px-3 shrink-0">
+ تحديث
+ </button>
+ <button onclick="AdminApp.promptTakeQuizById()" class="btn btn-secondary text-xs py-1 px-3 shrink-0 flex items-center gap-1.5 text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/10" title="خوض اختبار فورياً عبر إدخال معرف الاختبار">
+  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+  <span>خوض بالمعرف</span>
+ </button>
+ </div>
+
+ <!-- Table -->
+ <div class="glass rounded-xl overflow-hidden border border-white/5">
+  <div class="hidden md:block overflow-x-auto">
+ <table class="w-full text-right text-xs min-w-[850px]">
+ <thead class="bg-white/5 text-gray-400 border-b border-white/5 sticky top-0">
+ <tr>
+ <th class="p-2.5 font-semibold">اسم الاختبار</th>
+ <th class="p-2.5 font-semibold">المادة</th>
+ <th class="p-2.5 font-semibold">الشابتر</th>
+ <th class="p-2.5 font-semibold text-center">النطاق</th>
+ <th class="p-2.5 font-semibold text-center">الأسئلة</th>
+ <th class="p-2.5 font-semibold text-center">الحالة</th>
+ <th class="p-2.5 font-semibold text-center">التاريخ</th>
+ <th class="p-2.5 font-semibold text-center">الإجراء</th>
+ </tr>
+ </thead>
+ <tbody id="quizzes-table-body" class="divide-y divide-white/5">
+ <tr>
+ <td colspan="8" class="p-6 text-center text-gray-400">جاري تحميل الاختبارات...</td>
+ </tr>
+ </tbody>
+ </table>
+ </div>
+
+  <!-- Mobile Cards View -->
+  <div id="quizzes-mobile-cards" class="block md:hidden p-3 space-y-2.5">
+    <p class="p-6 text-center text-xs text-gray-400">جاري تحميل الاختبارات...</p>
+  </div>
+ </div>
+ </div>
+
+ <!-- TRASH CONTAINER (Hidden by default) -->
+  <div id="quizzes-trash-container" class="space-y-3 sm:space-y-4 hidden">
+    <!-- Info Alert -->
+    <div class="p-3 sm:p-4 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-300 text-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+      <div class="flex items-start gap-3">
+        <div class="p-2 rounded-lg bg-rose-500/20 shrink-0 mt-0.5 sm:mt-0">
+          <svg class="w-4 h-4 text-rose-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+        </div>
+        <div class="space-y-0.5">
+          <div class="font-bold text-sm text-white">سلة المحذوفات (فترة استبقاء 30 يوماً)</div>
+          <p class="text-rose-200/80 leading-relaxed text-[11px] sm:text-xs">
+            تبقى الاختبارات المحذوفة هنا لمدة 30 يوماً قبل الحذف التلقائي. يمكنك استعادة أي اختبار أو حذفه نهائياً في أي وقت.
+          </p>
+        </div>
+      </div>
+      <button onclick="AdminApp.emptyQuizTrash()" class="btn btn-danger text-xs py-1.5 px-3 shrink-0 flex items-center gap-1.5 bg-rose-600/30 hover:bg-rose-600/50 text-rose-200 border-rose-500/40" title="مسح جميع العناصر في السلة نهائياً">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+        <span>تفريغ السلة بالكامل</span>
+      </button>
+    </div>
+
+    <!-- Trash Filters -->
+    <div class="glass p-2.5 sm:p-3 rounded-xl flex flex-wrap sm:flex-nowrap gap-2 border border-white/5 shrink-0">
+      <input type="text" id="quizzes-trash-search-input" onkeyup="AdminApp.filterTrashedQuizzesTable()" class="input-field flex-1 text-xs py-1 px-2 h-9 min-w-[140px]" placeholder="بحث في المحذوفات باسم الاختبار...">
+      <button onclick="AdminApp.loadTrashedQuizzes()" class="btn btn-secondary text-xs py-1 px-3 shrink-0 flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"></path></svg>
+        <span>تحديث السلة</span>
+      </button>
+    </div>
+
+    <!-- Trash Table -->
+    <div class="glass rounded-xl overflow-hidden border border-white/5">
+      <div class="hidden md:block overflow-x-auto">
+        <table class="w-full text-right text-xs min-w-[850px]">
+        <thead class="bg-white/5 text-gray-400 border-b border-white/5 sticky top-0">
+        <tr>
+        <th class="p-2.5 font-semibold">اسم الاختبار</th>
+        <th class="p-2.5 font-semibold">المادة</th>
+        <th class="p-2.5 font-semibold">الشابتر</th>
+        <th class="p-2.5 font-semibold text-center">الأسئلة</th>
+        <th class="p-2.5 font-semibold text-center">تاريخ الحذف</th>
+        <th class="p-2.5 font-semibold text-center">المهلة المتبقية</th>
+        <th class="p-2.5 font-semibold text-center">بواسطة</th>
+        <th class="p-2.5 font-semibold text-center">الإجراء</th>
+        </tr>
+        </thead>
+        <tbody id="quizzes-trash-table-body" class="divide-y divide-white/5">
+        <tr>
+        <td colspan="8" class="p-6 text-center text-gray-400">سلة المحذوفات فارغة.</td>
+        </tr>
+        </tbody>
+        </table>
+      </div>
+
+      <!-- Trash Mobile Cards View -->
+      <div id="quizzes-trash-mobile-cards" class="block md:hidden p-3 space-y-2.5">
+        <p class="p-6 text-center text-xs text-gray-400">سلة المحذوفات فارغة.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Polls Management Sub-Tab (Independent Peer Container) -->
+  <div id="quizzes-polls-container" class="space-y-3 sm:space-y-4 hidden">
+    <!-- Info and Permissions Banner -->
+    <div class="glass p-3 rounded-xl border border-white/10 flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
+      <div class="space-y-1">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-white/10 text-gray-200 border border-white/15">صلاحيات الاستطلاع</span>
+          <span class="text-xs text-gray-300 font-semibold">متاح لقادة الدفعات (لمقررات ودفعات تخصصهم) والمشرف العام (لكافة الدفعات)</span>
+        </div>
+        <p class="text-[11px] text-gray-400">
+          لوضع الاستطلاع في أي مكان بالموقع استخدم الكود المختصر: <code class="bg-black/60 px-1.5 py-0.5 rounded text-gray-200 font-mono text-[11px] select-all">[dent_poll]</code> أو <code class="bg-black/60 px-1.5 py-0.5 rounded text-gray-300 font-mono text-[11px] select-all">[dent_component file="poll_widget.html"]</code>
+        </p>
+      </div>
+      <div class="flex items-center gap-2 self-stretch md:self-auto justify-end shrink-0">
+        <button onclick="AdminApp.loadAdminPolls()" class="btn btn-secondary text-xs py-1.5 px-3 flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/></svg>
+          <span>تحديث القائمة</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Polls Table (Desktop View) -->
+    <div class="glass rounded-xl overflow-x-auto border border-white/10 hidden md:block">
+      <table class="w-full text-right text-xs">
+        <thead class="bg-white/5 text-gray-300 border-b border-white/10">
+          <tr>
+            <th class="p-3 font-semibold">السؤال / العنوان</th>
+            <th class="p-3 font-semibold text-center">الدفعة المستهدفة</th>
+            <th class="p-3 font-semibold text-center">الأصوات</th>
+            <th class="p-3 font-semibold text-center">الحالة</th>
+            <th class="p-3 font-semibold text-center">تاريخ الانتهاء</th>
+            <th class="p-3 font-semibold text-center">الإجراءات</th>
+          </tr>
+        </thead>
+        <tbody id="quizzes-polls-table-body" class="divide-y divide-white/5">
+          <tr>
+            <td colspan="6" class="p-6 text-center text-gray-400">جارٍ جلب استطلاعات الرأي...</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Polls Mobile Cards View -->
+    <div id="quizzes-polls-mobile-cards" class="block md:hidden space-y-2.5">
+      <p class="p-6 text-center text-xs text-gray-400">جارٍ جلب استطلاعات الرأي...</p>
+    </div>
+  </div>
+</template>
+
+ <!-- Template for Cache & Pre-Warm Management -->
+    <template id="tpl-cache">
+    <div class="space-y-3 sm:space-y-4">
+        <!-- Header -->
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 shrink-0">
+            <div>
+                <h2 class="text-base sm:text-2xl font-bold text-white">ذاكرة الكاش والتجهيز المسبق</h2>
+                <p class="text-gray-400 text-xs hidden sm:block mt-0.5">استخراج وفهرسة نصوص المقررات لتوليد الاختبارات فورياً</p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0 flex-wrap">
+                <button onclick="AdminApp.migrateCacheHierarchy()" class="btn btn-secondary text-xs py-1.5 px-3" title="ترتيب ملفات الكاش في مجلدات حسب التخصص والمستوى والمقرر">ترتيب المجلدات</button>
+                <button onclick="AdminApp.scanDriveCatalog()" class="btn btn-secondary text-xs py-1.5 px-3">فحص وتحديث الفهرس</button>
+                <button id="btn-prewarm-now" onclick="AdminApp.runPrewarmCache()" class="btn btn-primary text-xs py-1.5 px-3.5 font-semibold">بدء التجهيز الشامل</button>
+            </div>
+        </div>
+
+        <!-- Summary Stats (Uniform, subtle styling) -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 shrink-0">
+            <div class="glass p-3 rounded-xl border border-white/10 hover:border-white/15 transition">
+                <span class="text-[11px] text-gray-400 block font-medium">الملفات في الكاش</span>
+                <span class="text-xl sm:text-2xl font-bold text-white font-mono block my-0.5" id="cache-count-display">0</span>
+                <span class="text-[11px] text-gray-400 font-mono block" id="cache-size-display">0 KB</span>
+            </div>
+            <div class="glass p-3 rounded-xl border border-white/10 hover:border-white/15 transition">
+                <span class="text-[11px] text-gray-400 block font-medium">الملفات المعلقة</span>
+                <span class="text-xl sm:text-2xl font-bold text-white font-mono block my-0.5" id="uncached-count-display">0</span>
+                <span class="text-[11px] text-gray-400 block">بانتظار الاستخراج</span>
+            </div>
+            <div class="glass p-3 rounded-xl border border-white/10 hover:border-white/15 transition">
+                <span class="text-[11px] text-gray-400 block font-medium">المواد الجاهزة</span>
+                <span class="text-xl sm:text-2xl font-bold text-white font-mono block my-0.5" id="subjects-with-files-display">0</span>
+                <span class="text-[11px] text-gray-400 block">من إجمالي المواد</span>
+            </div>
+            <div class="glass p-3 rounded-xl border border-white/10 hover:border-white/15 transition">
+                <span class="text-[11px] text-gray-400 block font-medium">صلاحية التخزين</span>
+                <span class="text-xl sm:text-2xl font-bold text-white font-mono block my-0.5">180 يوم</span>
+                <span class="text-[11px] text-gray-400 block">تجديد تلقائي</span>
+            </div>
+        </div>
+
+        <!-- Status Notice & Last Scan Label -->
+        <div class="bg-black/30 border border-white/10 p-2.5 sm:p-3 rounded-xl text-gray-300 text-xs flex flex-col sm:flex-row justify-between items-start sm:items-center gap-1.5 shrink-0">
+            <div>
+                <strong class="text-white">التجهيز المسبق:</strong>
+                استخراج نصوص الشباتر يحفظ وقت الطلاب أثناء الاختبارات ويتيح التوليد الفوري دون انتظار.
+            </div>
+            <div id="cache-last-scan-label" class="text-[11px] text-gray-400 font-mono">آخر فحص: نشط</div>
+        </div>
+
+        <!-- Pre-Warm Progress Box & Terminal Console -->
+        <div id="prewarm-progress-box" class="hidden glass p-3 sm:p-4 rounded-xl space-y-2 shrink-0">
+            <div class="flex justify-between items-center text-xs">
+                <span id="prewarm-status-msg" class="text-gray-300 font-medium">جاري معالجة واستخراج الملفات...</span>
+                <span id="prewarm-pct" class="font-mono font-bold text-white">0%</span>
+            </div>
+            <div class="w-full bg-black/40 rounded-full h-2 overflow-hidden border border-white/10">
+                <div id="prewarm-bar" class="bg-slate-300 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+            <div id="prewarm-log-console" class="bg-black/40 border border-white/10 rounded-lg p-2.5 font-mono text-[11px] text-gray-300 max-h-36 overflow-y-auto space-y-1 custom-scrollbar">
+            </div>
+        </div>
+
+        <!-- Full-Width File Management Container -->
+        <div class="glass rounded-xl p-3 sm:p-4 shrink-0 flex flex-col">
+            <!-- Header Tabs & Controls Bar -->
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-white/10 pb-3 mb-3">
+                <!-- Navigation Sub-Tabs -->
+                <div class="flex items-center gap-2">
+                    <button type="button" id="cache-tab-btn-stored" onclick="AdminApp.switchCacheSubTab('cached')" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-2 bg-white/10 text-white border border-white/15">
+                        <span>الملفات المخزنة في الكاش</span>
+                        <span id="cached-table-count" class="bg-white/10 px-1.5 py-0.5 rounded text-[11px] font-mono text-gray-200">0</span>
+                    </button>
+                    <button type="button" id="cache-tab-btn-pending" onclick="AdminApp.switchCacheSubTab('uncached')" class="px-3.5 py-1.5 rounded-lg text-xs font-medium transition flex items-center gap-2 text-gray-400 hover:text-white hover:bg-white/5 border border-transparent">
+                        <span>الملفات المعلقة</span>
+                        <span id="uncached-table-count" class="bg-white/5 px-1.5 py-0.5 rounded text-[11px] font-mono text-gray-400">0</span>
+                    </button>
+                </div>
+
+                <!-- Live Search & Filter (for Stored Files) -->
+                <div id="cache-filter-controls" class="flex items-center gap-2 flex-wrap">
+                    <div class="relative min-w-[200px] flex-1 sm:flex-initial">
+                        <input type="text" id="cache-search-input" oninput="AdminApp.onCacheSearch(this.value)" placeholder="بحث في الشباتر (الاسم، المعرف)..." class="input-field text-xs py-1.5 px-2.5 h-8 w-full pr-8">
+                        <svg class="w-3.5 h-3.5 text-gray-400 absolute right-2.5 top-2.5 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                        </svg>
+                    </div>
+                    <select id="cache-subject-filter" onchange="AdminApp.onCacheSubjectFilter(this.value)" class="input-field text-xs py-1 px-2 h-8 w-auto">
+                        <option value="all">جميع المواد</option>
+                    </select>
+                    <button onclick="AdminApp.clearCache()" class="btn btn-secondary hover:text-red-400 hover:border-red-500/30 text-xs py-1 px-2.5 h-8 whitespace-nowrap" title="تفريغ الكاش بالكامل">تفريغ الكاش</button>
+                </div>
+            </div>
+
+            <!-- Optional Pending Notice Bar (Visible inside Cached tab when pending files exist) -->
+            <div id="cache-pending-alert" class="hidden mb-3 p-2.5 rounded-lg bg-white/[0.03] border border-white/10 flex items-center justify-between gap-2 text-xs">
+                <div class="flex items-center gap-2 text-gray-300">
+                    <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                    <span>يوجد <strong class="text-white font-mono" id="pending-alert-count">0</strong> ملف معلق بانتظار الاستخراج.</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="AdminApp.switchCacheSubTab('uncached')" class="text-gray-300 hover:text-white underline text-[11px]">عرض الملفات المعلقة</button>
+                    <button onclick="AdminApp.prewarmPendingFilesOnly()" class="btn btn-secondary text-xs py-1 px-2.5 font-medium">تجهيز المعلقة الآن</button>
+                </div>
+            </div>
+
+            <!-- Panel 1: Cached Files View (Spacious Full Width, High Max-Height) -->
+            <div id="panel-cached-files" class="flex flex-col">
+                <div class="max-h-[580px] overflow-y-auto rounded-lg border border-white/10 bg-black/20 custom-scrollbar">
+                    <table class="w-full text-right text-xs">
+                        <thead class="bg-white/5 text-gray-400 border-b border-white/10 sticky top-0 z-10 backdrop-blur-sm">
+                            <tr>
+                                <th class="p-2.5 font-semibold">المادة والتخصص</th>
+                                <th class="p-2.5 font-semibold">الشابتر / الملف</th>
+                                <th class="p-2.5 font-semibold hidden md:table-cell">المسار في الكاش</th>
+                                <th class="p-2.5 font-semibold text-center">الحجم</th>
+                                <th class="p-2.5 font-semibold text-center">الإجراء</th>
+                            </tr>
+                        </thead>
+                        <tbody id="cached-files-list" class="divide-y divide-white/5">
+                            <tr>
+                                <td colspan="5" class="p-6 text-center text-gray-500">جاري التحميل...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="pt-2.5 mt-2 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-1.5 text-gray-500 text-[11px]">
+                    <span id="cache-showing-count" class="font-mono">عرض 0 من أصل 0 ملف</span>
+                    <span class="font-mono">المسار: /backend/text_cache/</span>
+                </div>
+            </div>
+
+            <!-- Panel 2: Pending / Uncached Files View (Full Width) -->
+            <div id="panel-uncached-files" class="hidden flex flex-col">
+                <div class="max-h-[580px] overflow-y-auto rounded-lg border border-white/10 bg-black/20 custom-scrollbar">
+                    <table class="w-full text-right text-xs">
+                        <thead class="bg-white/5 text-gray-400 border-b border-white/10 sticky top-0 z-10 backdrop-blur-sm">
+                            <tr>
+                                <th class="p-2.5 font-semibold">المادة والتخصص</th>
+                                <th class="p-2.5 font-semibold">الشابتر / الملف</th>
+                                <th class="p-2.5 font-semibold text-center">الحالة</th>
+                                <th class="p-2.5 font-semibold text-center">الإجراء</th>
+                            </tr>
+                        </thead>
+                        <tbody id="uncached-files-list" class="divide-y divide-white/5">
+                            <tr>
+                                <td colspan="4" class="p-6 text-center text-gray-500">لا توجد ملفات معلقة</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="pt-2.5 mt-2 flex justify-between items-center text-xs">
+                    <span class="text-gray-400 text-[11px]">تجهيز جميع الملفات المعلقة بالتتابع:</span>
+                    <button id="btn-prewarm-pending" onclick="AdminApp.prewarmPendingFilesOnly()" class="btn btn-secondary text-xs py-1.5 px-3 font-semibold">بدء تجهيز المعلقة الآن</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Automation Settings -->
+        <div class="glass rounded-xl p-3 sm:p-4 shrink-0">
+            <div class="flex justify-between items-center border-b border-white/10 pb-2 mb-3">
+                <h3 class="text-xs sm:text-sm font-bold text-white">إعدادات الأتمتة والفحص التلقائي</h3>
+                <button onclick="AdminApp.saveCacheSettings()" class="btn btn-primary text-xs py-1 px-3 font-medium">حفظ الإعدادات</button>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                <label class="flex items-start gap-2.5 cursor-pointer select-none bg-black/30 p-2.5 rounded-xl border border-white/5 hover:border-white/10 transition">
+                    <input type="checkbox" id="cache-auto-prewarm" class="mt-0.5 w-4 h-4 rounded bg-black/50 border-white/20 text-slate-400 focus:ring-0">
+                    <div>
+                        <span class="block text-xs font-semibold text-white">تجهيز الكاش تلقائياً عند إضافة شباتر جديدة</span>
+                        <span class="block text-[10px] text-gray-400 mt-0.5">سحب وتخزين الشباتر تلقائياً فور ربط المجلدات.</span>
+                    </div>
+                </label>
+                <div class="bg-black/30 p-2.5 rounded-xl border border-white/5 flex items-center justify-between gap-2">
+                    <div>
+                        <label class="block text-xs font-semibold text-white">الجدول الدوري للتخزين:</label>
+                        <span class="block text-[10px] text-gray-400">فحص دوري للتأكد من اكتمال النصوص.</span>
+                    </div>
+                    <select id="cache-periodic-schedule" class="input-field text-xs w-auto">
+                        <option value="daily_12pm">يومياً الساعة 12 ظهراً (مستحسن)</option>
+                        <option value="weekly">أسبوعياً</option>
+                        <option value="biweekly">كل أسبوعين</option>
+                        <option value="monthly">شهرياً</option>
+                        <option value="manual">يدوي فقط</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+    </div>
+    </template>
+
+ <!-- ========================================================================= -->
+ <!-- MODALS CONTAINER (Responsive bottom sheet on phone, centered modal on desktop) -->
+ <!-- ========================================================================= -->
+
+ <!-- 1. Password Modal -->
+ <div id="password-modal" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-sm hidden overflow-y-auto p-0 sm:p-4">
+ <div class="glass p-4 sm:p-6 rounded-t-2xl sm:rounded-2xl w-full max-w-2xl max-h-[92dvh] sm:max-h-[90vh] flex flex-col border border-white/10 shadow-2xl relative">
+ <div class="flex justify-between items-center pb-3 border-b border-white/10 shrink-0">
+ <h3 id="pass-modal-title" class="text-lg sm:text-xl font-bold text-white">إضافة / تعديل كلمة مرور</h3>
+ <button onclick="AdminApp.closeModal('password-modal')" class="text-gray-400 hover:text-white text-2xl font-bold p-1">&times;</button>
+ </div>
+ <div class="space-y-4 text-right overflow-y-auto flex-1 py-4 pr-1 custom-scrollbar">
+ <input type="hidden" id="pass-id">
+ <div>
+ <label class="block text-xs text-gray-400 mb-1">الوصف / التسمية (Label)</label>
+ <input type="text" id="pass-label" class="input-field text-sm" placeholder="مثال: أدمن الأسنان السنة الثالثة">
+ </div>
+ <div>
+ <label class="block text-xs text-gray-400 mb-1">كلمة المرور (Passkey String)</label>
+ <input type="text" id="pass-key" class="input-field text-sm font-mono" placeholder="أدخل رمز كلمة المرور...">
+ </div>
+ <div>
+ <label class="block text-xs text-gray-400 mb-1">السياقات المسموحة (Allowed Contexts)</label>
+ <input type="text" id="pass-contexts" class="input-field text-sm font-mono" placeholder="* للكل، أو: dentistry_3_1, medicine_2_1">
+ <p class="text-xs text-gray-500 mt-1">استخدم * للوصول الكامل، أو اكتب سياقات محددة مفصولة بفواصل.</p>
+ </div>
+ <div>
+ <label class="block text-xs text-gray-300 font-semibold mb-2">الصلاحيات التفصيلية (10 Permissions):</label>
+ <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3 bg-black/30 p-3 sm:p-4 rounded-xl border border-white/5">
+ <label class="flex items-center gap-2 text-xs text-gray-300 cursor-pointer">
+ <input type="checkbox" id="perm-add_subject" class="rounded bg-black/50 border-white/20 text-primary">
+ <span>إضافة مواد (<code class="text-accent">add_subject</code>)</span>
+ </label>
+ <label class="flex items-center gap-2 text-xs text-gray-300 cursor-pointer">
+ <input type="checkbox" id="perm-delete_subject" class="rounded bg-black/50 border-white/20 text-primary">
+ <span>حذف مواد (<code class="text-accent">delete_subject</code>)</span>
+ </label>
+ <label class="flex items-center gap-2 text-xs text-gray-300 cursor-pointer">
+ <input type="checkbox" id="perm-edit_core_subject" class="rounded bg-black/50 border-white/20 text-primary">
+ <span>تعديل أساسيات المادة (<code class="text-accent">edit_core_subject</code>)</span>
+ </label>
+ <label class="flex items-center gap-2 text-xs text-gray-300 cursor-pointer">
+ <input type="checkbox" id="perm-edit_basic_subject" class="rounded bg-black/50 border-white/20 text-primary">
+ <span>تعديل الروابط والفرعيات (<code class="text-accent">edit_basic_subject</code>)</span>
+ </label>
+ <label class="flex items-center gap-2 text-xs text-gray-300 cursor-pointer">
+ <input type="checkbox" id="perm-global_events" class="rounded bg-black/50 border-white/20 text-primary">
+ <span>أحداث عامة (<code class="text-accent">global_events</code>)</span>
+ </label>
+ <label class="flex items-center gap-2 text-xs text-gray-300 cursor-pointer">
+ <input type="checkbox" id="perm-semester_events" class="rounded bg-black/50 border-white/20 text-primary">
+ <span>أحداث الترم (<code class="text-accent">semester_events</code>)</span>
+ </label>
+ <label class="flex items-center gap-2 text-xs text-gray-300 cursor-pointer">
+ <input type="checkbox" id="perm-global_announcements" class="rounded bg-black/50 border-white/20 text-primary">
+ <span>إعلانات عامة (<code class="text-accent">global_announcements</code>)</span>
+ </label>
+ <label class="flex items-center gap-2 text-xs text-gray-300 cursor-pointer">
+ <input type="checkbox" id="perm-semester_announcements" class="rounded bg-black/50 border-white/20 text-primary">
+ <span>إعلانات الترم (<code class="text-accent">semester_announcements</code>)</span>
+ </label>
+ <label class="flex items-center gap-2 text-xs text-gray-300 cursor-pointer">
+ <input type="checkbox" id="perm-timetable" class="rounded bg-black/50 border-white/20 text-primary">
+ <span>الجداول الدراسية (<code class="text-accent">timetable</code>)</span>
+ </label>
+ <label class="flex items-center gap-2 text-xs text-gray-300 cursor-pointer">
+ <input type="checkbox" id="perm-manage_passwords" class="rounded bg-black/50 border-white/20 text-primary">
+ <span>إدارة الصلاحيات (<code class="text-accent">manage_passwords</code>)</span>
+ </label>
+ </div>
+ </div>
+ </div>
+ <div class="flex gap-2.5 sm:gap-3 pt-3 border-t border-white/10 shrink-0">
+ <button onclick="AdminApp.savePassword()" class="btn btn-primary flex-1 py-2.5">حفظ كلمة المرور</button>
+ <button onclick="AdminApp.closeModal('password-modal')" class="btn btn-secondary py-2.5 px-5">إلغاء</button>
+ </div>
+ </div>
+ </div>
+
+ <!-- 2. Event Modal -->
+ <div id="event-modal" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-sm hidden overflow-y-auto p-0 sm:p-4">
+ <div class="glass p-4 sm:p-6 rounded-t-2xl sm:rounded-2xl w-full max-w-lg max-h-[92dvh] sm:max-h-[90vh] flex flex-col border border-white/10 shadow-2xl">
+ <div class="flex justify-between items-center pb-3 border-b border-white/10 shrink-0">
+ <h3 id="event-modal-title" class="text-lg sm:text-xl font-bold text-white">إضافة / تعديل حدث</h3>
+ <button onclick="AdminApp.closeModal('event-modal')" class="text-gray-400 hover:text-white text-2xl font-bold p-1">&times;</button>
+ </div>
+ <div class="space-y-4 text-right overflow-y-auto flex-1 py-4 pr-1 custom-scrollbar">
+ <input type="hidden" id="evt-id">
+ <div>
+ <label class="block text-xs text-gray-400 mb-1">عنوان الحدث</label>
+ <input type="text" id="evt-title" class="input-field text-sm" placeholder="عنوان الحدث باللغة العربية...">
+ </div>
+ <div>
+ <label class="block text-xs text-gray-400 mb-1">نوع الحدث</label>
+ <select id="evt-type" class="input-field text-sm">
+ <option value="start">بداية ترم (start)</option>
+ <option value="exam">اختبارات (exam)</option>
+ <option value="holiday">إجازة رسمية (holiday)</option>
+ <option value="payment">مكافآت / رسوم (payment)</option>
+ <option value="other">حدث آخر (other)</option>
+ </select>
+ </div>
+ <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+ <div>
+ <label class="block text-xs text-gray-400 mb-1">تاريخ البداية</label>
+ <input type="date" id="evt-date" class="input-field text-sm">
+ </div>
+ <div>
+ <label class="block text-xs text-gray-400 mb-1">تاريخ النهاية (اختياري)</label>
+ <input type="date" id="evt-end-date" class="input-field text-sm">
+ </div>
+ </div>
+ <div>
+ <label class="block text-xs text-gray-400 mb-1">التاريخ الهجري (اختياري)</label>
+ <input type="text" id="evt-hijri" class="input-field text-sm" placeholder="مثال: 1447/02/15">
+ </div>
+ 
+ <div class="bg-black/30 p-3 rounded-xl border border-white/5 space-y-3">
+ <label class="flex items-center gap-2 text-sm text-gray-200 cursor-pointer">
+ <input type="checkbox" id="evt-is-global" class="rounded bg-black/50 border-white/20 text-primary" onchange="AdminApp.toggleEventTargetFields()">
+ <span class="font-semibold text-gray-300">حدث عام (يظهر لجميع التخصصات)</span>
+ </label>
+
+ <!-- Non-Global Batch Target Selector -->
+ <div id="evt-target-fields" class="space-y-3 pt-2 border-t border-white/10">
+ <div class="grid grid-cols-3 gap-2">
+ <div>
+ <label class="block text-xs text-gray-400 mb-1">التخصص</label>
+ <select id="evt-entry-spec" class="input-field text-xs" onchange="AdminApp.updateYearOptions('evt-entry-spec', 'evt-entry-year'); AdminApp.updateEventAudiencePreview();">
+ <option value="dentistry">أسنان</option>
+ <option value="medicine">بشري</option>
+ <option value="pre-med">تحضيري</option>
+ </select>
+ </div>
+ <div>
+ <label class="block text-xs text-gray-400 mb-1">السنة</label>
+ <select id="evt-entry-year" class="input-field text-xs" onchange="AdminApp.updateEventAudiencePreview()">
+ <option value="2">2</option>
+ <option value="3">3</option>
+ <option value="4">4</option>
+ <option value="5">5</option>
+ <option value="6">6</option>
+ </select>
+ </div>
+ <div>
+ <label class="block text-xs text-gray-400 mb-1">الترم</label>
+ <select id="evt-entry-sem" class="input-field text-xs" onchange="AdminApp.updateEventAudiencePreview()">
+ <option value="1">1</option>
+ <option value="2">2</option>
+ </select>
+ </div>
+ </div>
+ </div>
+
+ <!-- Target Audience Preview Pill -->
+ <div id="evt-audience-pill" class="text-xs bg-gray-500/10 border border-gray-500/30 text-gray-200 px-3 py-1.5 rounded-lg flex items-center gap-2">
+ <span id="evt-audience-text">الفئة المستهدفة: جميع الدفعات والتخصصات (عام)</span>
+ </div>
+ </div>
+ </div>
+ <div class="flex gap-2.5 sm:gap-3 pt-3 border-t border-white/10 shrink-0">
+ <button onclick="AdminApp.saveEvent()" class="btn btn-primary flex-1 py-2.5">حفظ الحدث</button>
+ <button onclick="AdminApp.closeModal('event-modal')" class="btn btn-secondary py-2.5 px-5">إلغاء</button>
+ </div>
+ </div>
+ </div>
+
+ <!-- 3. Add Subject Modal -->
+ <div id="add-subject-modal" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-sm hidden overflow-y-auto p-0 sm:p-4">
+ <div class="glass p-4 sm:p-6 rounded-t-2xl sm:rounded-2xl w-full max-w-md max-h-[92dvh] sm:max-h-[90vh] flex flex-col border border-white/10 shadow-2xl">
+ <div class="flex justify-between items-center pb-3 border-b border-white/10 shrink-0">
+ <div class="flex items-center gap-2 flex-wrap">
+ <h3 class="text-lg sm:text-xl font-bold text-white">إضافة مادة جديدة</h3>
+ <span id="add-sub-target-badge" class="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"></span>
+ </div>
+ <button onclick="AdminApp.closeModal('add-subject-modal')" class="text-gray-400 hover:text-white text-2xl font-bold p-1">&times;</button>
+ </div>
+ <div class="space-y-4 text-right overflow-y-auto flex-1 py-4 pr-1 custom-scrollbar">
+ <div>
+ <label class="block text-xs text-gray-400 mb-1">اسم المادة (English Name)</label>
+ <input type="text" id="add-sub-name" class="input-field text-sm" placeholder="e.g. Oral Pathology">
+ </div>
+ <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+ <div>
+ <label class="block text-xs text-gray-400 mb-1">الساعات المعتمدة</label>
+ <input type="number" id="add-sub-hours" class="input-field text-sm" placeholder="3">
+ </div>
+ <div>
+ <label class="block text-xs text-gray-400 mb-1">توزيع الدرجات</label>
+ <input type="text" id="add-sub-marks" class="input-field text-sm" placeholder="مثال: 40 ميد، 60 فاينل">
+ </div>
+ </div>
+ <p class="text-xs text-gray-300 bg-black/30 p-3 rounded-xl border border-white/10">
+ عند إنشاء المادة، سيتم تلقائياً ربط وإنشاء مجلدات Google Drive الخاصة بالشباتر والمواد عبر Webhook.
+ </p>
+ </div>
+ <div class="flex gap-2.5 sm:gap-3 pt-3 border-t border-white/10 shrink-0">
+ <button onclick="AdminApp.saveNewSubject()" class="btn btn-primary flex-1 py-2.5">إضافة المادة</button>
+ <button onclick="AdminApp.closeModal('add-subject-modal')" class="btn btn-secondary py-2.5 px-5">إلغاء</button>
+ </div>
+ </div>
+ </div>
+
+ <!-- 4. Edit Subject Modal -->
+ <div id="edit-subject-modal" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-sm hidden overflow-y-auto p-0 sm:p-4">
+ <div class="glass p-4 sm:p-6 rounded-t-2xl sm:rounded-2xl w-full max-w-lg max-h-[92dvh] sm:max-h-[90vh] flex flex-col border border-white/10 shadow-2xl">
+ <div class="flex justify-between items-center pb-3 border-b border-white/10 shrink-0">
+ <h3 class="text-lg sm:text-xl font-bold text-white">تعديل المادة</h3>
+ <button onclick="AdminApp.closeModal('edit-subject-modal')" class="text-gray-400 hover:text-white text-2xl font-bold p-1">&times;</button>
+ </div>
+ <div class="space-y-4 text-right overflow-y-auto flex-1 py-4 pr-1 custom-scrollbar">
+ <input type="hidden" id="edit-sub-id">
+ <div>
+ <label class="block text-xs text-gray-400 mb-1">اسم المادة (English Name)</label>
+ <input type="text" id="edit-sub-name" class="input-field text-sm">
+ </div>
+ <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+ <div>
+ <label class="block text-xs text-gray-400 mb-1">الساعات المعتمدة</label>
+ <input type="text" id="edit-sub-hours" class="input-field text-sm">
+ </div>
+ <div>
+ <label class="block text-xs text-gray-400 mb-1">توزيع الدرجات</label>
+ <input type="text" id="edit-sub-marks" class="input-field text-sm" placeholder="مثال: 40 ميد، 60 فاينل">
+ </div>
+ </div>
+ <div>
+ <label class="block text-xs text-gray-400 mb-1">معرف مجلد الشباتر (Drive Folder ID)</label>
+ <input type="text" id="edit-sub-chap-folder" class="input-field text-sm font-mono" placeholder="Folder ID...">
+ </div>
+ <div>
+ <label class="block text-xs text-gray-400 mb-1">معرف مجلد التجميعات (Drive Folder ID)</label>
+ <input type="text" id="edit-sub-mat-folder" class="input-field text-sm font-mono" placeholder="Folder ID...">
+ </div>
+ </div>
+ <div class="flex gap-2.5 sm:gap-3 pt-3 border-t border-white/10 shrink-0">
+ <button onclick="AdminApp.saveEditedSubject()" class="btn btn-primary flex-1 py-2.5">حفظ التعديلات</button>
+ <button onclick="AdminApp.closeModal('edit-subject-modal')" class="btn btn-secondary py-2.5 px-5">إلغاء</button>
+ </div>
+ </div>
+ </div>
+
+ <!-- 5. Add Link Modal -->
+ <div id="add-link-modal" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-sm hidden overflow-y-auto p-0 sm:p-4">
+ <div class="glass p-4 sm:p-6 rounded-t-2xl sm:rounded-2xl w-full max-w-md max-h-[92dvh] sm:max-h-[90vh] flex flex-col border border-white/10 shadow-2xl">
+ <div class="flex justify-between items-center pb-3 border-b border-white/10 shrink-0">
+ <h3 class="text-lg sm:text-xl font-bold text-white">إضافة رابط مساعد جديد</h3>
+ <button onclick="AdminApp.closeModal('add-link-modal')" class="text-gray-400 hover:text-white text-2xl font-bold p-1">&times;</button>
+ </div>
+ <div class="space-y-4 text-right overflow-y-auto flex-1 py-4 pr-1 custom-scrollbar">
+ <input type="hidden" id="link-sub-id">
+ <div>
+ <label class="block text-xs text-gray-400 mb-1">عنوان الرابط</label>
+ <input type="text" id="link-title" class="input-field text-sm" placeholder="مثال: شرح شابتر 1 على يوتيوب">
+ </div>
+ <div>
+ <label class="block text-xs text-gray-400 mb-1">رابط URL</label>
+ <input type="url" id="link-url" class="input-field text-sm font-mono" placeholder="https://youtube.com/watch?... أو https://drive.google.com/...">
+ </div>
+ </div>
+ <div class="flex gap-2.5 sm:gap-3 pt-3 border-t border-white/10 shrink-0">
+ <button onclick="AdminApp.saveNewLink()" class="btn btn-primary flex-1 py-2.5">إضافة الرابط</button>
+ <button onclick="AdminApp.closeModal('add-link-modal')" class="btn btn-secondary py-2.5 px-5">إلغاء</button>
+ </div>
+ </div>
+ </div>
+
+ <!-- 6. Class Timetable Entry Modal -->
+ <div id="class-modal" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-sm hidden overflow-y-auto p-0 sm:p-4">
+ <div class="glass p-4 sm:p-6 rounded-t-2xl sm:rounded-2xl w-full max-w-md max-h-[92dvh] sm:max-h-[90vh] flex flex-col border border-white/10 shadow-2xl">
+ <div class="flex justify-between items-center pb-3 border-b border-white/10 shrink-0">
+ <div class="flex items-center gap-2 flex-wrap">
+ <h3 class="text-lg sm:text-xl font-bold text-white">إضافة حصة / محاضرة</h3>
+ <span id="class-modal-target-badge" class="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"></span>
+ </div>
+ <button onclick="AdminApp.closeModal('class-modal')" class="text-gray-400 hover:text-white text-2xl font-bold p-1">&times;</button>
+ </div>
+ <div class="space-y-4 text-right overflow-y-auto flex-1 py-4 pr-1 custom-scrollbar">
+ <div class="grid grid-cols-3 gap-2">
+ <div>
+ <label class="block text-xs text-gray-400 mb-1">التخصص</label>
+ <select id="cls-entry-spec" class="input-field text-xs" onchange="AdminApp.updateYearOptions('cls-entry-spec', 'cls-entry-year')">
+ <option value="dentistry">أسنان</option>
+ <option value="medicine">بشري</option>
+ <option value="pre-med">تحضيري</option>
+ </select>
+ </div>
+ <div>
+ <label class="block text-xs text-gray-400 mb-1">السنة</label>
+ <select id="cls-entry-year" class="input-field text-xs">
+ <option value="2">2</option>
+ <option value="3">3</option>
+ <option value="4">4</option>
+ <option value="5">5</option>
+ <option value="6">6</option>
+ </select>
+ </div>
+ <div>
+ <label class="block text-xs text-gray-400 mb-1">الترم</label>
+ <select id="cls-entry-sem" class="input-field text-xs">
+ <option value="1">1</option>
+ <option value="2">2</option>
+ </select>
+ </div>
+ </div>
+ <div>
+ <label class="block text-xs text-gray-400 mb-1">اليوم</label>
+ <select id="cls-entry-day" class="input-field text-sm">
+ <option value="الأحد">الأحد</option>
+ <option value="الإثنين">الإثنين</option>
+ <option value="الثلاثاء">الثلاثاء</option>
+ <option value="الأربعاء">الأربعاء</option>
+ <option value="الخميس">الخميس</option>
+ </select>
+ </div>
+ <div>
+ <label class="block text-xs text-gray-400 mb-1">المجموعة</label>
+ <select id="cls-entry-group" class="input-field text-sm">
+ <option value="المجموعة A">المجموعة A</option>
+ <option value="المجموعة B">المجموعة B</option>
+ <option value="كل المجموعات">كل المجموعات</option>
+ </select>
+ </div>
+ <div>
+ <label class="block text-xs text-gray-400 mb-1">اسم المادة / المحاضرة</label>
+ <input type="text" id="cls-entry-subject" class="input-field text-sm" placeholder="مثال: Anatomy Lecture">
+ </div>
+ <div class="grid grid-cols-2 gap-3">
+ <div>
+ <label class="block text-xs text-gray-400 mb-1">وقت البداية</label>
+ <input type="text" id="cls-entry-start" class="input-field text-sm" placeholder="08:00">
+ </div>
+ <div>
+ <label class="block text-xs text-gray-400 mb-1">وقت النهاية</label>
+ <input type="text" id="cls-entry-end" class="input-field text-sm" placeholder="10:00">
+ </div>
+ </div>
+ <div>
+ <label class="block text-xs text-gray-400 mb-1">نوع المحاضرة</label>
+ <select id="cls-entry-type" class="input-field text-sm">
+ <option value="نظري (Theory)">نظري (Theory)</option>
+ <option value="عملي (Practical)">عملي (Practical)</option>
+ <option value="إكلينيكي (Clinical)">إكلينيكي (Clinical)</option>
+ <option value="أخرى">أخرى</option>
+ </select>
+ </div>
+ </div>
+ <div class="flex gap-2.5 sm:gap-3 pt-3 border-t border-white/10 shrink-0">
+ <button onclick="AdminApp.saveNewClass()" class="btn btn-primary flex-1 py-2.5">حفظ الحصة</button>
+ <button onclick="AdminApp.closeModal('class-modal')" class="btn btn-secondary py-2.5 px-5">إلغاء</button>
+ </div>
+ </div>
+ </div>
+
+ <!-- 7. Snapshot Preview & Rollback Confirmation Modal -->
+ <div id="snapshot-modal" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/85 backdrop-blur-sm hidden overflow-y-auto p-0 sm:p-4">
+ <div class="glass p-4 sm:p-7 rounded-t-2xl sm:rounded-2xl w-full max-w-4xl max-h-[92dvh] sm:max-h-[92vh] flex flex-col border border-white/15 shadow-2xl">
+
+ <!-- Modal Header -->
+ <div class="flex justify-between items-start pb-3.5 border-b border-white/10 shrink-0">
+ <div class="min-w-0 flex-1">
+ <div class="flex flex-wrap items-center gap-2 mb-1">
+ <h3 class="text-base sm:text-xl font-bold text-white flex items-center gap-2">
+ تفاصيل النقطة والمقارنة
+ </h3>
+ <span id="snap-modal-rel-time" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sky-500/15 text-sky-300 border border-sky-500/25"></span>
+ <span id="snap-modal-id-badge" class="px-2 py-0.5 rounded text-[11px] font-mono bg-white/5 text-gray-400 border border-white/10 select-all cursor-pointer" title="انقر للنسخ" onclick="AdminApp.copyToClipboard(this.innerText, 'تم نسخ معرف اللقطة')"></span>
+ </div>
+ <p id="snap-modal-subtitle" class="text-gray-400 text-xs"></p>
+ </div>
+ <button onclick="AdminApp.closeModal('snapshot-modal')" class="text-gray-400 hover:text-white text-2xl font-bold leading-none p-1 shrink-0">&times;</button>
+ </div>
+
+ <!-- Tab Navigation inside Snapshot Modal -->
+ <div class="flex border-b border-white/10 my-3 gap-1.5 shrink-0 overflow-x-auto pb-1 custom-scrollbar">
+ <button onclick="AdminApp.switchSnapshotModalTab('overview')" id="snap-nav-overview" class="snap-modal-tab-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-sky-600/30 text-sky-300 border border-sky-500/30 flex items-center gap-1.5 whitespace-nowrap">
+ مقارنة حية
+ </button>
+ <button onclick="AdminApp.switchSnapshotModalTab('subjects')" id="snap-nav-subjects" class="snap-modal-tab-btn px-3 py-1.5 text-xs font-semibold rounded-lg text-gray-400 hover:bg-white/5 hover:text-white border border-transparent flex items-center gap-1.5 whitespace-nowrap">
+ المواد والروابط (<span id="snap-tab-subjects-count">0</span>)
+ </button>
+ <button onclick="AdminApp.switchSnapshotModalTab('content')" id="snap-nav-content" class="snap-modal-tab-btn px-3 py-1.5 text-xs font-semibold rounded-lg text-gray-400 hover:bg-white/5 hover:text-white border border-transparent flex items-center gap-1.5 whitespace-nowrap">
+ الجداول والإعلانات
+ </button>
+ <button onclick="AdminApp.switchSnapshotModalTab('export')" id="snap-nav-export" class="snap-modal-tab-btn px-3 py-1.5 text-xs font-semibold rounded-lg text-gray-400 hover:bg-white/5 hover:text-white border border-transparent flex items-center gap-1.5 whitespace-nowrap">
+ JSON
+ </button>
+ </div>
+
+ <!-- Scrollable Tab Content Container -->
+ <div class="flex-1 overflow-y-auto pr-1 space-y-4 min-h-[220px] custom-scrollbar">
+
+ <!-- TAB 1: OVERVIEW & LIVE DIFF -->
+ <div id="snap-tab-overview-content" class="space-y-4">
+ <div class="bg-black/40 border border-white/10 p-3.5 sm:p-4 rounded-xl">
+ <div class="flex items-center justify-between gap-2 mb-1.5">
+ <span class="text-xs text-gray-400 font-semibold uppercase tracking-wider">العملية المنفذة</span>
+ <span id="snap-modal-actor" class="text-xs text-sky-400 font-medium"></span>
+ </div>
+ <p id="snap-modal-desc" class="text-white text-sm sm:text-base font-semibold leading-relaxed"></p>
+ </div>
+
+ <div>
+ <div class="flex items-center justify-between mb-2">
+ <span class="text-xs text-gray-400 uppercase tracking-wider font-semibold">مقارنة حالة اللقطة بالحالة المباشرة:</span>
+ </div>
+ <div id="snap-metrics-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2"></div>
+ </div>
+
+ <div id="snap-diff-section" class="bg-black/30 border border-white/10 p-3.5 sm:p-4 rounded-xl space-y-3">
+ <h4 class="text-xs font-bold text-white flex items-center gap-2">
+ تحليل الفروقات الدقيقة:
+ </h4>
+ <div id="snap-diff-container" class="space-y-2 text-xs"></div>
+ </div>
+
+ <div class="bg-rose-500/5 border border-rose-500/20 p-3.5 rounded-xl space-y-1.5 text-xs text-rose-200">
+ <p class="font-bold text-rose-300 flex items-center gap-1.5 text-xs sm:text-sm">
+ إذا قمت بتأكيد الاستعادة:
+ </p>
+ <ul class="space-y-1 list-disc list-inside text-gray-300">
+ <li>سيتم <strong class="text-white">استبدال كامل محتويات الموقع</strong> بحالتها الدقيقة عند هذه اللحظة.</li>
+ <li>سيأخذ النظام <strong class="text-emerald-300">نسخة أمان فورية</strong> قبل التنفيذ يمكنك العودة إليها فوراً.</li>
+ </ul>
+ </div>
+ </div>
+
+ <!-- TAB 2: SUBJECTS & LINKS EXPLORER -->
+ <div id="snap-tab-subjects-content" class="hidden space-y-3">
+ <div class="flex flex-col sm:flex-row gap-2 bg-black/40 p-3 rounded-xl border border-white/10">
+ <div class="flex-1">
+ <input type="text" id="snap-sub-search" class="input-field text-xs py-2 w-full" placeholder="بحث في مواد اللقطة..." oninput="AdminApp.filterSnapshotSubjects()">
+ </div>
+ <div class="w-full sm:w-48">
+ <select id="snap-sub-spec-filter" class="input-field text-xs py-2 w-full" onchange="AdminApp.filterSnapshotSubjects()">
+ <option value="">جميع التخصصات</option>
+ <option value="dentistry">أسنان</option>
+ <option value="medicine">بشري</option>
+ <option value="pre-med">تحضيري</option>
+ </select>
+ </div>
+ </div>
+ <div id="snap-subjects-list" class="space-y-2 max-h-96 overflow-y-auto custom-scrollbar"></div>
+ </div>
+
+ <!-- TAB 3: OTHER CONTENT -->
+ <div id="snap-tab-content-content" class="hidden space-y-4">
+ <div class="flex gap-2 border-b border-white/10 pb-2 overflow-x-auto">
+ <button onclick="AdminApp.switchSnapshotContentSubTab('classes')" id="snap-subtab-btn-classes" class="text-xs px-3 py-1.5 rounded-md bg-emerald-500/20 text-emerald-300 font-semibold border border-emerald-500/30 whitespace-nowrap">الجداول الدراسية</button>
+ <button onclick="AdminApp.switchSnapshotContentSubTab('announcements')" id="snap-subtab-btn-announcements" class="text-xs px-3 py-1.5 rounded-md text-gray-400 hover:text-white whitespace-nowrap">الإعلانات والمهام</button>
+ <button onclick="AdminApp.switchSnapshotContentSubTab('events')" id="snap-subtab-btn-events" class="text-xs px-3 py-1.5 rounded-md text-gray-400 hover:text-white whitespace-nowrap">التقويم والأحداث</button>
+ </div>
+ <div id="snap-subtab-classes" class="space-y-2 max-h-96 overflow-y-auto custom-scrollbar"></div>
+ <div id="snap-subtab-announcements" class="hidden space-y-2 max-h-96 overflow-y-auto custom-scrollbar"></div>
+ <div id="snap-subtab-events" class="hidden space-y-2 max-h-96 overflow-y-auto custom-scrollbar"></div>
+ </div>
+
+ <!-- TAB 4: JSON & EXPORT -->
+ <div id="snap-tab-export-content" class="hidden space-y-3">
+ <div class="flex flex-wrap gap-2 justify-between items-center bg-black/40 p-3 rounded-xl border border-white/10">
+ <div>
+ <h4 class="text-xs font-bold text-white">تصدير بيانات اللقطة كملف JSON</h4>
+ <p class="text-[11px] text-gray-400">يمكنك تحميل هذه النقطة محلياً أو نسخ محتواها.</p>
+ </div>
+ <div class="flex gap-2">
+ <button onclick="AdminApp.copySnapshotJson()" class="btn btn-secondary text-xs py-1.5 px-3 flex items-center gap-1">
+ نسخ JSON
+ </button>
+ <button onclick="AdminApp.downloadSnapshotJson()" class="btn btn-primary text-xs py-1.5 px-3 flex items-center gap-1">
+ تحميل .json
+ </button>
+ </div>
+ </div>
+ <pre id="snap-raw-json-box" class="bg-black/60 p-3 rounded-xl text-[11px] font-mono text-emerald-400/90 max-h-80 overflow-auto border border-white/10 custom-scrollbar select-all"></pre>
+ </div>
+
+ </div>
+
+ <!-- Modal Footer with Action Buttons -->
+ <div class="flex flex-col sm:flex-row gap-2.5 pt-3.5 mt-2 border-t border-white/10 shrink-0">
+ <button id="snap-execute-rollback-btn" class="btn bg-rose-600 hover:bg-rose-500 text-white flex-1 py-2.5 text-xs font-bold shadow-lg flex items-center justify-center gap-2 transition-all">
+  تأكيد استعادة حالة الموقع لهذه اللحظة
+ </button>
+ <button onclick="AdminApp.closeModal('snapshot-modal')" class="btn btn-secondary py-2.5 px-5 text-xs">إغلاق</button>
+ </div>
+ </div>
+ </div>
+
+ <!-- 8. Gemini Key Modal -->
+ <div id="gemini-key-modal" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-sm hidden overflow-y-auto p-0 sm:p-4">
+ <div class="glass p-4 sm:p-6 rounded-t-2xl sm:rounded-2xl w-full max-w-md max-h-[92dvh] sm:max-h-[90vh] flex flex-col border border-white/10 shadow-2xl">
+ <div class="flex justify-between items-center pb-3 border-b border-white/10 shrink-0">
+ <h3 id="gemini-key-modal-title" class="text-lg sm:text-xl font-bold text-white">إضافة مفتاح معالجة ذكية جديد</h3>
+ <button onclick="AdminApp.closeModal('gemini-key-modal')" class="text-gray-400 hover:text-white text-2xl font-bold p-1">&times;</button>
+ </div>
+ <div class="space-y-4 text-right overflow-y-auto flex-1 py-4 pr-1 custom-scrollbar">
+ <input type="hidden" id="gemini-key-index" value="-1">
+ <input type="hidden" id="gemini-key-id" value="">
+ <div>
+ <label class="block text-xs text-gray-400 mb-1">تسمية / وصف المفتاح (Label)</label>
+ <input type="text" id="gemini-key-label" class="input-field text-sm" placeholder="مثال: مفتاح إضافي #3 (Google AI Studio)">
+ </div>
+ <div>
+ <label class="block text-xs text-gray-400 mb-1">رمز المفتاح (API Key)</label>
+ <input type="text" id="gemini-key-val" class="input-field text-sm font-mono" placeholder="AIzaSy... أو AQ...">
+ <p class="text-[11px] text-gray-500 mt-1">مفتاح API صالح من Google AI Studio (يبدأ بـ <code>AIzaSy</code> أو <code>AQ.</code>).</p>
+ </div>
+ </div>
+ <div class="flex gap-2.5 sm:gap-3 pt-3 border-t border-white/10 shrink-0">
+ <button id="gemini-key-save-btn" onclick="AdminApp.saveGeminiKey()" class="btn btn-primary flex-1 py-2.5">حفظ واختبار المفتاح</button>
+ <button onclick="AdminApp.closeModal('gemini-key-modal')" class="btn btn-secondary py-2.5 px-5">إلغاء</button>
+ </div>
+ </div>
+ </div>
+
+ <!-- 9. Rename Quiz Modal -->
+ <div id="rename-quiz-modal" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-sm hidden overflow-y-auto p-0 sm:p-4">
+ <div class="glass p-4 sm:p-6 rounded-t-2xl sm:rounded-2xl w-full max-w-md max-h-[92dvh] sm:max-h-[90vh] flex flex-col border border-white/10 shadow-2xl">
+ <div class="flex justify-between items-center pb-3 border-b border-white/10 shrink-0">
+ <h3 class="text-lg sm:text-xl font-bold text-white">تعديل اسم الاختبار</h3>
+ <button onclick="AdminApp.closeModal('rename-quiz-modal')" class="text-gray-400 hover:text-white text-2xl font-bold p-1">&times;</button>
+ </div>
+ <div class="space-y-4 text-right overflow-y-auto flex-1 py-4 pr-1 custom-scrollbar">
+ <input type="hidden" id="rename-quiz-id" value="">
+ <div>
+ <label class="block text-xs text-gray-400 mb-1">الاسم الحالي للاختبار</label>
+ <div id="rename-quiz-old-name" class="text-sm text-gray-300 bg-black/30 p-2.5 rounded-xl font-mono truncate border border-white/5"></div>
+ </div>
+ <div>
+ <label class="block text-xs text-gray-400 mb-1">الاسم الجديد للاختبار</label>
+ <input type="text" id="rename-quiz-new-name" class="input-field text-sm w-full" placeholder="أدخل اسم الاختبار الجديد..." onkeydown="if(event.key==='Enter') AdminApp.submitRenameQuiz()">
+ </div>
+ </div>
+ <div class="flex gap-2.5 sm:gap-3 pt-3 border-t border-white/10 shrink-0">
+ <button id="rename-quiz-save-btn" onclick="AdminApp.submitRenameQuiz()" class="btn btn-primary flex-1 py-2.5 font-medium">حفظ التعديل</button>
+ <button onclick="AdminApp.closeModal('rename-quiz-modal')" class="btn btn-secondary py-2.5 px-5">إلغاء</button>
+ </div>
+ </div>
+ </div>
+
+  <!-- 10. Admin Quiz Player Modal (Exact Same Engine as Quiz Bank) -->
+  <div id="admin-quiz-player-modal" class="fixed inset-0 z-50 flex items-start justify-center bg-black/85 backdrop-blur-md hidden overflow-y-auto p-2 sm:p-4 custom-scrollbar">
+    <div class="dent-quiz-container" style="max-width: 850px; width: 100%; margin: 20px auto; padding: 0 10px;">
+      <!-- Player Section (Exact same as in quiz bank) -->
+      <div class="dent-quiz-card dent-player-area" id="dent-player-view" style="display: block;">
+          <div class="dent-player-controls">
+              <button id="dp-back-btn" class="dent-quiz-btn dent-btn-secondary" onclick="AdminApp.closeAdminQuizPlayer()">العودة للقائمة</button>
+              <button id="dp-reveal-all-btn" class="dent-quiz-btn dent-btn-secondary" onclick="AdminApp.toggleRevealAllAnswers()">إظهار توضيح الإجابات</button>
+              <button id="dp-export-btn" class="dent-quiz-btn dent-btn-secondary" onclick="AdminApp.exportCurrentPlayerQuiz()" style="display: inline-flex; align-items: center; gap: 5px;" title="تصدير الاختبار (PDF / طباعة)">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                  تصدير الاختبار
+              </button>
+          </div>
+
+          <div class="dent-player-modes-row" style="display: flex; gap: 10px; margin-bottom: 18px; text-align: right;">
+              <div style="flex: 1;">
+                  <label class="dent-quiz-label" style="margin-bottom: 5px;">طريقة العرض:</label>
+                  <select id="dp-view-mode" class="dent-quiz-input" onchange="AdminApp.onPlayerViewModeChange(this.value)" style="height: 36px !important; min-height: 36px !important; line-height: 34px !important; font-size: 0.8rem !important; padding: 0 10px !important; vertical-align: middle;">
+                      <option value="list">عرض جميع الأسئلة</option>
+                      <option value="focused">سؤال تلو الآخر (تركيز)</option>
+                  </select>
+              </div>
+          </div>
+
+          <div class="dent-quiz-header" id="dp-title">عنوان الاختبار</div>
+          <div id="dp-meta-sub" style="text-align: center; font-size: 0.82rem; color: #64748b; margin-bottom: 18px;"></div>
+          <div id="dp-notice-banner" style="display: none;"></div>
+          
+          <!-- Minimal Question Navigator Bar -->
+          <div class="dent-nav-bar" id="dp-navigator" style="display: none;"></div>
+
+          <div class="dent-score-board" id="dp-score"></div>
+          
+          <div id="dp-questions-container"></div>
+
+          <div id="dp-focused-nav" style="display: none; justify-content: space-between; gap: 10px; margin-top: 15px; margin-bottom: 10px;">
+              <button id="dp-prev-btn" class="dent-quiz-btn dent-btn-secondary" onclick="AdminApp.onPlayerPrevQuestion()" style="margin-top: 0; padding: 9px; font-size: 0.86rem; flex: 1;">السؤال السابق</button>
+              <button id="dp-next-btn" class="dent-quiz-btn" onclick="AdminApp.onPlayerNextQuestion()" style="margin-top: 0; padding: 9px; font-size: 0.86rem; flex: 1;">السؤال التالي</button>
+          </div>
+          
+          <button id="dp-submit-btn" class="dent-quiz-btn" onclick="AdminApp.submitPlayerQuiz()" style="margin-top: 18px;">حساب النتيجة النهائية وتصحيح الاختبار</button>
+      </div>
+    </div>
+  </div>
+
+
+
+  <!-- Mobile Bottom Navigation Bar -->
+  <nav id="mobile-bottom-nav" class="fixed bottom-0 inset-x-0 h-14 bg-[#161616]/95 backdrop-blur-md border-t border-white/10 px-2 grid grid-cols-5 items-center z-40 md:hidden select-none">
+    <button type="button" onclick="AdminApp.switchTab('subjects')" class="mobile-nav-item flex flex-col items-center justify-center gap-0.5 py-1 text-white font-medium" data-tab="subjects">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path>
+      </svg>
+      <span class="text-[10px] leading-tight">المواد</span>
+    </button>
+    <button type="button" onclick="AdminApp.switchTab('classes')" class="mobile-nav-item flex flex-col items-center justify-center gap-0.5 py-1 text-gray-400 hover:text-white" data-tab="classes">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+      </svg>
+      <span class="text-[10px] leading-tight">الجداول</span>
+    </button>
+    <button type="button" onclick="AdminApp.switchTab('quizzes')" class="mobile-nav-item flex flex-col items-center justify-center gap-0.5 py-1 text-gray-400 hover:text-white" data-tab="quizzes">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path>
+      </svg>
+      <span class="text-[10px] leading-tight">الاختبارات</span>
+    </button>
+    <button type="button" onclick="AdminApp.switchTab('events')" class="mobile-nav-item flex flex-col items-center justify-center gap-0.5 py-1 text-gray-400 hover:text-white" data-tab="events">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+      </svg>
+      <span class="text-[10px] leading-tight">التقويم</span>
+    </button>
+    <button type="button" onclick="AdminApp.toggleMobileDrawer()" class="mobile-nav-item flex flex-col items-center justify-center gap-0.5 py-1 text-gray-400 hover:text-white" id="mobile-nav-more">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h8m-8 6h16"></path>
+      </svg>
+      <span class="text-[10px] leading-tight">المزيد</span>
+    </button>
+  </nav>
+
+  <!-- Quill JS (Lazy-Loaded Dynamically on Announcements Tab) -->
+  <style>
+  .ql-toolbar.ql-snow { border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(0, 0, 0, 0.4); border-top-left-radius: 0.5rem; border-top-right-radius: 0.5rem; }
+  .ql-container.ql-snow { border: 1px solid rgba(255, 255, 255, 0.1); border-bottom-left-radius: 0.5rem; border-bottom-right-radius: 0.5rem; }
+  .ql-snow .ql-stroke { stroke: #e2e8f0; }
+  .ql-snow .ql-fill { fill: #e2e8f0; }
+  .ql-snow .ql-picker { color: #e2e8f0; }
+  .ql-editor { font-family: 'Outfit', 'Noto Kufi Arabic', sans-serif; font-size: 1rem; }
+  </style>
+
+  <script>
+    (function() {
+      var s = document.createElement('script');
+      s.src = 'admin_app.js?v=' + Date.now();
+      s.async = false;
+      document.body.appendChild(s);
+    })();
+  </script>
+</body>
+</html>

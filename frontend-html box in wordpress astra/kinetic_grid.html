@@ -1,0 +1,1173 @@
+<!-- Dent2025 Interactive Monochrome White Kinetic Grid Background -->
+<style id="dent-kinetic-grid-style">
+    #dent-kinetic-canvas {
+        position: fixed !important;
+        top: 0 !important;
+        left: 0 !important;
+        width: 100vw !important;
+        height: 100vh !important;
+        z-index: -1 !important;
+        pointer-events: none !important;
+        background-color: #121212 !important;
+    }
+    /* Minimal container transparency so canvas shines through on ALL Astra page layouts & templates */
+    html, body, #page, .site-content, .ast-plain-container, .ast-separate-container,
+    .ast-container, .site, #primary, #content, #main, .site-main, .ast-article-single,
+    .ast-article-inner, .entry-content, .ast-page-builder-template, .ast-single-post {
+        background-color: transparent !important;
+        background-image: none !important;
+    }
+    html {
+        background-color: #121212 !important;
+    }
+
+    /* ── 1. Clean Deconstructed Nav Cards in #resources (No Boxes / No Blurs) ── */
+    #resources,
+    .wp-block-group#resources,
+    .wp-block-columns,
+    .wp-block-column,
+    #resources .wp-block-group,
+    #resources .wp-block-column > .wp-block-group,
+    #resources .is-style-ext-preset--group--natural-1--item-card-1--align-center {
+        background: transparent !important;
+        background-color: transparent !important;
+        border: none !important;
+        box-shadow: none !important;
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+        overflow: visible !important;
+    }
+
+    #resources .wp-block-column > .wp-block-group {
+        position: relative !important;
+        overflow: visible !important;
+        transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1) !important;
+    }
+
+    /* Kill all card-level pseudo-element auras */
+    #resources .wp-block-column > .wp-block-group::before,
+    #resources .wp-block-column > .wp-block-group::after {
+        display: none !important;
+        content: none !important;
+    }
+
+    /* Part 1: Clean Rounded Photo with Tailwind-style Diffused Shadow */
+    #resources figure.wp-block-image {
+        position: relative !important;
+        overflow: visible !important;
+        border: none !important;
+        background: none !important;
+        filter: none !important;
+        transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1) !important;
+    }
+
+    /* No pseudo-element backing on photos */
+    #resources figure.wp-block-image::before,
+    #resources figure.wp-block-image::after {
+        display: none !important;
+        content: none !important;
+    }
+
+    #resources figure.wp-block-image > *,
+    #resources figure.wp-block-image img {
+        position: relative !important;
+        z-index: 1 !important;
+        border-radius: 20px !important;
+        display: block !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        height: auto !important;
+        mask-image: none !important;
+        -webkit-mask-image: none !important;
+        box-shadow:
+            0 0 20px 3px rgba(255, 255, 255, 0.09),
+            0 24px 48px -8px rgba(0, 0, 0, 0.95),
+            0 10px 20px -4px rgba(0, 0, 0, 0.75) !important;
+        transition: box-shadow 0.28s ease, transform 0.28s ease !important;
+    }
+
+    #resources .wp-block-column > .wp-block-group:hover figure.wp-block-image img {
+        box-shadow:
+            0 0 28px 5px rgba(255, 255, 255, 0.13),
+            0 32px 64px -10px rgba(0, 0, 0, 1),
+            0 16px 28px -6px rgba(0, 0, 0, 0.85) !important;
+    }
+
+    /* Part 2: Clean Floating White Title — No Background Wrapper */
+    #resources h3.wp-block-heading {
+        position: relative !important;
+        display: table !important;
+        margin: 14px auto 10px auto !important;
+        padding: 4px 0 !important;
+        color: #ffffff !important;
+        border: none !important;
+        box-shadow: none !important;
+        border-radius: 0 !important;
+        background: none !important;
+        text-shadow:
+            0 2px 8px rgba(0, 0, 0, 0.7),
+            0 0 20px rgba(0, 0, 0, 0.4) !important;
+        transition: transform 0.28s ease, color 0.28s ease !important;
+    }
+
+    /* Part 3: Standalone Dark Pill "Go" Button with Clear Outline */
+    #resources .wp-block-buttons {
+        margin-top: 4px !important;
+    }
+
+    #resources .wp-block-button__link {
+        position: relative !important;
+        display: inline-block !important;
+        background: #1a1a1e !important;
+        border: 1px solid rgba(255, 255, 255, 0.15) !important;
+        border-radius: 10px !important;
+        padding: 10px 32px !important;
+        color: #ffffff !important;
+        font-weight: 600 !important;
+        font-size: 0.95rem !important;
+        box-shadow:
+            0 0 12px 1px rgba(255, 255, 255, 0.07),
+            0 12px 24px -4px rgba(0, 0, 0, 0.9),
+            0 6px 10px -3px rgba(0, 0, 0, 0.65) !important;
+        transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1) !important;
+    }
+
+    #resources .wp-block-button__link:hover {
+        background: #2a2a30 !important;
+        border-color: rgba(255, 255, 255, 0.28) !important;
+        transform: translateY(-2px) scale(1.03) !important;
+        color: #ffffff !important;
+        box-shadow:
+            0 0 18px 3px rgba(255, 255, 255, 0.11),
+            0 22px 44px -6px rgba(0, 0, 0, 0.95),
+            0 10px 18px -4px rgba(0, 0, 0, 0.7) !important;
+    }
+
+    #resources .wp-block-column > .wp-block-group:hover {
+        transform: translateY(-4px) !important;
+    }
+
+    #resources .wp-block-column > .wp-block-group:hover h3.wp-block-heading {
+        color: #ffffff !important;
+    }
+
+    /* ── Bottom Front Page Photo — Clean Rounded with Diffused Shadow ── */
+    #features,
+    .wp-block-group#features,
+    #features .wp-block-columns,
+    #features .wp-block-column {
+        background: transparent !important;
+        background-color: transparent !important;
+        border: none !important;
+        box-shadow: none !important;
+        overflow: visible !important;
+    }
+
+    #features figure.wp-block-image,
+    #features .wp-block-image {
+        position: relative !important;
+        overflow: visible !important;
+        display: table !important;
+        margin-left: auto !important;
+        margin-right: auto !important;
+        border: none !important;
+        background: none !important;
+        filter: none !important;
+        transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1) !important;
+    }
+
+    /* No pseudo-element backing on bottom photo */
+    #features figure.wp-block-image::before,
+    #features figure.wp-block-image::after,
+    #features .wp-block-image::before,
+    #features .wp-block-image::after {
+        display: none !important;
+        content: none !important;
+    }
+
+    #features figure.wp-block-image > *,
+    #features .wp-block-image > * {
+        position: relative !important;
+        z-index: 1 !important;
+    }
+
+    #features figure.wp-block-image img,
+    #features .wp-block-image img {
+        border-radius: 20px !important;
+        display: block !important;
+        max-width: 100% !important;
+        height: auto !important;
+        mask-image: none !important;
+        -webkit-mask-image: none !important;
+        box-shadow:
+            0 0 20px 3px rgba(255, 255, 255, 0.09),
+            0 24px 48px -8px rgba(0, 0, 0, 0.95),
+            0 10px 20px -4px rgba(0, 0, 0, 0.75) !important;
+        transition: box-shadow 0.28s ease, transform 0.28s ease !important;
+    }
+
+    #features figure.wp-block-image:hover,
+    #features .wp-block-image:hover {
+        transform: translateY(-4px) !important;
+    }
+
+    #features figure.wp-block-image:hover img,
+    #features .wp-block-image:hover img {
+        box-shadow:
+            0 0 28px 5px rgba(255, 255, 255, 0.13),
+            0 32px 64px -10px rgba(0, 0, 0, 1),
+            0 16px 28px -6px rgba(0, 0, 0, 0.85) !important;
+    }
+
+    /* ── 2. Precise, Borderless Diffused Glassmorphism & Sand-Diffused Corners Across All Elements & Banners ── */
+    .dent-schedule-container,
+    .dent-classes-widget,
+    .dent-spotlight-bar,
+    .dent-tomorrow-calendar-alert,
+    .dent-announcements-simple,
+    .gpa-banner,
+    .dent-absence-banner,
+    .dent-timer-banner-override,
+    .dent-feedback-container,
+    details.wp-block-details,
+    .dent-chapter-details,
+    .dent-quiz-card {
+        background: linear-gradient(145deg, rgba(32, 32, 35, 0.70) 0%, rgba(20, 20, 23, 0.58) 100%) !important;
+        backdrop-filter: blur(6px) !important;
+        -webkit-backdrop-filter: blur(6px) !important;
+        border: none !important;
+        border-width: 0 !important;
+        border-radius: 18px !important;
+        mask-image: radial-gradient(ellipse 98% 94% at 50% 50%, black 55%, rgba(0, 0, 0, 0.9) 72%, rgba(0, 0, 0, 0.35) 88%, transparent 100%) !important;
+        -webkit-mask-image: radial-gradient(ellipse 98% 94% at 50% 50%, black 55%, rgba(0, 0, 0, 0.9) 72%, rgba(0, 0, 0, 0.35) 88%, transparent 100%) !important;
+        box-shadow: 0 12px 32px -4px rgba(0, 0, 0, 0.55) !important;
+        transition: transform 0.25s ease, box-shadow 0.25s ease, background 0.25s ease !important;
+    }
+
+    /* Sub-cards inside Schedule Container */
+    .dent-schedule-container .stat-card {
+        background: rgba(255, 255, 255, 0.03) !important;
+        border: none !important;
+        backdrop-filter: blur(6px) !important;
+        -webkit-backdrop-filter: blur(6px) !important;
+        border-radius: 14px !important;
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35) !important;
+    }
+
+    /* ── 3. Subtle Diffused Hover States (Zero Hard Borders) ── */
+    .dent-tomorrow-calendar-alert:hover,
+    .dent-announcements-simple:hover,
+    .gpa-banner:hover,
+    .dent-absence-banner:hover,
+    .dent-timer-banner-override:hover,
+    .dent-chapter-details:hover,
+    .dent-quiz-card:hover {
+        background: linear-gradient(145deg, rgba(42, 42, 46, 0.88) 0%, rgba(26, 26, 30, 0.76) 100%) !important;
+        border: none !important;
+        transform: translateY(-2px) !important;
+        box-shadow: 0 16px 42px -4px rgba(0, 0, 0, 0.70) !important;
+    }
+
+    /* Solid White Section Titles matching 'الجدول الدراسي' exactly */
+    .dent-section-title,
+    .dent-quiz-header,
+    .dent-bank-header {
+        color: var(--dent-text-primary, #f8fafc) !important;
+        background: none !important;
+        -webkit-background-clip: initial !important;
+        -webkit-text-fill-color: var(--dent-text-primary, #f8fafc) !important;
+    }
+
+    /* Pure Neutral Action Buttons (No Slate / Navy Tints) */
+    .dent-quiz-btn:not(.dent-btn-secondary),
+    .dent-study-btn-primary,
+    button.start-btn,
+    button.dent-btn-next,
+    #dent-btn-start,
+    #dent-btn-save-pin,
+    #dent-btn-confirm-manage,
+    #dq-btn-next,
+    #dq-generate-btn,
+    #dp-submit-btn,
+    #dp-next-btn {
+        background-color: #262626 !important;
+        background: #262626 !important;
+        border: 1px solid rgba(255, 255, 255, 0.18) !important;
+        color: #ffffff !important;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25) !important;
+    }
+    .dent-quiz-btn:not(.dent-btn-secondary):hover,
+    .dent-study-btn-primary:hover,
+    button.start-btn:hover,
+    button.dent-btn-next:hover,
+    #dent-btn-start:hover,
+    #dent-btn-save-pin:hover,
+    #dent-btn-confirm-manage:hover,
+    #dq-btn-next:hover,
+    #dq-generate-btn:hover,
+    #dp-submit-btn:hover,
+    #dp-next-btn:hover {
+        background-color: #333333 !important;
+        background: #333333 !important;
+        border-color: rgba(255, 255, 255, 0.3) !important;
+        color: #ffffff !important;
+        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4) !important;
+        transform: translateY(-1px) !important;
+    }
+
+    /* ── 4. Desktop Widening & Proportionate Scaling (Fills PC Screen Naturally) ── */
+    @media (min-width: 1024px) {
+        .ast-container,
+        .entry-content[data-ast-blocks-layout] > *,
+        .is-layout-constrained > :where(:not(.alignleft):not(.alignright):not(.alignfull)),
+        #resources,
+        #resources.wp-block-group,
+        #resources .wp-block-columns,
+        #dynamic-announcements-container,
+        #magic-star-wrapper,
+        .gpa-banner,
+        .dent-absence-banner,
+        .dent-timer-banner-override,
+        #features,
+        #features.wp-block-group {
+            max-width: 1400px !important;
+            width: 100% !important;
+            margin-left: auto !important;
+            margin-right: auto !important;
+        }
+
+        /* Enlarge #resources cards on PC */
+        #resources .wp-block-columns {
+            gap: 40px !important;
+            justify-content: center !important;
+        }
+
+        #resources .wp-block-column {
+            flex-basis: calc(33.333% - 28px) !important;
+            max-width: calc(33.333% - 28px) !important;
+        }
+
+        #resources figure.wp-block-image {
+            max-width: 380px !important;
+            margin: 0 auto !important;
+        }
+
+        #resources figure.wp-block-image img {
+            min-height: 250px !important;
+            max-height: 320px !important;
+            object-fit: cover !important;
+            width: 100% !important;
+        }
+
+        #resources h3.wp-block-heading {
+            font-size: 1.45rem !important;
+            padding: 12px 34px !important;
+            margin: 18px auto 12px auto !important;
+        }
+
+        #resources .wp-block-button__link {
+            font-size: 1.15rem !important;
+            padding: 12px 48px !important;
+        }
+
+        /* Enlarge banners on PC */
+        .gpa-banner,
+        .dent-absence-banner,
+        .dent-timer-banner-override {
+            padding: 22px 34px !important;
+            margin: 18px auto !important;
+            border-radius: 20px !important;
+        }
+
+        .gpa-banner h3,
+        .dent-absence-banner h3,
+        .gpa-banner-text-timer h3 {
+            font-size: 1.35rem !important;
+        }
+
+        .gpa-banner p,
+        .dent-absence-banner p,
+        .gpa-banner-text-timer p {
+            font-size: 1.05rem !important;
+        }
+
+        /* Meme section widening */
+        #features figure.wp-block-image img {
+            max-width: 680px !important;
+        }
+    }
+
+    @media (min-width: 1440px) {
+        .ast-container,
+        .entry-content[data-ast-blocks-layout] > *,
+        .is-layout-constrained > :where(:not(.alignleft):not(.alignright):not(.alignfull)),
+        #resources,
+        #resources.wp-block-group,
+        #resources .wp-block-columns,
+        #dynamic-announcements-container,
+        #magic-star-wrapper,
+        .gpa-banner,
+        .dent-absence-banner,
+        .dent-timer-banner-override,
+        #features,
+        #features.wp-block-group {
+            max-width: 1550px !important;
+        }
+
+        #resources figure.wp-block-image {
+            max-width: 440px !important;
+        }
+
+        #resources figure.wp-block-image img {
+            min-height: 280px !important;
+            max-height: 360px !important;
+        }
+
+        #resources h3.wp-block-heading {
+            font-size: 1.55rem !important;
+        }
+
+        #resources .wp-block-button__link {
+            font-size: 1.2rem !important;
+            padding: 14px 54px !important;
+        }
+    }
+
+    /* Wave-Struck Kinetic Element Luminance Pulse */
+    @keyframes dentWaveBorderPulse {
+        0% {
+            box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.45), 0 0 32px 8px rgba(255, 255, 255, 0.35), 0 16px 36px -4px rgba(0, 0, 0, 0.75) !important;
+            transform: scale(1.008) !important;
+        }
+        50% {
+            box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25), 0 0 20px 4px rgba(255, 255, 255, 0.20), 0 14px 34px -4px rgba(0, 0, 0, 0.65) !important;
+            transform: scale(1.004) !important;
+        }
+        100% {
+            box-shadow: 0 12px 32px -4px rgba(0, 0, 0, 0.55) !important;
+            transform: scale(1) !important;
+        }
+    }
+    .dent-wave-struck {
+        animation: dentWaveBorderPulse 0.50s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
+    }
+</style>
+
+<canvas id="dent-kinetic-canvas" aria-hidden="true"></canvas>
+
+<script>
+(function() {
+    // Avoid double initialization
+    if (window.__dentKineticGridInit) return;
+    window.__dentKineticGridInit = true;
+
+    const canvas = document.getElementById('dent-kinetic-canvas');
+    if (!canvas) return;
+    let ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    canvas.addEventListener('contextlost', function(e) {
+        e.preventDefault();
+    });
+    canvas.addEventListener('contextrestored', function() {
+        ctx = canvas.getContext('2d');
+        checkResize();
+        if (!rafId) {
+            rafId = requestAnimationFrame(draw);
+        }
+    });
+
+    // Exact site color match (#121212) + Monochrome White tokens + Golden Star Cosmic Wake
+    const THEME = {
+        bg: "#121212",
+        lineBase: { r: 255, g: 255, b: 255, a: 0.13 },
+        lineActive: { r: 255, g: 255, b: 255, a: 0.85 },
+        lineStar: { r: 255, g: 215, b: 0, a: 0.78 },
+        nodeBase: { r: 255, g: 255, b: 255, a: 0.22 },
+        nodeActive: { r: 255, g: 255, b: 255, a: 1.0 },
+        nodeStar: { r: 255, g: 228, b: 92, a: 1.0 },
+        glow: "255, 255, 255",
+        glowStar: "255, 215, 0",
+        ripple: "255, 255, 255",
+        rippleStar: "255, 215, 0"
+    };
+
+    // Responsive configuration
+    const isMobile = (window.innerWidth < 768) || ('ontouchstart' in window);
+    const CELL_SIZE = isMobile ? 66 : 52;
+    const INFLUENCE_RADIUS = isMobile ? 220 : 280;
+    const MAX_WARP = isMobile ? 20 : 28;
+    const STAR_INFLUENCE_RADIUS = isMobile ? 130 : 165;
+    const STAR_MAX_WARP = isMobile ? 12 : 18;
+    const LERP_SPEED = 0.085;
+    const NODE_BASE_RADIUS = 1.8;
+    const NODE_ACTIVE_RADIUS = 3.2;
+
+    
+    let W = 0, H = 0;
+    const mouse = { x: -9999, y: -9999 };
+    const targetMouse = { x: -9999, y: -9999 };
+    let mouseStrength = 0;
+    let targetStrength = 0;
+    const ripples = [];
+    const cardShockwaves = [];
+    let cachedObstacles = [];
+    let lastObstacleUpdate = 0;
+    let rafId = 0;
+    let isDirty = true; // High-efficiency render flag (0% idle CPU without ever freezing)
+    let lastStarDraw = 0;
+
+    // Star tracking state (Cosmic Wake)
+    let starElem = null;
+    const starState = {
+        x: -9999,
+        y: -9999,
+        active: false,
+        strength: 0,
+        pulse: 1
+    };
+
+    window.addEventListener('dent:star-wake', function() {
+        isDirty = true;
+        if (!rafId && !document.hidden) {
+            rafId = requestAnimationFrame(draw);
+        }
+    }, { passive: true });
+
+    window.addEventListener('dent:star-burst', function(e) {
+        if (e.detail && typeof e.detail.x === 'number') {
+            ripples.push({
+                x: e.detail.x,
+                y: e.detail.y,
+                radius: 0,
+                opacity: 1,
+                color: THEME.rippleStar,
+                born: performance.now()
+            });
+            isDirty = true;
+            if (!rafId && !document.hidden) {
+                rafId = requestAnimationFrame(draw);
+            }
+        }
+    }, { passive: true });
+
+    function checkResize() {
+        const newW = window.innerWidth;
+        const newH = window.innerHeight;
+        if (newW > 10 && newH > 10 && (canvas.width !== newW || canvas.height !== newH || W !== newW || H !== newH)) {
+            W = newW;
+            H = newH;
+            canvas.width = W;
+            canvas.height = H;
+            return true;
+        }
+        return false;
+    }
+
+    function wakeLoop() {
+        isDirty = true;
+        checkResize();
+        if (!rafId && !document.hidden) {
+            rafId = requestAnimationFrame(draw);
+        }
+    }
+
+    function resize() {
+        isDirty = true;
+        checkResize();
+        if (!rafId && !document.hidden) {
+            rafId = requestAnimationFrame(draw);
+        }
+    }
+    window.addEventListener('resize', resize, { passive: true });
+    window.addEventListener('orientationchange', resize, { passive: true });
+
+    // ── High-Performance Web Audio Creamy Micro-Tap ──
+    const DENT_CLICK_B64 = "data:audio/mp3;base64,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kMUzZ3CJKLBYmKmaxEuSpEzSopTFOLNeMY6QsomvaGBChWFTYpJSwJKAJckVEknrTVEj0Tkq51onPBIUONROXLadpqLErR7aCkAEejLTh255amJFqJXP/NwGTAJiRpagZMjBJ8dki0eyRu53k5ZFmLUSfP6bZZ2p5o0aS3POPNb/OU25Tz8OllJZT0xBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/7kmSNj/TPZ7mDSTLyAAANIAAAAQAAAaQAAAAgAAA0gAAABFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVU=";
+    let audioCtx = null;
+    let clickAudioBuffer = null;
+    let audioDecodingStarted = false;
+
+    function initClickAudio() {
+        if (audioDecodingStarted && clickAudioBuffer) return;
+        try {
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            if (!AudioContextClass) return;
+            if (!audioCtx) {
+                audioCtx = new AudioContextClass();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            if (!audioDecodingStarted) {
+                audioDecodingStarted = true;
+                const binaryStr = atob(DENT_CLICK_B64.split(',')[1]);
+                const len = binaryStr.length;
+                const bytes = new Uint8Array(len);
+                for (let i = 0; i < len; i++) {
+                    bytes[i] = binaryStr.charCodeAt(i);
+                }
+                audioCtx.decodeAudioData(bytes.buffer, function(decoded) {
+                    clickAudioBuffer = decoded;
+                }, function() {});
+            }
+        } catch(e) {}
+    }
+
+    function playClickSound() {
+        try {
+            initClickAudio();
+            if (audioCtx) {
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+                if (clickAudioBuffer) {
+                    const source = audioCtx.createBufferSource();
+                    source.buffer = clickAudioBuffer;
+
+                    // Creamy acoustic lowpass filter with warm resonance
+                    const filter = audioCtx.createBiquadFilter();
+                    filter.type = 'lowpass';
+                    filter.frequency.value = 900;
+                    filter.Q.value = 1.0;
+
+                    // Velvety creamy volume
+                    const gainNode = audioCtx.createGain();
+                    gainNode.gain.value = 0.22;
+
+                    source.connect(filter);
+                    filter.connect(gainNode);
+                    gainNode.connect(audioCtx.destination);
+                    source.start(0);
+                    return;
+                }
+            }
+            // Instant fallback on very first click before decoding finishes
+            const fallbackAudio = new Audio(DENT_CLICK_B64);
+            fallbackAudio.volume = 0.22;
+            fallbackAudio.play().catch(function() {});
+        } catch(e) {}
+    }
+
+    // Warm up audio buffer on first pointer movement or touch
+    window.addEventListener('pointerdown', initClickAudio, { passive: true, once: true });
+    window.addEventListener('touchstart', initClickAudio, { passive: true, once: true });
+
+    // ── Obstacle Border Caching for Dynamic Wave Diffraction (Option B) ──
+    const OBSTACLE_SELECTORS = [
+        '#resources .wp-block-column > .wp-block-group',
+        '#resources figure.wp-block-image img',
+        '.gpa-banner',
+        '.dent-absence-banner',
+        '.dent-timer-banner-override',
+        '.dent-tomorrow-calendar-alert',
+        '.dent-schedule-container',
+        '#dynamic-announcements-container',
+        '.dent-quiz-card',
+        '.dent-chapter-details',
+        '#features figure.wp-block-image img'
+    ];
+
+
+    function updateObstacleCache() {
+        const now = performance.now();
+        if (now - lastObstacleUpdate < 90 && cachedObstacles.length > 0) return;
+        lastObstacleUpdate = now;
+
+        const list = [];
+        const seen = new Set();
+        for (let s = 0; s < OBSTACLE_SELECTORS.length; s++) {
+            const elems = document.querySelectorAll(OBSTACLE_SELECTORS[s]);
+            for (let i = 0; i < elems.length; i++) {
+                const el = elems[i];
+                if (seen.has(el)) continue;
+                seen.add(el);
+                const rect = el.getBoundingClientRect();
+                if (rect.width > 30 && rect.height > 30 &&
+                    rect.bottom > 0 && rect.top < H &&
+                    rect.right > 0 && rect.left < W) {
+                    list.push({
+                        id: 'obs_' + list.length,
+                        left: rect.left,
+                        top: rect.top,
+                        right: rect.right,
+                        bottom: rect.bottom,
+                        width: rect.width,
+                        height: rect.height,
+                        el: el
+                    });
+                }
+            }
+        }
+        cachedObstacles = list;
+    }
+
+    function triggerCardWaveStruck(el) {
+        if (!el) return;
+        try {
+            el.classList.remove('dent-wave-struck');
+            void el.offsetWidth;
+            el.classList.add('dent-wave-struck');
+            setTimeout(function() {
+                el.classList.remove('dent-wave-struck');
+            }, 500);
+        } catch(e) {}
+    }
+
+
+    function drawRoundRect(c, x, y, w, h, r) {
+        if (typeof c.roundRect === 'function') {
+            c.roundRect(x, y, w, h, r);
+        } else {
+            const rad = Math.min(r, w / 2, h / 2);
+            c.moveTo(x + rad, y);
+            c.arcTo(x + w, y, x + w, y + h, rad);
+            c.arcTo(x + w, y + h, x, y + h, rad);
+            c.arcTo(x, y + h, x, y, rad);
+            c.arcTo(x, y, x + w, y, rad);
+            c.closePath();
+        }
+    }
+
+    // Interaction Listeners (Window & Document level for 100% reliable tracking)
+    function handlePointerMove(clientX, clientY) {
+        if (mouse.x < -1000) {
+            mouse.x = clientX;
+            mouse.y = clientY;
+        }
+        targetMouse.x = clientX;
+        targetMouse.y = clientY;
+        targetStrength = 1.0;
+        isDirty = true;
+        if (!rafId && !document.hidden) {
+            rafId = requestAnimationFrame(draw);
+        }
+    }
+
+    window.addEventListener('mousemove', function(e) {
+        handlePointerMove(e.clientX, e.clientY);
+    }, { passive: true });
+
+    window.addEventListener('touchmove', function(e) {
+        if (e.touches && e.touches[0]) {
+            handlePointerMove(e.touches[0].clientX, e.touches[0].clientY);
+        }
+    }, { passive: true });
+
+    window.addEventListener('touchstart', function(e) {
+        if (e.touches && e.touches[0]) {
+            handlePointerMove(e.touches[0].clientX, e.touches[0].clientY);
+        }
+    }, { passive: true });
+
+    window.addEventListener('scroll', function() {
+        isDirty = true;
+        if (!rafId && !document.hidden) {
+            rafId = requestAnimationFrame(draw);
+        }
+    }, { passive: true });
+
+    // Smoothly unwind & fade out warp when cursor leaves window or tab loses focus
+    function handlePointerLeave() {
+        targetStrength = 0.0;
+        if (!rafId && !document.hidden && mouseStrength > 0.0005) {
+            isDirty = true;
+            rafId = requestAnimationFrame(draw);
+        }
+    }
+
+    document.addEventListener('mouseleave', handlePointerLeave);
+    document.documentElement.addEventListener('mouseleave', handlePointerLeave);
+    window.addEventListener('blur', handlePointerLeave);
+    window.addEventListener('mouseout', function(e) {
+        if (!e.relatedTarget && !e.toElement) {
+            handlePointerLeave();
+        }
+    });
+    window.addEventListener('touchend', handlePointerLeave, { passive: true });
+    window.addEventListener('touchcancel', handlePointerLeave, { passive: true });
+
+    window.addEventListener('click', function(e) {
+        // Skip background wave & sound when interacting with buttons, links, or form controls
+        if (e.target && typeof e.target.closest === 'function') {
+            if (e.target.closest('button, a, input, select, textarea, label, summary, [role="button"], [role="link"], [role="tab"], [role="menuitem"], .wp-block-button, .wp-block-button__link, [onclick]')) {
+                return;
+            }
+        }
+
+        playClickSound();
+        updateObstacleCache();
+
+        ripples.push({
+            x: e.clientX,
+            y: e.clientY,
+            radius: 0,
+            opacity: 1,
+            born: performance.now(),
+            struckObstacles: {}
+        });
+        isDirty = true;
+        if (!rafId && !document.hidden) {
+            rafId = requestAnimationFrame(draw);
+        }
+    }, { passive: true });
+
+    // Robust Alt-Tab, Focus, PageShow and Tab Visibility Restoration
+    window.addEventListener('focus', wakeLoop);
+    window.addEventListener('pageshow', wakeLoop);
+
+    document.addEventListener('visibilitychange', function() {
+        if (document.hidden) {
+            if (rafId) {
+                cancelAnimationFrame(rafId);
+                rafId = 0;
+            }
+        } else {
+            wakeLoop();
+        }
+    });
+
+    // Pure math helpers
+    function lerp(a, b, t) {
+        return a + (b - a) * t;
+    }
+
+    function lerpColor(c1, c2, t) {
+        const r = Math.round(lerp(c1.r, c2.r, t));
+        const g = Math.round(lerp(c1.g, c2.g, t));
+        const b = Math.round(lerp(c1.b, c2.b, t));
+        const a = lerp(c1.a, c2.a, t);
+        return 'rgba(' + r + ',' + g + ',' + b + ',' + a.toFixed(3) + ')';
+    }
+
+    function getWarpedPoint(gx, gy, now) {
+        if (mouseStrength <= 0.0001 && ripples.length === 0 && (!starState.active || starState.strength <= 0.0001)) {
+            return { x: gx, y: gy, proximity: 0, starProximity: 0 };
+        }
+
+        let rx = 0, ry = 0;
+        for (let i = 0; i < ripples.length; i++) {
+            const r = ripples[i];
+            const rdx = gx - r.x;
+            const rdy = gy - r.y;
+            const rdist = Math.sqrt(rdx * rdx + rdy * rdy);
+            const waveWidth = 55;
+            const diff = rdist - r.radius;
+            if (Math.abs(diff) < waveWidth) {
+                const strength = (1 - Math.abs(diff) / waveWidth) * r.opacity * 20;
+                const angle = Math.atan2(rdy, rdx);
+                const sign = diff < 0 ? -1 : 1;
+                rx += Math.cos(angle) * strength * sign * -1;
+                ry += Math.sin(angle) * strength * sign * -1;
+            }
+        }
+
+        let mouseWarpX = 0, mouseWarpY = 0, proximity = 0;
+        if (mouseStrength > 0.0001) {
+            const dx = gx - mouse.x;
+            const dy = gy - mouse.y;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+
+            if (dist < INFLUENCE_RADIUS && dist > 0) {
+                proximity = Math.max(0, 1 - dist / INFLUENCE_RADIUS) * mouseStrength;
+                const t = dist / INFLUENCE_RADIUS;
+                const eased = t < 0.01 ? 0 : (1 - t) * (1 - t) * Math.min(1, dist / 60);
+                const warpAmt = eased * MAX_WARP * mouseStrength;
+                const angle = Math.atan2(dy, dx);
+                mouseWarpX = -Math.cos(angle) * warpAmt;
+                mouseWarpY = -Math.sin(angle) * warpAmt;
+            }
+        }
+
+        // Star Gravitational Pull (Cosmic Wake)
+        let starWarpX = 0, starWarpY = 0, starProximity = 0;
+        if (starState.active && starState.strength > 0.001) {
+            const sdx = gx - starState.x;
+            const sdy = gy - starState.y;
+            const sdist = Math.sqrt(sdx * sdx + sdy * sdy);
+            if (sdist < STAR_INFLUENCE_RADIUS && sdist > 0) {
+                starProximity = Math.max(0, 1 - sdist / STAR_INFLUENCE_RADIUS) * starState.strength;
+                const st = sdist / STAR_INFLUENCE_RADIUS;
+                const sEased = (1 - st) * Math.sin(st * Math.PI);
+                const sWarpAmt = sEased * STAR_MAX_WARP * starState.strength * starState.pulse;
+                const sAngle = Math.atan2(sdy, sdx);
+                starWarpX = -Math.cos(sAngle) * sWarpAmt;
+                starWarpY = -Math.sin(sAngle) * sWarpAmt;
+            }
+        }
+
+        return {
+            x: gx + mouseWarpX + starWarpX + rx,
+            y: gy + mouseWarpY + starWarpY + ry,
+            proximity: proximity,
+            starProximity: starProximity
+        };
+    }
+
+    let isDrawing = false;
+
+    // Main Render Loop (runs on demand; 0% CPU when completely idle)
+    function draw(now) {
+        if (!ctx || (ctx.isContextLost && ctx.isContextLost())) {
+            ctx = canvas.getContext('2d');
+            if (!ctx) {
+                rafId = requestAnimationFrame(draw);
+                return;
+            }
+        }
+        if (checkResize()) {
+            isDirty = true;
+        }
+
+        // Track live star position (Cosmic Wake) without reading layout unless star is active
+        if (!starElem || !starElem.isConnected) {
+            starElem = document.getElementById('magic-star-btn');
+        }
+        if (starElem) {
+            const isFloating = starElem.classList.contains('star-floating');
+            const isEntering = starElem.classList.contains('star-entering-left') || starElem.classList.contains('star-entering-right');
+            const isStarActive = isFloating || isEntering;
+            if (isStarActive) {
+                const rect = starElem.getBoundingClientRect();
+                if (rect.width > 0 && rect.bottom > 0 && rect.top < H && rect.right > 0 && rect.left < W) {
+                    starState.x = rect.left + rect.width / 2;
+                    starState.y = rect.top + rect.height / 2;
+                    starState.active = true;
+                    starState.strength = isEntering ? 1.0 : lerp(starState.strength, 1.0, 0.08);
+                    starState.pulse = 1.0 + 0.18 * Math.sin(now * 0.0035);
+                } else {
+                    starState.active = false;
+                    starState.strength = lerp(starState.strength, 0, 0.1);
+                }
+            } else if (starState.active || starState.strength > 0) {
+                starState.active = false;
+                starState.strength = lerp(starState.strength, 0, 0.1);
+                if (starState.strength <= 0.001) starState.strength = 0;
+            }
+        }
+
+        // Smoothly lerp mouse strength (fade in/out over ~350ms)
+        const FADE_SPEED = 0.065;
+        mouseStrength = lerp(mouseStrength, targetStrength, FADE_SPEED);
+        if (mouseStrength < 0.0005) mouseStrength = 0;
+
+        // Lerp mouse coordinates toward target
+        mouse.x = lerp(mouse.x, targetMouse.x, LERP_SPEED);
+        mouse.y = lerp(mouse.y, targetMouse.y, LERP_SPEED);
+
+        const dmx = Math.abs(targetMouse.x - mouse.x);
+        const dmy = Math.abs(targetMouse.y - mouse.y);
+        const isConverging = (dmx > 0.1 || dmy > 0.1) && mouseStrength > 0;
+        const isFading = Math.abs(targetStrength - mouseStrength) > 0.0005;
+        const hasRipples = ripples.length > 0;
+        const isStarMoving = starState.active && starState.strength > 0.01;
+        const hasCardWaves = cardShockwaves.length > 0;
+
+        const hasActivePointerOrWave = isDirty || isConverging || isFading || hasRipples || hasCardWaves;
+        if (!hasActivePointerOrWave && isStarMoving && (now - lastStarDraw < 32)) {
+            rafId = !document.hidden ? requestAnimationFrame(draw) : 0;
+            return;
+        }
+        if (!hasActivePointerOrWave && !isStarMoving) {
+            rafId = 0;
+            return;
+        }
+        isDirty = false;
+        if (isStarMoving) lastStarDraw = now;
+
+        ctx.clearRect(0, 0, W, H);
+        ctx.fillStyle = THEME.bg;
+        ctx.fillRect(0, 0, W, H);
+
+        // Advance active click ripples (decreased wave range)
+        for (let i = ripples.length - 1; i >= 0; i--) {
+            const r = ripples[i];
+            const age = (now - r.born) / 1000;
+            r.radius = Math.max(0, age * 380);
+            r.opacity = Math.max(0, 1 - age * 1.85);
+            if (r.opacity <= 0) {
+                ripples.splice(i, 1);
+                continue;
+            }
+
+            // Trigger card border shockwaves when primary ripple touches card boundaries
+            if (!r.struckObstacles) r.struckObstacles = {};
+            for (let o = 0; o < cachedObstacles.length; o++) {
+                const obs = cachedObstacles[o];
+                if (r.struckObstacles[obs.id]) continue;
+
+                const cx = Math.max(obs.left, Math.min(r.x, obs.right));
+                const cy = Math.max(obs.top, Math.min(r.y, obs.bottom));
+                const dx = r.x - cx;
+                const dy = r.y - cy;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+
+                if (r.radius >= dist) {
+                    r.struckObstacles[obs.id] = true;
+                    cardShockwaves.push({
+                        left: obs.left,
+                        top: obs.top,
+                        width: obs.width,
+                        height: obs.height,
+                        born: now,
+                        duration: 440,
+                        el: obs.el
+                    });
+                    triggerCardWaveStruck(obs.el);
+                }
+            }
+        }
+
+        // Calculate responsive grid
+        const cols = Math.max(2, Math.ceil(W / CELL_SIZE)) + 1;
+        const rows = Math.max(2, Math.ceil(H / CELL_SIZE)) + 1;
+        const cellW = W / (cols - 1);
+        const cellH = H / (rows - 1);
+
+        const grid = [];
+        for (let r = 0; r < rows; r++) {
+            grid[r] = [];
+            for (let c = 0; c < cols; c++) {
+                grid[r][c] = getWarpedPoint(c * cellW, r * cellH, now);
+            }
+        }
+
+        // Draw line segments
+        const drawSegment = function(p1, p2) {
+            const avgMouse = (p1.proximity + p2.proximity) * 0.5;
+            const avgStar = (p1.starProximity + p2.starProximity) * 0.5;
+            const tm = avgMouse * avgMouse * (3 - 2 * avgMouse);
+            const ts = avgStar * avgStar * (3 - 2 * avgStar);
+
+            ctx.beginPath();
+            ctx.moveTo(p1.x, p1.y);
+            ctx.lineTo(p2.x, p2.y);
+
+            if (ts > tm && ts > 0.02) {
+                // Golden star line glow
+                ctx.strokeStyle = lerpColor(THEME.lineBase, THEME.lineStar, ts);
+                ctx.lineWidth = lerp(1.1, 2.0, ts);
+            } else {
+                ctx.strokeStyle = lerpColor(THEME.lineBase, THEME.lineActive, tm);
+                ctx.lineWidth = lerp(1.1, 1.7, tm);
+            }
+            ctx.stroke();
+        };
+
+        for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols - 1; c++) {
+                drawSegment(grid[r][c], grid[r][c + 1]);
+            }
+        }
+
+        for (let c = 0; c < cols; c++) {
+            for (let r = 0; r < rows - 1; r++) {
+                drawSegment(grid[r][c], grid[r + 1][c]);
+            }
+        }
+
+        // Draw intersection nodes
+        for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+                const pt = grid[r][c];
+                const pr = pt.proximity;
+                const sp = pt.starProximity;
+                const tm = pr * pr * (3 - 2 * pr);
+                const ts = sp * sp * (3 - 2 * sp);
+                const tMax = Math.max(tm, ts);
+                const radius = lerp(NODE_BASE_RADIUS, NODE_ACTIVE_RADIUS, tMax);
+
+                if (ts > tm && ts > 0.12) {
+                    // Golden star aura on node
+                    const glowRadius = radius + lerp(0, 10, ts);
+                    const grad = ctx.createRadialGradient(pt.x, pt.y, radius * 0.4, pt.x, pt.y, glowRadius);
+                    grad.addColorStop(0, 'rgba(' + THEME.glowStar + ', ' + (ts * 0.75).toFixed(3) + ')');
+                    grad.addColorStop(1, 'rgba(' + THEME.glowStar + ', 0)');
+                    ctx.beginPath();
+                    ctx.arc(pt.x, pt.y, glowRadius, 0, Math.PI * 2);
+                    ctx.fillStyle = grad;
+                    ctx.fill();
+
+                    ctx.beginPath();
+                    ctx.arc(pt.x, pt.y, radius * 1.15, 0, Math.PI * 2);
+                    ctx.fillStyle = lerpColor(THEME.nodeBase, THEME.nodeStar, ts);
+                    ctx.fill();
+                } else {
+                    // Standard cursor halo glow
+                    if (tm > 0.25) {
+                        const glowRadius = radius + lerp(0, 7, (tm - 0.25) / 0.75);
+                        const grad = ctx.createRadialGradient(pt.x, pt.y, radius * 0.5, pt.x, pt.y, glowRadius);
+                        grad.addColorStop(0, 'rgba(' + THEME.glow + ', ' + (tm * 0.45).toFixed(3) + ')');
+                        grad.addColorStop(1, 'rgba(' + THEME.glow + ', 0)');
+                        ctx.beginPath();
+                        ctx.arc(pt.x, pt.y, glowRadius, 0, Math.PI * 2);
+                        ctx.fillStyle = grad;
+                        ctx.fill();
+                    }
+
+                    ctx.beginPath();
+                    ctx.arc(pt.x, pt.y, radius, 0, Math.PI * 2);
+                    ctx.fillStyle = lerpColor(THEME.nodeBase, THEME.nodeActive, tm);
+                    ctx.fill();
+                }
+            }
+        }
+
+        // Draw primary ripple shockwave rings
+        for (let i = 0; i < ripples.length; i++) {
+            const r = ripples[i];
+            if (r.radius > 0) {
+                ctx.beginPath();
+                ctx.arc(r.x, r.y, r.radius, 0, Math.PI * 2);
+                const colorStr = r.color || THEME.ripple;
+                ctx.strokeStyle = 'rgba(' + colorStr + ', ' + (r.opacity * 0.42).toFixed(3) + ')';
+                ctx.lineWidth = r.color ? 2.2 : 1.6;
+                ctx.stroke();
+            }
+        }
+
+        // Draw card border shockwaves (luminous expanding contour directly around card borders)
+        for (let i = cardShockwaves.length - 1; i >= 0; i--) {
+            const cs = cardShockwaves[i];
+            const age = now - cs.born;
+            const progress = age / cs.duration;
+            if (progress >= 1.0) {
+                cardShockwaves.splice(i, 1);
+                continue;
+            }
+
+            const alpha = (1 - progress) * (1 - progress);
+            const expand = progress * 16;
+            const cornerRadius = 18;
+
+            ctx.save();
+            ctx.beginPath();
+            drawRoundRect(ctx, cs.left - expand, cs.top - expand, cs.width + expand * 2, cs.height + expand * 2, cornerRadius + expand * 0.4);
+            ctx.strokeStyle = 'rgba(255, 255, 255, ' + (alpha * 0.72).toFixed(3) + ')';
+            ctx.lineWidth = Math.max(1.0, 2.4 * (1 - progress * 0.6));
+            ctx.shadowColor = 'rgba(255, 255, 255, ' + (alpha * 0.85).toFixed(3) + ')';
+            ctx.shadowBlur = 12 * (1 - progress);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        if (!document.hidden && (isDirty || isConverging || isFading || hasRipples || isStarMoving || hasCardWaves || starState.strength > 0.001)) {
+            rafId = requestAnimationFrame(draw);
+        } else {
+            rafId = 0;
+        }
+    }
+
+    // Failsafe heartbeat every 1.5s: only redraw if viewport size changed
+    setInterval(function() {
+        if (!document.hidden && checkResize()) {
+            isDirty = true;
+            if (!rafId) {
+                rafId = requestAnimationFrame(draw);
+            }
+        }
+    }, 1500);
+
+    resize();
+})();
+</script>
