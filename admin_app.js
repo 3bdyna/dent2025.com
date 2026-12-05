@@ -8824,9 +8824,22 @@ window.AdminApp = {
     cacheSubTab: 'cached',
     cacheSearchQuery: '',
     cacheSubjectFilter: 'all',
+    cacheIssuesOnly: false,
 
-    switchCacheSubTab(tab) {
+    switchCacheSubTab(tab, opts = {}) {
         this.cacheSubTab = tab;
+        if (tab !== 'cached') {
+            this.cacheIssuesOnly = false;
+        }
+        if (opts && opts.clearFilters) {
+            this.cacheSearchQuery = '';
+            this.cacheSubjectFilter = 'all';
+            const searchInput = document.getElementById('cache-search-input');
+            const subSel = document.getElementById('cache-subject-filter');
+            if (searchInput) searchInput.value = '';
+            if (subSel) subSel.value = 'all';
+            this.renderCacheActiveLists();
+        }
         const panelCached = document.getElementById('panel-cached-files');
         const panelUncached = document.getElementById('panel-uncached-files');
         const panelFailed = document.getElementById('panel-failed-files');
@@ -8846,6 +8859,31 @@ window.AdminApp = {
         if (btnPending) btnPending.className = (tab === 'uncached') ? activeCls : inactiveCls;
         if (btnFailed) btnFailed.className = (tab === 'failed') ? activeCls : inactiveCls;
         if (clearAllBtn) clearAllBtn.classList.toggle('hidden', tab !== 'cached');
+
+        if (opts && opts.scroll) {
+            const targetBtn = tab === 'failed' ? btnFailed : (tab === 'uncached' ? btnPending : btnStored);
+            const targetPanel = tab === 'failed' ? panelFailed : (tab === 'uncached' ? panelUncached : panelCached);
+            const anchor = targetBtn || targetPanel;
+            if (anchor && typeof anchor.scrollIntoView === 'function') {
+                anchor.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+            if (targetPanel) {
+                targetPanel.classList.add('ring-1', 'ring-white/25', 'rounded-lg');
+                setTimeout(() => targetPanel.classList.remove('ring-1', 'ring-white/25', 'rounded-lg'), 1400);
+            }
+        }
+    },
+
+    viewCacheIssuesInTable() {
+        this.cacheIssuesOnly = true;
+        this.cacheSearchQuery = '';
+        this.cacheSubjectFilter = 'all';
+        const searchInput = document.getElementById('cache-search-input');
+        const subSel = document.getElementById('cache-subject-filter');
+        if (searchInput) searchInput.value = '';
+        if (subSel) subSel.value = 'all';
+        this.switchCacheSubTab('cached', { scroll: true });
+        this.renderCachedFilesListOnly();
     },
 
     onCacheSearch(query) {
@@ -9005,8 +9043,8 @@ window.AdminApp = {
                             </div>
                         </div>
                         <div class="flex items-center gap-2 shrink-0">
-                            <button onclick="AdminApp.switchCacheSubTab('failed')" class="btn btn-secondary text-xs py-1 px-2.5">عرض الفاشلة</button>
-                            <button onclick="AdminApp.retryFailedFiles()" class="btn btn-primary text-xs py-1 px-2.5">إعادة محاولة الكل</button>
+                            <button type="button" onclick="AdminApp.switchCacheSubTab('failed', { scroll: true, clearFilters: true })" class="btn btn-secondary text-xs py-1 px-2.5">عرض الفاشلة</button>
+                            <button type="button" onclick="AdminApp.retryFailedFiles()" class="btn btn-primary text-xs py-1 px-2.5">إعادة محاولة الكل</button>
                         </div>
                     </div>
                 `);
@@ -9023,7 +9061,10 @@ window.AdminApp = {
                                 <span class="text-[11px] text-gray-400">هذه الملفات إما تالفة أو استُخرج جزء فقط من صفحاتها. إعادة الاستخراج ستحوّل ملفات PDF المصوّرة جزئياً إلى معالجة PDF كاملة عبر Gemini.</span>
                             </div>
                         </div>
-                        <button onclick="AdminApp.reextractBrokenFiles()" class="btn btn-secondary text-xs py-1 px-2.5 shrink-0">إعادة استخراج الكل (${totalFixable})</button>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <button type="button" onclick="AdminApp.viewCacheIssuesInTable()" class="btn btn-secondary text-xs py-1 px-2.5">عرضها في الجدول</button>
+                            <button type="button" onclick="AdminApp.reextractBrokenFiles()" class="btn btn-primary text-xs py-1 px-2.5">إعادة استخراج الكل (${totalFixable})</button>
+                        </div>
                     </div>
                 `);
             }
@@ -9109,11 +9150,16 @@ window.AdminApp = {
         const rawCachedFiles = this.lastCacheData.cached_files || [];
         const isFocused = Boolean(this.focusMode && this.focusMode.enabled);
         const scopedFiles = rawCachedFiles.filter(f => this.matchesFocusTrack(f));
-        const cachedFiles = this.filterCacheItems(scopedFiles);
+        let cachedFiles = this.filterCacheItems(scopedFiles);
+        if (this.cacheIssuesOnly) {
+            cachedFiles = cachedFiles.filter(f => f.health_status === 'broken_empty' || f.health_status === 'broken_corrupt' || f.health_status === 'partial_warning');
+        }
         this._renderedCachedFiles = cachedFiles;
 
         if (showingCountEl) {
-            showingCountEl.innerText = `عرض ${cachedFiles.length} من أصل ${scopedFiles.length} ملف مخزن`;
+            showingCountEl.innerHTML = this.cacheIssuesOnly
+                ? `عرض ${cachedFiles.length} ملف تالف/جزئي فقط <button type="button" onclick="AdminApp.cacheIssuesOnly=false; AdminApp.renderCachedFilesListOnly();" class="underline text-gray-300 hover:text-white mr-2">عرض كل الملفات (${scopedFiles.length})</button>`
+                : `عرض ${cachedFiles.length} من أصل ${scopedFiles.length} ملف مخزن`;
         }
 
         if (cachedFiles.length === 0) {

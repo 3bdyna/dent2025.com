@@ -451,17 +451,6 @@ function assessCachedTextQuality($content, $meta = []) {
     }
 
     if (strpos($trimmed, '[DOCUMENT_TYPE: SCANNED_PDF_IMAGE_BASED]') === 0) {
-        if (isLegacyBinaryPowerPointName($meta['file_name'] ?? '')) {
-            return [
-                'health_status' => 'broken_corrupt',
-                'reason' => 'ملف PowerPoint قديم (.ppt) غير مدعوم للاستخراج التلقائي — يرجى تحويله إلى PDF أو PPTX في Drive',
-                'word_count' => 0,
-                'char_count' => $charCount,
-                'pages_total' => $pagesTotal,
-                'pages_with_text' => $pagesWithText,
-                'max_empty_run' => $maxEmptyRun
-            ];
-        }
         return [
             'health_status' => 'scanned_pdf',
             'reason' => 'مستند مصوّر مرفوع للمعالجة الذكية via Gemini File API',
@@ -903,6 +892,65 @@ function downloadGoogleDriveFileToDisk($driveLink, $destPath, $fileName = '') {
     }
 
     $cookieFile = sys_get_temp_dir() . '/' . uniqid('gcook_') . '.txt';
+    $extLower = strtolower(pathinfo(trim((string)$fileName), PATHINFO_EXTENSION));
+    $isLegacyOleExt = in_array($extLower, ['ppt', 'doc', 'xls'], true);
+
+    // Helper: export Google Docs/Slides/Sheets OR legacy binary Office (.ppt/.doc/.xls)
+    // as a real PDF directly from Google's servers (zero local LibreOffice needed!)
+    $tryGooglePdfExport = function() use ($fileId, $destPath, $cookieFile, $extLower) {
+        if ($extLower === 'doc') {
+            $exportUrls = [
+                "https://docs.google.com/document/d/" . $fileId . "/export?format=pdf",
+                "https://docs.google.com/presentation/d/" . $fileId . "/export/pdf",
+                "https://docs.google.com/spreadsheets/d/" . $fileId . "/export?format=pdf"
+            ];
+        } elseif ($extLower === 'xls') {
+            $exportUrls = [
+                "https://docs.google.com/spreadsheets/d/" . $fileId . "/export?format=pdf",
+                "https://docs.google.com/presentation/d/" . $fileId . "/export/pdf",
+                "https://docs.google.com/document/d/" . $fileId . "/export?format=pdf"
+            ];
+        } else {
+            $exportUrls = [
+                "https://docs.google.com/presentation/d/" . $fileId . "/export/pdf",
+                "https://docs.google.com/document/d/" . $fileId . "/export?format=pdf",
+                "https://docs.google.com/spreadsheets/d/" . $fileId . "/export?format=pdf"
+            ];
+        }
+        foreach ($exportUrls as $exUrl) {
+            $fpEx = fopen($destPath, 'wb');
+            if (!$fpEx) break;
+            $chEx = curl_init($exUrl);
+            curl_setopt($chEx, CURLOPT_FILE, $fpEx);
+            curl_setopt($chEx, CURLOPT_FOLLOWLOCATION, true);
+            curl_setopt($chEx, CURLOPT_COOKIEJAR, $cookieFile);
+            curl_setopt($chEx, CURLOPT_COOKIEFILE, $cookieFile);
+            curl_setopt($chEx, CURLOPT_CONNECTTIMEOUT, 6);
+            curl_setopt($chEx, CURLOPT_TIMEOUT, 45);
+            curl_setopt($chEx, CURLOPT_USERAGENT, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
+            curl_setopt($chEx, CURLOPT_SSL_VERIFYPEER, false);
+            curl_exec($chEx);
+            $exCode = curl_getinfo($chEx, CURLINFO_HTTP_CODE);
+            curl_close($chEx);
+            fclose($fpEx);
+            clearstatcache(true, $destPath);
+
+            if ($exCode === 200 && file_exists($destPath) && filesize($destPath) > 2000) {
+                $exHead = file_get_contents($destPath, false, null, 0, 16);
+                if (strpos($exHead, '%PDF') === 0) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    };
+
+    // Fast path for legacy binary Office (.ppt / .doc / .xls): export straight to PDF via Google
+    if ($isLegacyOleExt && $tryGooglePdfExport()) {
+        @unlink($cookieFile);
+        return ['success' => true, 'file_path' => $destPath, 'file_size' => filesize($destPath)];
+    }
+
     $downloadUrls = [
         "https://drive.google.com/uc?export=download&id=" . $fileId,
         "https://drive.google.com/uc?export=download&confirm=t&id=" . $fileId,
@@ -911,6 +959,7 @@ function downloadGoogleDriveFileToDisk($driveLink, $destPath, $fileName = '') {
 
     $downloaded = false;
     $saw404 = false;
+    $sawLegacyOle = false;
     $lastFailureReason = 'تعذر تنزيل الملف من Google Drive.';
     foreach ($downloadUrls as $url) {
         $fp = fopen($destPath, 'wb');
@@ -1013,10 +1062,13 @@ function downloadGoogleDriveFileToDisk($driveLink, $destPath, $fileName = '') {
                 } else {
                     $lastFailureReason = 'رابط الملف أعاد صفحة ويب غير قابلة للاستخراج (قد يكون ملف Google Docs/Slides أو مقيداً).';
                 }
+            } elseif (strpos($headCheck, "\xD0\xCF\x11\xE0") === 0) {
+                // Legacy OLE2 binary Office (.ppt/.doc/.xls): let Google export it cleanly as PDF
+                $sawLegacyOle = true;
+                break;
             } elseif (
                 strpos($headCheck, '%PDF') !== false
                 || strpos($headCheck, 'PK') !== false
-                || strpos($headCheck, "\xD0\xCF\x11\xE0") === 0
                 || strpos($headCheck, "\x89PNG\r\n\x1a\n") === 0
                 || strpos($headCheck, "\xFF\xD8\xFF") === 0
                 || $fileSize > 500000
@@ -1027,38 +1079,10 @@ function downloadGoogleDriveFileToDisk($driveLink, $destPath, $fileName = '') {
         }
     }
 
-    // Native Google Slides / Docs / Sheets return 404 on uc?export=download; export as PDF directly
-    if (!$downloaded && $saw404) {
-        $exportUrls = [
-            "https://docs.google.com/presentation/d/" . $fileId . "/export/pdf",
-            "https://docs.google.com/document/d/" . $fileId . "/export?format=pdf",
-            "https://docs.google.com/spreadsheets/d/" . $fileId . "/export?format=pdf"
-        ];
-        foreach ($exportUrls as $exUrl) {
-            $fpEx = fopen($destPath, 'wb');
-            if (!$fpEx) break;
-            $chEx = curl_init($exUrl);
-            curl_setopt($chEx, CURLOPT_FILE, $fpEx);
-            curl_setopt($chEx, CURLOPT_FOLLOWLOCATION, true);
-            curl_setopt($chEx, CURLOPT_COOKIEJAR, $cookieFile);
-            curl_setopt($chEx, CURLOPT_COOKIEFILE, $cookieFile);
-            curl_setopt($chEx, CURLOPT_CONNECTTIMEOUT, 6);
-            curl_setopt($chEx, CURLOPT_TIMEOUT, 45);
-            curl_setopt($chEx, CURLOPT_USERAGENT, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
-            curl_setopt($chEx, CURLOPT_SSL_VERIFYPEER, false);
-            curl_exec($chEx);
-            $exCode = curl_getinfo($chEx, CURLINFO_HTTP_CODE);
-            curl_close($chEx);
-            fclose($fpEx);
-            clearstatcache(true, $destPath);
-
-            if ($exCode === 200 && file_exists($destPath) && filesize($destPath) > 2000) {
-                $exHead = file_get_contents($destPath, false, null, 0, 16);
-                if (strpos($exHead, '%PDF') === 0) {
-                    $downloaded = true;
-                    break;
-                }
-            }
+    // Native Google Slides / Docs / Sheets (404 on uc) or legacy binary Office (.ppt/.doc/.xls): export as PDF directly
+    if (!$downloaded && ($saw404 || $sawLegacyOle)) {
+        if ($tryGooglePdfExport()) {
+            $downloaded = true;
         }
     }
 

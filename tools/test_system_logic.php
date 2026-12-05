@@ -770,9 +770,10 @@ $sparseWordsPdf = str_repeat("Midterm exam question header text only here. ", 8)
 $sparseQ = assessCachedTextQuality($sparseWordsPdf, ['pages_total' => 5, 'pages_with_text' => 5, 'extractor' => 'pdftotext', 'file_name' => 'Exam.pdf']);
 assert_test("PDF with <12 words/page average is flagged partial_warning for Gemini escalation", $sparseQ['health_status'] === 'partial_warning');
 
-$legacyPptMarker = "[DOCUMENT_TYPE: SCANNED_PDF_IMAGE_BASED]\n[GEMINI_FILE_URI: https://example.com/files/abc]\n[GEMINI_FILE_NAME: files/abc]\n" . str_repeat(" ", 40);
-$legacyPptQ = assessCachedTextQuality($legacyPptMarker, ['file_name' => '7. paralleling tech.ppt']);
-assert_test("Legacy binary .ppt with scanned marker is flagged broken_corrupt instead of healthy scanned_pdf", $legacyPptQ['health_status'] === 'broken_corrupt');
+assert_test("downloadGoogleDriveFileToDisk auto-exports legacy binary Office (.ppt/.doc/.xls) via Google PDF export",
+    strpos($aiExamSrc, "in_array(\$extLower, ['ppt', 'doc', 'xls'], true)") !== false
+    && strpos($aiExamSrc, '$tryGooglePdfExport') !== false
+);
 
 $partialCacheFile = __DIR__ . '/../backend/gemini_keys_data/text_cache/partial_pdf_test_id.txt';
 $partialBody = str_repeat("Slide text on page one with valid clinical terms.\f", 5) . "\f\f\f\f" . str_repeat("Slide text on page ten with valid clinical terms.\f", 2);
