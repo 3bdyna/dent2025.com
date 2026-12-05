@@ -79,7 +79,7 @@ def purge_remote_cache(config=None):
             'ssh', '-o', 'BatchMode=yes', f"{ssh_user}@{ssh_host}",
             "sudo chown -R www-data:www-data /var/www/dent2025/*.json /var/www/dent2025/announcements_data /var/www/dent2025/history_data 2>/dev/null || true; "
             "sudo chmod 664 /var/www/dent2025/*.json 2>/dev/null || true; "
-            "php -f /var/www/dent2025/purge_cache.php"
+            "sudo -u www-data php -f /var/www/dent2025/purge_cache.php"
         ]
         res = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10)
         if res.returncode == 0 and res.stdout:
