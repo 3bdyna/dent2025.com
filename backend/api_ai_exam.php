@@ -427,20 +427,26 @@ function assessCachedTextQuality($content, $meta = []) {
         ];
     }
 
-    $sample = (strlen($trimmed) > 220000) ? substr($trimmed, 0, 220000) : $trimmed;
+    $sample = (strlen($trimmed) > 200000)
+        ? (function_exists('mb_substr') ? mb_substr($trimmed, 0, 100000, 'UTF-8') : substr($trimmed, 0, 100000))
+        : $trimmed;
     $wordMatches = [];
-    preg_match_all('/[A-Za-z\x{0600}-\x{06FF}]{2,}/u', $sample, $wordMatches);
+    $pmOk = @preg_match_all('/[A-Za-z\x{0600}-\x{06FF}\x{0750}-\x{077F}\x{FB50}-\x{FDFF}\x{FE70}-\x{FEFF}]{2,}/u', $sample, $wordMatches);
+    if ($pmOk === false) {
+        $asciiSample = @iconv('UTF-8', 'UTF-8//IGNORE', $sample) ?: $sample;
+        @preg_match_all('/[A-Za-z\x{0600}-\x{06FF}]{2,}/u', $asciiSample, $wordMatches);
+    }
     $sampleWordCount = count($wordMatches[0] ?? []);
-    $sampleLen = max(1, strlen($sample));
-    $wordCount = (strlen($trimmed) > 220000)
-        ? intval(round($sampleWordCount * (strlen($trimmed) / $sampleLen)))
+    $sampleByteLen = max(1, strlen($sample));
+    $wordCount = (strlen($trimmed) > $sampleByteLen)
+        ? intval(round($sampleWordCount * (strlen($trimmed) / $sampleByteLen)))
         : $sampleWordCount;
 
     $wordCharLen = 0;
     foreach (($wordMatches[0] ?? []) as $w) {
         $wordCharLen += strlen($w);
     }
-    $wordDensity = $wordCharLen / $sampleLen;
+    $wordDensity = $wordCharLen / $sampleByteLen;
 
     // Detect PDF font/CMap/PostScript/binary stream artifacts
     $garbageSignatures = [
@@ -466,12 +472,12 @@ function assessCachedTextQuality($content, $meta = []) {
 
     // Detect repeated-character binary mask floods (e.g., !!!!!!!! or 77777777)
     $repChars = 0;
-    if (preg_match_all('/(.)\1{9,}/u', $sample, $repMatches)) {
+    if (@preg_match_all('/(.)\1{9,}/u', $sample, $repMatches)) {
         foreach ($repMatches[0] as $rm) {
             $repChars += strlen($rm);
         }
     }
-    if ($repChars >= ($sampleLen * 0.10)) {
+    if ($repChars >= ($sampleByteLen * 0.10)) {
         return [
             'health_status' => 'broken_corrupt',
             'reason' => 'يحتوي رموزاً متكررة من تيارات الصور الثنائية بدلاً من نص المحاضرة',
@@ -815,6 +821,7 @@ function downloadGoogleDriveFileToDisk($driveLink, $destPath, $fileName = '') {
         $curlErr = curl_error($ch);
         curl_close($ch);
         fclose($fp);
+        clearstatcache(true, $destPath);
 
         if ($curlErr) {
             $lastFailureReason = 'انتهت مهلة تنزيل الملف من Google Drive أو تعذر الاتصال.';
@@ -853,6 +860,7 @@ function downloadGoogleDriveFileToDisk($driveLink, $destPath, $fileName = '') {
                 curl_exec($ch2);
                 curl_close($ch2);
                 fclose($fp2);
+                clearstatcache(true, $destPath);
                 $fileSize = filesize($destPath);
             } elseif (preg_match('/<form\s+id="download-form"\s+action="([^"]+)"/i', $headSample, $fm)) {
                 $formAction = html_entity_decode($fm[1]);
@@ -869,6 +877,7 @@ function downloadGoogleDriveFileToDisk($driveLink, $destPath, $fileName = '') {
                 curl_exec($ch3);
                 curl_close($ch3);
                 fclose($fp3);
+                clearstatcache(true, $destPath);
                 $fileSize = filesize($destPath);
             }
         }
@@ -923,6 +932,7 @@ function downloadGoogleDriveFileToDisk($driveLink, $destPath, $fileName = '') {
             $exCode = curl_getinfo($chEx, CURLINFO_HTTP_CODE);
             curl_close($chEx);
             fclose($fpEx);
+            clearstatcache(true, $destPath);
 
             if ($exCode === 200 && file_exists($destPath) && filesize($destPath) > 2000) {
                 $exHead = file_get_contents($destPath, false, null, 0, 16);
