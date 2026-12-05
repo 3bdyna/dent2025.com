@@ -1,18 +1,5 @@
 [
   {
-    "id": "evt_dent_y3_s1_pharma_midterm",
-    "date": "2026-11-15",
-    "hijri": "1448/06/05",
-    "title": "ميد فارما",
-    "type": "midterm",
-    "type_label": "اختبار نصفي",
-    "schedule_id": "dentistry_y3_s1",
-    "is_global": false,
-    "specialty": "dentistry",
-    "year": 3,
-    "semester": 1
-  },
-  {
     "id": "evt_dent_y3_s1_long_weekend_20261129",
     "date": "2026-11-29",
     "hijri": "1448/06/19",
@@ -250,7 +237,7 @@
     "id": "evt_dent_y3_s1_annual_mid_pro_20261231",
     "date": "2026-12-31",
     "hijri": "1448/07/22",
-    "title": "ميد سنوي برو (10:00 - 11:30 ص)",
+    "title": "ميد سنوي بروستو (10:00 - 11:30 ص)",
     "type": "midterm",
     "type_label": "اختبار نصفي",
     "schedule_id": "dentistry_y3_s1",
