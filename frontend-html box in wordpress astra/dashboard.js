@@ -556,8 +556,8 @@ async function dentFetchFolderFiles(folderId, forceRefresh = false) {
         } catch (e) {}
     }
 
-    // In-flight promise deduplication
-    if (window._dentInFlightFolderFetches[cacheKey]) {
+    // In-flight promise deduplication (skip dedup when force-refreshing)
+    if (!forceRefresh && window._dentInFlightFolderFetches[cacheKey]) {
         return window._dentInFlightFolderFetches[cacheKey];
     }
 
@@ -635,7 +635,7 @@ function dentBuildNativeFileItemsHtml(items) {
         return `
             <div class="dent-file-item">
                 <a href="${viewUrl}" target="_blank" rel="noopener noreferrer" class="dent-file-link" title="${dentEscapeHtml(rawName)}">
-                    <span class="dent-file-title" dir="auto">${dentEscapeHtml(displayName)}</span>
+                    <span class="dent-file-title">${dentEscapeHtml(displayName)}</span>
                     ${extTag ? `<span class="dent-file-sub">${extTag}</span>` : ''}
                 </a>
                 <div class="dent-file-actions">

@@ -210,6 +210,30 @@
     border-top: 1px dashed var(--dent-border-subtle, rgba(255,255,255,0.05));
 }
 
+/* Summary Quick Drive Button (defined before mobile @media so mobile overrides cleanly) */
+.dent-summary-drive-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.74rem;
+    font-weight: 500;
+    color: var(--dent-text-secondary, #a1a1aa);
+    background: var(--dent-bg-pill, rgba(255, 255, 255, 0.04));
+    border: 1px solid var(--dent-border-subtle, rgba(255, 255, 255, 0.08));
+    border-radius: 8px;
+    padding: 3px 8px;
+    margin-inline-end: 10px;
+    text-decoration: none;
+    transition: all 0.2s ease;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+.dent-summary-drive-btn:hover {
+    color: var(--dent-text-light, #ffffff);
+    background: var(--dent-bg-pill-hover, rgba(255, 255, 255, 0.10));
+    border-color: var(--dent-border-hover, rgba(255, 255, 255, 0.20));
+}
+
 @media (max-width: 600px) {
     .dent-chapter-summary {
         padding: 11px 14px;
@@ -280,46 +304,23 @@
     min-height: 80px;
     box-sizing: border-box;
     direction: rtl;
-}
-
-/* Summary Quick Drive Button */
-.dent-summary-drive-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    font-size: 0.74rem;
-    font-weight: 500;
-    color: var(--dent-text-secondary, #a1a1aa);
-    background: var(--dent-bg-pill, rgba(255, 255, 255, 0.04));
-    border: 1px solid var(--dent-border-subtle, rgba(255, 255, 255, 0.08));
-    border-radius: 8px;
-    padding: 3px 8px;
-    margin-inline-end: 10px;
-    text-decoration: none;
-    transition: all 0.2s ease;
-    white-space: nowrap;
-    flex-shrink: 0;
-}
-.dent-summary-drive-btn:hover {
-    color: var(--dent-text-light, #ffffff);
-    background: var(--dent-bg-pill-hover, rgba(255, 255, 255, 0.10));
-    border-color: var(--dent-border-hover, rgba(255, 255, 255, 0.20));
+    text-align: right;
 }
 
 /* Toolbar: Search + Chronological Toggle + Refresh */
-.dent-files-toolbar {
+.dent-native-files-container .dent-files-toolbar {
     display: flex;
     align-items: center;
     gap: 8px;
     flex-wrap: wrap;
     margin-bottom: 8px;
 }
-.dent-files-search-wrap {
+.dent-native-files-container .dent-files-search-wrap {
     position: relative;
-    flex: 1 1 170px;
+    flex: 1 1 140px;
     min-width: 0;
 }
-.dent-files-search-icon {
+.dent-native-files-container .dent-files-search-icon {
     position: absolute;
     inset-inline-start: 10px;
     top: 50%;
@@ -327,28 +328,34 @@
     color: var(--dent-text-muted, #71717a);
     pointer-events: none;
 }
-.dent-files-search-input {
+.dent-native-files-container .dent-files-search-input {
     width: 100%;
     height: 36px;
-    background: var(--dent-bg-input, #121212);
-    border: 1px solid var(--dent-border-card, rgba(255, 255, 255, 0.08));
-    border-radius: 8px;
-    padding: 0 32px 0 10px;
-    color: var(--dent-text-primary, #f4f4f5);
+    -webkit-appearance: none;
+    appearance: none;
+    background: var(--dent-bg-input, #121212) !important;
+    border: 1px solid var(--dent-border-card, rgba(255, 255, 255, 0.08)) !important;
+    border-radius: 8px !important;
+    padding: 0;
+    padding-inline-start: 32px !important;
+    padding-inline-end: 10px !important;
+    color: var(--dent-text-primary, #f4f4f5) !important;
     font-family: inherit;
     font-size: 0.8rem;
+    line-height: 1.2;
     outline: none;
     box-sizing: border-box;
+    text-align: right;
     transition: border-color 0.2s ease;
 }
-.dent-files-search-input::placeholder {
+.dent-native-files-container .dent-files-search-input::placeholder {
     color: var(--dent-text-muted, #71717a);
 }
-.dent-files-search-input:focus {
-    border-color: var(--dent-border-focus, rgba(255, 255, 255, 0.35));
+.dent-native-files-container .dent-files-search-input:focus {
+    border-color: var(--dent-border-focus, rgba(255, 255, 255, 0.35)) !important;
 }
 
-.dent-files-order-btn {
+.dent-native-files-container .dent-files-order-btn {
     height: 36px;
     background: var(--dent-bg-button, #262626);
     border: 1px solid var(--dent-border-card, rgba(255, 255, 255, 0.08));
@@ -356,7 +363,7 @@
     padding: 0 10px;
     border-radius: 8px;
     cursor: pointer;
-    font-size: 0.75rem;
+    font-size: 0.74rem;
     font-weight: 600;
     display: inline-flex;
     align-items: center;
@@ -364,13 +371,15 @@
     white-space: nowrap;
     transition: all 0.2s ease;
     font-family: inherit;
+    flex-shrink: 0;
 }
-.dent-files-order-btn:hover {
+.dent-native-files-container .dent-files-order-btn:hover {
     background: var(--dent-bg-button-hover, #333333);
     border-color: var(--dent-border-hover, rgba(255, 255, 255, 0.18));
+    color: var(--dent-text-light, #ffffff);
 }
 
-.dent-files-refresh-btn {
+.dent-native-files-container .dent-files-refresh-btn {
     height: 36px;
     background: var(--dent-bg-button, #262626);
     border: 1px solid var(--dent-border-card, rgba(255, 255, 255, 0.08));
@@ -387,31 +396,32 @@
     font-family: inherit;
     flex-shrink: 0;
 }
-.dent-files-refresh-btn:hover {
+.dent-native-files-container .dent-files-refresh-btn:hover {
     background: var(--dent-bg-button-hover, #333333);
     color: var(--dent-text-light, #ffffff);
     border-color: var(--dent-border-hover, rgba(255, 255, 255, 0.18));
 }
-.dent-files-refresh-icon-only {
+.dent-native-files-container .dent-files-refresh-icon-only {
     width: 36px;
     padding: 0;
 }
 
-.dent-files-meta-bar {
+.dent-native-files-container .dent-files-meta-bar {
     display: flex;
     align-items: center;
     justify-content: space-between;
     padding: 0 2px 8px;
     font-size: 0.74rem;
     color: var(--dent-text-muted, #71717a);
+    gap: 8px;
 }
-.dent-files-count {
+.dent-native-files-container .dent-files-count {
     font-weight: 500;
     color: var(--dent-text-secondary, #a1a1aa);
 }
 
-/* Files List Items (Single-row scannable layout) */
-.dent-files-list {
+/* Files List Items (RTL single-row scannable layout) */
+.dent-native-files-container .dent-files-list {
     display: flex;
     flex-direction: column;
     gap: 6px;
@@ -419,22 +429,24 @@
     overflow-y: auto;
     padding-inline-end: 2px;
 }
-.dent-files-list::-webkit-scrollbar {
+.dent-native-files-container .dent-files-list::-webkit-scrollbar {
     width: 5px;
 }
-.dent-files-list::-webkit-scrollbar-track {
+.dent-native-files-container .dent-files-list::-webkit-scrollbar-track {
     background: var(--dent-bg-card-subtle, rgba(0, 0, 0, 0.2));
     border-radius: 4px;
 }
-.dent-files-list::-webkit-scrollbar-thumb {
+.dent-native-files-container .dent-files-list::-webkit-scrollbar-thumb {
     background: var(--dent-bg-pill-hover, rgba(255, 255, 255, 0.12));
     border-radius: 4px;
 }
 
-.dent-file-item {
+.dent-native-files-container .dent-file-item {
     display: flex;
+    flex-direction: row;
     align-items: center;
     justify-content: space-between;
+    direction: rtl;
     background: var(--dent-bg-card, #1e1e1e);
     border: 1px solid var(--dent-border-subtle, rgba(255, 255, 255, 0.05));
     border-radius: 9px;
@@ -442,34 +454,39 @@
     gap: 10px;
     transition: background 0.18s ease, border-color 0.18s ease;
 }
-.dent-file-item:hover {
+.dent-native-files-container .dent-file-item:hover {
     background: var(--dent-bg-card-hover, rgba(255, 255, 255, 0.06));
     border-color: var(--dent-border-hover, rgba(255, 255, 255, 0.16));
 }
-.dent-file-link {
+.dent-native-files-container a.dent-file-link {
     display: flex;
     flex-direction: column;
+    align-items: flex-start;
     gap: 4px;
     flex: 1;
     min-width: 0;
-    text-decoration: none;
+    text-decoration: none !important;
+    color: inherit;
     cursor: pointer;
 }
-.dent-file-title {
+.dent-native-files-container .dent-file-title {
+    display: block;
+    width: 100%;
     color: var(--dent-text-primary, #f4f4f5);
     font-size: 0.86rem;
     font-weight: 600;
     line-height: 1.4;
     word-break: break-word;
     unicode-bidi: plaintext;
-    text-align: start;
+    text-align: right;
 }
-.dent-file-sub {
+.dent-native-files-container .dent-file-sub {
     display: flex;
     align-items: center;
+    justify-content: flex-start;
     gap: 6px;
 }
-.dent-file-ext-tag {
+.dent-native-files-container .dent-file-ext-tag {
     font-size: 0.65rem;
     font-weight: 700;
     color: var(--dent-text-secondary, #a1a1aa);
@@ -481,14 +498,14 @@
     letter-spacing: 0.4px;
 }
 
-.dent-file-actions {
+.dent-native-files-container .dent-file-actions {
     display: flex;
     align-items: center;
     gap: 6px;
     flex-shrink: 0;
 }
-.dent-file-btn {
-    text-decoration: none;
+.dent-native-files-container a.dent-file-btn {
+    text-decoration: none !important;
     font-size: 0.75rem;
     font-weight: 600;
     height: 34px;
@@ -507,18 +524,18 @@
     font-family: inherit;
     box-sizing: border-box;
 }
-.dent-file-btn:hover {
+.dent-native-files-container a.dent-file-btn:hover {
     background: var(--dent-bg-pill-hover, rgba(255, 255, 255, 0.12));
     border-color: var(--dent-border-hover, rgba(255, 255, 255, 0.24));
     color: var(--dent-text-light, #ffffff);
 }
-.dent-file-download-btn {
+.dent-native-files-container a.dent-file-download-btn {
     width: 34px;
     padding: 0;
     background: var(--dent-bg-button, #262626);
     color: var(--dent-text-secondary, #a1a1aa);
 }
-.dent-file-download-btn:hover {
+.dent-native-files-container a.dent-file-download-btn:hover {
     background: var(--dent-bg-button-hover, #333333);
     color: var(--dent-text-light, #ffffff);
 }
@@ -540,18 +557,18 @@
     .dent-native-files-container {
         padding: 10px 12px;
     }
-    .dent-file-item {
+    .dent-native-files-container .dent-file-item {
         padding: 8px 10px;
         gap: 8px;
     }
-    .dent-file-title {
+    .dent-native-files-container .dent-file-title {
         font-size: 0.83rem;
     }
-    .dent-file-preview-btn {
+    .dent-native-files-container a.dent-file-preview-btn {
         width: 34px;
         padding: 0;
     }
-    .dent-file-preview-btn span {
+    .dent-native-files-container a.dent-file-preview-btn span {
         display: none;
     }
 }
