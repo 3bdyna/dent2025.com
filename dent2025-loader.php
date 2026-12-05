@@ -157,6 +157,9 @@ add_filter('the_content', function($content) {
 
         // Add distinct accessible labels to identical "أذهب" CTA buttons while preserving visible text
         $cta_labels = [
+            '/calendar' => 'أذهب إلى التقويم الدراسي',
+            '/courses' => 'أذهب إلى المقررات والاختبارات',
+            '/schedule' => 'أذهب إلى الجدول الدراسي',
             '%d8%a7%d9%84%d8%aa%d9%82%d9%88%d9%8a%d9%85-%d8%a7%d9%84%d8%af%d8%b1%d8%a7%d8%b3%d9%8a' => 'أذهب إلى التقويم الدراسي',
             '%d8%a7%d9%84%d9%85%d9%82%d8%b1%d8%b1%d8%a7%d8%aa-%d9%88%d8%a7%d9%84%d8%a7%d8%ae%d8%aa%d8%a8%d8%a7%d8%b1%d8%a7%d8%aa' => 'أذهب إلى المقررات والاختبارات',
             '%d8%ac%d8%af%d9%88%d9%84-%d8%a7%d9%84%d8%af%d8%b1%d8%a7%d8%b3%d9%8a' => 'أذهب إلى الجدول الدراسي',
@@ -879,9 +882,9 @@ if (dent2025_is_frontend_head()) {
                     'eagerness' => 'moderate',
                     'urls'   => [
                         '/',
-                        '/التقويم-الدراسي/',
-                        '/المقررات-والاختبارات/',
-                        '/جدول-الدراسي/'
+                        '/calendar/',
+                        '/courses/',
+                        '/schedule/'
                     ]
                 ],
                 [
@@ -1035,32 +1038,50 @@ add_action('init', function () {
     }
 });
 
-// Clean short URLs for quizzes: /quiz/?id=... or /quiz/<id> or /q/<id> or ?quiz=...
+// Permanent 301 redirects for legacy Arabic slugs + clean short URLs for quizzes
 add_action('template_redirect', function () {
     if (is_admin()) return;
 
     $uri = $_SERVER['REQUEST_URI'] ?? '';
-    
+    $path = trim(parse_url($uri, PHP_URL_PATH) ?: '', '/');
+    $decoded_path = trim(rawurldecode($path), '/');
+
+    // 301 redirect legacy Arabic page URLs to clean English slugs (preserving query strings)
+    $legacy_redirects = [
+        'المقررات-والاختبارات' => '/courses/',
+        'التقويم-الدراسي'      => '/calendar/',
+        'جدول-الدراسي'         => '/schedule/',
+        'الصفحة-الرئيسية'      => '/',
+    ];
+    if (isset($legacy_redirects[$decoded_path])) {
+        $target = home_url($legacy_redirects[$decoded_path]);
+        $qs = $_SERVER['QUERY_STRING'] ?? '';
+        if ($qs !== '') {
+            $target .= '?' . $qs;
+        }
+        wp_safe_redirect($target, 301);
+        exit;
+    }
+
     // Check root query param: /?quiz=<id> or /?q=<id>
     if (!empty($_GET['quiz']) || !empty($_GET['q'])) {
         $raw = $_GET['quiz'] ?? $_GET['q'] ?? '';
         $qid = preg_replace('/[^a-zA-Z0-9_-]/', '', $raw);
         if (!empty($qid)) {
-            wp_safe_redirect(home_url('/المقررات-والاختبارات/?quiz_id=' . urlencode($qid)), 302);
+            wp_safe_redirect(home_url('/courses/?quiz_id=' . urlencode($qid)), 302);
             exit;
         }
     }
 
     // Check /quiz/ or /q/ path
-    $path = trim(parse_url($uri, PHP_URL_PATH) ?: '', '/');
     if (preg_match('#^(?:quiz|q)(?:/([a-zA-Z0-9_-]+))?$#i', $path, $m)) {
         $raw = !empty($m[1]) ? $m[1] : ($_GET['id'] ?? $_GET['quiz_id'] ?? '');
         $qid = preg_replace('/[^a-zA-Z0-9_-]/', '', $raw);
         if (!empty($qid)) {
-            wp_safe_redirect(home_url('/المقررات-والاختبارات/?quiz_id=' . urlencode($qid)), 302);
+            wp_safe_redirect(home_url('/courses/?quiz_id=' . urlencode($qid)), 302);
             exit;
         } else {
-            wp_safe_redirect(home_url('/المقررات-والاختبارات/'), 302);
+            wp_safe_redirect(home_url('/courses/'), 302);
             exit;
         }
     }

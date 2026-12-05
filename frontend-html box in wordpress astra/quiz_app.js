@@ -2557,7 +2557,7 @@
         document.getElementById('dent-generator-view').style.display = 'block';
         document.getElementById('dent-bank-view').style.display = 'block';
         if (window.history && window.history.replaceState && window.location.pathname.startsWith('/quiz')) {
-            window.history.replaceState(null, '', '/المقررات-والاختبارات/');
+            window.history.replaceState(null, '', '/courses/');
         }
         goToWizardStep(1);
         scrollToQuizContainer();
