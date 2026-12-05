@@ -152,16 +152,18 @@ function dent2025_restore_db_tables($subjects, $links) {
                     }
                     $pdo->exec("SET FOREIGN_KEY_CHECKS = 1");
                     $pdo->commit();
+                    return true;
                 } catch (Throwable $rollbackErr) {
                     if ($pdo->inTransaction()) {
                         $pdo->rollBack();
                     }
                     $pdo->exec("SET FOREIGN_KEY_CHECKS = 1");
-                    throw $rollbackErr;
+                    return false;
                 }
             }
         }
     }
+    return false;
 }
 
 /**
@@ -315,6 +317,7 @@ function dent2025_collect_backups_overview($history_dir, $snapshots_dir) {
     $infra = [
         'safe_rm_active' => (@is_link('/usr/local/bin/rm') && @file_exists('/etc/safe-rm.conf')),
         'backup_script_exists' => @file_exists('/usr/local/bin/dent2025_backup.sh'),
+        'telegram_alerts_active' => @file_exists('/etc/dent2025_telegram.env'),
         'azure_baseline_snapshot' => 'baseline-configured',
         'azure_resource_group' => getenv('AZURE_RESOURCE_GROUP') ?: 'configured',
         'github_repo' => '3bdyna/dent2025.com'
@@ -516,19 +519,23 @@ if ($method === 'GET') {
             ],
             'links' => [
                 'snapshot_count' => count($state['subject_links'] ?? []),
-                'live_count' => count($live_state['subject_links'] ?? [])
+                'live_count' => count($live_state['subject_links'] ?? []),
+                'changed' => ($state['subject_links'] ?? []) != ($live_state['subject_links'] ?? [])
             ],
             'classes' => [
                 'snapshot_count' => count($state['classes'] ?? []),
-                'live_count' => count($live_state['classes'] ?? [])
+                'live_count' => count($live_state['classes'] ?? []),
+                'changed' => ($state['classes'] ?? []) != ($live_state['classes'] ?? [])
             ],
             'announcements' => [
                 'snapshot_count' => count($state['announcements'] ?? []),
-                'live_count' => count($live_state['announcements'] ?? [])
+                'live_count' => count($live_state['announcements'] ?? []),
+                'changed' => ($state['announcements'] ?? []) != ($live_state['announcements'] ?? [])
             ],
             'events' => [
                 'snapshot_count' => count($state['events'] ?? []),
-                'live_count' => count($live_state['events'] ?? [])
+                'live_count' => count($live_state['events'] ?? []),
+                'changed' => ($state['events'] ?? []) != ($live_state['events'] ?? [])
             ],
             'passwords' => [
                 'snapshot_count' => count($state['passwords'] ?? []),
@@ -582,9 +589,15 @@ if ($method === 'GET') {
 
 // 2. POST Requests
 if ($method === 'POST') {
+    if (function_exists('dent2025_is_ip_locked_out') && dent2025_is_ip_locked_out()) {
+        http_response_code(429);
+        echo json_encode(['success' => false, 'locked' => true, 'message' => 'Too Many Requests: temporarily locked out.']);
+        exit;
+    }
+
     $inputRaw = file_get_contents('php://input');
     $input = json_decode($inputRaw, true) ?: [];
-    $password = $input['password'] ?? '';
+    $password = $input['password'] ?? ($_SERVER['HTTP_X_ADMIN_PASS'] ?? '');
     $action = $input['action'] ?? 'rollback';
 
     // Verify auth
@@ -595,6 +608,8 @@ if ($method === 'POST') {
         echo json_encode(['success' => false, 'message' => 'Unauthorized: Full admin permission required.']);
         exit;
     }
+    $actor_info = function_exists('dent2025_get_passkey_info') ? dent2025_get_passkey_info($password, false) : null;
+    $actor_label = ($actor_info && !empty($actor_info['label'])) ? $actor_info['label'] : '';
 
     if ($action === 'report_backup_ping') {
         $system = $input['system'] ?? '';
@@ -627,6 +642,9 @@ if ($method === 'POST') {
             $entry['retention_days'] = max(1, (int)($input['retention_days'] ?? 14));
             $entry['latest_file'] = substr(strip_tags((string)($input['latest_file'] ?? '')), 0, 120);
             $entry['host'] = substr(strip_tags((string)($input['host'] ?? '')), 0, 80);
+            $entry['uploads_files_count'] = max(0, (int)($input['uploads_files_count'] ?? 0));
+            $entry['uploads_total_bytes'] = max(0, (int)($input['uploads_total_bytes'] ?? 0));
+            $entry['uploads_synced_now'] = max(0, (int)($input['uploads_synced_now'] ?? 0));
         } elseif ($system === 'pdfs_backup') {
             $entry['files_count'] = max(0, (int)($input['files_count'] ?? 0));
             $entry['folders_count'] = max(0, (int)($input['folders_count'] ?? 0));
@@ -720,7 +738,14 @@ if ($method === 'POST') {
 
         // STEP B: Perform Data Restoration
         // 1. Database - Subjects & Subject Links
-        dent2025_restore_db_tables($target_state['subjects'] ?? [], $target_state['subject_links'] ?? []);
+        if (!empty($target_state['subjects'])) {
+            $db_ok = dent2025_restore_db_tables($target_state['subjects'] ?? [], $target_state['subject_links'] ?? []);
+            if (!$db_ok) {
+                http_response_code(500);
+                echo json_encode(['success' => false, 'message' => 'فشلت استعادة قاعدة البيانات (لم يتم تعديل باقي الملفات).']);
+                exit;
+            }
+        }
 
         // 2. Class Timetables
         $classes_file = __DIR__ . '/dent2025_classes.json';
@@ -731,19 +756,37 @@ if ($method === 'POST') {
         if (!file_exists($ann_dir)) {
             mkdir($ann_dir, 0777, true);
         }
-        // Clear current announcement files
+        // Clear current announcement files (preserve announcements_backup.json)
         $existing_ann_files = glob("{$ann_dir}/announcements_*.json");
         if ($existing_ann_files) {
-            foreach ($existing_ann_files as $f) { @unlink($f); }
+            foreach ($existing_ann_files as $f) {
+                if (basename($f) === 'announcements_backup.json') continue;
+                @unlink($f);
+            }
         }
         // Restore from snapshot
         if (!empty($target_state['announcements']) && is_array($target_state['announcements'])) {
             foreach ($target_state['announcements'] as $filename => $ann_content) {
-                dent2025_safe_atomic_save_json("{$ann_dir}/{$filename}", $ann_content);
+                $safe_ann = basename($filename);
+                if ($safe_ann === 'announcements_backup.json') continue;
+                dent2025_safe_atomic_save_json("{$ann_dir}/{$safe_ann}", $ann_content);
             }
         }
 
-        // 4. Timeline Schedule Events
+        // 4. Timeline Schedule Events (sync cohort event files cleanly)
+        $target_event_files = !empty($target_state['events']) && is_array($target_state['events'])
+            ? array_map('basename', array_keys($target_state['events']))
+            : [];
+        $existing_evt_files = glob(__DIR__ . '/schedule_events_*.json');
+        if ($existing_evt_files) {
+            foreach ($existing_evt_files as $ef) {
+                $b = basename($ef);
+                if ($b === 'schedule_events_backup.json') continue;
+                if (!in_array($b, $target_event_files, true)) {
+                    @unlink($ef);
+                }
+            }
+        }
         if (!empty($target_state['events']) && is_array($target_state['events'])) {
             foreach ($target_state['events'] as $filename => $events_content) {
                 $target_file = __DIR__ . '/' . basename($filename);
@@ -800,7 +843,7 @@ if ($method === 'POST') {
             'rollback',
             $action === 'undo_rollback' ? 'undo_rollback' : 'rollback',
             $rollback_desc,
-            'الأدمن (استعادة النظام)'
+            $actor_label ?: 'الأدمن (استعادة النظام)'
         );
 
         echo json_encode([

@@ -134,21 +134,22 @@ window.AdminApp = {
                 const err = document.getElementById('login-error');
                 if (err) err.classList.add('hidden');
                 this.applyPermissionsUI();
-            } else {
-                if (res && res.locked) {
-                    const err = document.getElementById('login-error');
-                    if (err) {
-                        err.innerText = res.message || 'تم حظر محاولات الدخول مؤقتاً. يرجى الانتظار قبل إعادة المحاولة.';
-                        err.classList.remove('hidden');
-                    }
-                    return;
+                this.initFocusMode();
+                const masterOnlyTabs = ['passwords', 'gemini', 'cache', 'history', 'backups', 'analytics'];
+                if (masterOnlyTabs.includes(this.currentTab) && !(this.permissions && this.permissions.manage_passwords)) {
+                    this.switchTab('subjects');
                 }
+            } else {
+                const lockedMsg = res && res.locked
+                    ? (res.message || 'تم حظر محاولات الدخول مؤقتاً. يرجى الانتظار قبل إعادة المحاولة.')
+                    : (res.message || 'انتهت صلاحية جلسة المشرف، يرجى إعادة تسجيل الدخول');
                 this.logout();
                 const err = document.getElementById('login-error');
                 if (err) {
-                    err.innerText = res.message || 'انتهت صلاحية جلسة المشرف، يرجى إعادة تسجيل الدخول';
+                    err.innerText = lockedMsg;
                     err.classList.remove('hidden');
                 }
+                this.showToast(lockedMsg, true);
             }
         })
         .catch(e => {
@@ -243,6 +244,27 @@ window.AdminApp = {
         this.pass = null;
         this.permissions = {};
         this.passkeyInfo = null;
+        this.currentTab = 'subjects';
+        this._prefetchScheduled = false;
+        this._isScopedLeader = false;
+        this._leaderAllowedContexts = [];
+        this.quill = null;
+        this.passwordsData = [];
+        this.eventsData = [];
+        this.subjectsData = [];
+        this.classesData = [];
+        this.announcementsData = [];
+        this.historyData = [];
+        this.quizzesData = [];
+        this.trashedQuizzesData = [];
+        this.adminPollsData = [];
+        this.geminiData = null;
+        this.geminiKeysData = [];
+        this.cacheStatsData = null;
+        this.lastCacheData = null;
+        this.backupsOverviewData = null;
+        this.analyticsData = null;
+        this._classesCohort = null;
         try {
             localStorage.removeItem('dent2025_admin_pass');
             localStorage.removeItem('dent2025_permissions');
@@ -252,6 +274,16 @@ window.AdminApp = {
         sessionStorage.removeItem('dent2025_admin_pass');
         sessionStorage.removeItem('dent2025_permissions');
         sessionStorage.removeItem('dent2025_passkey_info');
+        const contentDiv = document.getElementById('tab-content');
+        if (contentDiv) contentDiv.innerHTML = '';
+        ['focus-track-btn', 'mobile-header-track-btn'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.disabled = false;
+        });
+        ['focus-toggle-btn', 'mobile-sheet-toggle-btn'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.classList.remove('hidden');
+        });
         const overlay = document.getElementById('login-overlay');
         if (overlay) overlay.classList.remove('hidden');
         if (document.getElementById('admin-password')) {
@@ -383,6 +415,7 @@ window.AdminApp = {
         const mobileToggle = document.getElementById('portal-mode-mobile-toggle');
         if (mobileToggle) {
             mobileToggle.classList.toggle('hidden', !canManageMaster);
+            mobileToggle.classList.toggle('flex', canManageMaster);
         }
     },
 
@@ -401,7 +434,10 @@ window.AdminApp = {
             s.src = 'https://cdn.quilljs.com/1.3.7/quill.min.js';
             s.async = true;
             s.onload = () => resolve(window.Quill);
-            s.onerror = (err) => reject(err);
+            s.onerror = (err) => {
+                this._quillLoadingPromise = null;
+                reject(err);
+            };
             document.body.appendChild(s);
         });
         return this._quillLoadingPromise;
@@ -451,7 +487,7 @@ window.AdminApp = {
         let spec = (this.focusMode && this.focusMode.specialty) || 'dentistry';
         let year = (this.focusMode && String(this.focusMode.year)) || '3';
         let sem = (this.focusMode && String(this.focusMode.semester)) || '1';
-        fetch(`${API_BASE}/dent2025_api.php?action=get_classes&specialty=${spec}&year=${year}&semester=${sem}`)
+        fetch(`${API_BASE}/dent2025_api.php?action=get_classes&specialty=${spec}&year=${year}&semester=${sem}&_t=${Date.now()}&nocache=1`)
         .then(r => r.json())
         .then(res => {
             if (res.success && Array.isArray(res.data)) {
@@ -567,25 +603,6 @@ window.AdminApp = {
         this.currentTab = tabId;
         try { sessionStorage.setItem('dent2025_admin_tab', tabId); } catch(e) {}
 
-        const tabNames = {
-            'subjects': 'المواد والروابط',
-            'classes': 'الجداول الدراسية',
-            'events': 'التقويم والأحداث',
-            'announcements': 'الإعلانات',
-            'quizzes': 'بنك الاختبارات',
-            'cache': 'الكاش والأداء',
-            'gemini': 'مفاتيح الذكاء',
-            'passwords': 'الصلاحيات',
-            'history': 'سجل التغييرات',
-            'backups': 'النسخ الاحتياطي',
-            'analytics': 'تحليلات الزوار'
-        };
-
-        const badge = document.getElementById('mobile-active-tab-badge');
-        if (badge && tabNames[tabId]) {
-            badge.innerText = tabNames[tabId];
-        }
-
         // Desktop sidebar tabs
         document.querySelectorAll('.tab-btn').forEach(btn => {
             btn.classList.toggle('is-active', btn.dataset.tab === tabId);
@@ -612,10 +629,13 @@ window.AdminApp = {
         });
 
         // Mobile bottom navigation bar items
+        const bottomTabs = new Set(['subjects', 'classes', 'quizzes', 'events']);
         document.querySelectorAll('#mobile-bottom-nav .mobile-nav-item').forEach(btn => {
-            if (btn.dataset.tab === tabId) {
+            const isMore = btn.id === 'mobile-nav-more';
+            const active = btn.dataset.tab === tabId || (isMore && !bottomTabs.has(tabId));
+            if (active) {
                 btn.className = 'mobile-nav-item flex flex-col items-center justify-center gap-0.5 py-1 text-white font-medium';
-            } else if (btn.dataset.tab) {
+            } else if (btn.dataset.tab || isMore) {
                 btn.className = 'mobile-nav-item flex flex-col items-center justify-center gap-0.5 py-1 text-gray-400 hover:text-white';
             }
         });
@@ -638,6 +658,8 @@ window.AdminApp = {
             } else if (tabId === 'classes') {
                 this.loadClasses();
             } else if (tabId === 'announcements') {
+                this.quill = null;
+                this._annFilterOverride = false;
                 const initEditor = () => {
                     if (typeof window.Quill !== 'undefined' && document.getElementById('ann-editor-container')) {
                         if (!this.quill) {
@@ -670,8 +692,11 @@ window.AdminApp = {
             } else if (tabId === 'gemini') {
                 this.loadGeminiStatus();
             } else if (tabId === 'quizzes') {
+                this.quizSubTab = 'active';
                 this.loadQuizzes();
             } else if (tabId === 'cache') {
+                this.cacheSubjectFilter = 'all';
+                this.cacheSearchQuery = '';
                 this.loadCacheStats();
             } else if (tabId === 'analytics') {
                 this.loadAnalytics();
@@ -685,6 +710,7 @@ window.AdminApp = {
     },
 
     async loadPortalSettings() {
+        if (!this.permissions || !this.permissions.manage_passwords) return;
         const topToggle = document.getElementById('portal-mode-top-toggle');
         const topLabel = document.getElementById('portal-mode-top-label');
         const mobileToggle = document.getElementById('portal-mode-mobile-toggle');
@@ -708,12 +734,13 @@ window.AdminApp = {
 
             this.portalMultiSpecialtyMode = result.data.multi_specialty_mode;
             this.updatePortalModeSaveState();
-            if (topToggle) topToggle.disabled = false;
-            if (mobileToggle) mobileToggle.disabled = false;
         } catch (e) {
             if (topLabel) topLabel.innerText = 'تعذر التحميل';
             if (mobileLabel) mobileLabel.innerText = 'تعذر التحميل';
             this.showToast('تعذر تحميل إعداد الموقع', true);
+        } finally {
+            if (topToggle) topToggle.disabled = false;
+            if (mobileToggle) mobileToggle.disabled = false;
         }
     },
 
@@ -824,6 +851,9 @@ window.AdminApp = {
     showToast(msg, isError = false) {
         const toast = document.getElementById('toast');
         if (!toast) return;
+        if (this._toastTimer) {
+            clearTimeout(this._toastTimer);
+        }
         document.getElementById('toast-msg').innerText = msg;
         document.getElementById('toast-icon').innerText = isError ? '' : '';
         
@@ -838,7 +868,7 @@ window.AdminApp = {
         toast.classList.remove('opacity-0', 'pointer-events-none');
         toast.style.transform = 'translate(-50%, 20px)';
         
-        setTimeout(() => {
+        this._toastTimer = setTimeout(() => {
             toast.classList.add('opacity-0', 'pointer-events-none');
             toast.style.transform = 'translate(-50%, 0)';
         }, 3000);
@@ -879,6 +909,20 @@ window.AdminApp = {
         return '#blocked';
     },
 
+    getRiyadhTodayStr() {
+        try {
+            return new Intl.DateTimeFormat('en-CA', {
+                timeZone: 'Asia/Riyadh',
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit'
+            }).format(new Date());
+        } catch (e) {
+            const ksa = new Date(Date.now() + 3 * 3600 * 1000);
+            return ksa.toISOString().split('T')[0];
+        }
+    },
+
     normalizeArabic(str) {
         if (!str) return '';
         return String(str)
@@ -905,11 +949,11 @@ window.AdminApp = {
             if (hasAllOption) {
                 options = [
                     { val: 'all', label: 'الكل' },
-                    { val: 0, label: 'سنة 1 (تحضيري)' }
+                    { val: 1, label: 'سنة 1 (تحضيري)' }
                 ];
             } else {
                 options = [
-                    { val: 0, label: 'سنة 1 (تحضيري)' }
+                    { val: 1, label: 'سنة 1 (تحضيري)' }
                 ];
             }
         } else if (spec === 'all') {
@@ -936,16 +980,12 @@ window.AdminApp = {
 
         yearEl.innerHTML = options.map(o => `<option value="${o.val}">${o.label}</option>`).join('');
 
-        if (options.some(o => String(o.val) === String(prevYear))) {
-            yearEl.value = prevYear;
+        const normalizedPrev = (spec === 'pre-med' && String(prevYear) === '0') ? '1' : String(prevYear);
+        if (options.some(o => String(o.val) === normalizedPrev)) {
+            yearEl.value = normalizedPrev;
         } else {
             yearEl.value = options[0].val;
         }
-    },
-
-    onEventSpecChange() {
-        this.updateYearOptions('evt-spec', 'evt-year');
-        this.loadEvents();
     },
 
     onSubjectSpecChange() {
@@ -1064,25 +1104,59 @@ window.AdminApp = {
     },
 
     enforceLeaderContext() {
+        this._isScopedLeader = false;
+        this._leaderAllowedContexts = [];
         if (!this.passkeyInfo) return;
         const perms = this.permissions || {};
-        const isMaster = !!perms.manage_passwords || (this.passkeyInfo.allowed_contexts && this.passkeyInfo.allowed_contexts.includes('*'));
-        if (!isMaster && Array.isArray(this.passkeyInfo.allowed_contexts) && this.passkeyInfo.allowed_contexts.length > 0) {
-            const firstCtx = this.passkeyInfo.allowed_contexts[0];
-            const parts = firstCtx.split('_');
+        const allowed = Array.isArray(this.passkeyInfo.allowed_contexts) ? this.passkeyInfo.allowed_contexts : [];
+        const isMaster = !!perms.manage_passwords || allowed.includes('*');
+        if (!isMaster && allowed.length > 0) {
+            this._isScopedLeader = true;
+            this._leaderAllowedContexts = allowed.slice();
+            const curCtx = `${this.focusMode.specialty}_${this.focusMode.specialty === 'pre-med' ? '1' : this.focusMode.year}_${this.focusMode.semester}`;
+            const targetCtx = allowed.includes(curCtx) ? curCtx : allowed[0];
+            const parts = targetCtx.split('_');
             if (parts.length >= 3) {
                 this.focusMode = {
                     enabled: true,
                     specialty: parts[0],
-                    year: String(parts[1]),
+                    year: parts[0] === 'pre-med' ? '1' : String(parts[1]),
                     semester: String(parts[2])
                 };
-                const popBtn = document.getElementById('focus-track-btn');
-                if (popBtn) popBtn.disabled = true;
-                const toggleBtn = document.getElementById('focus-toggle-btn');
-                if (toggleBtn) toggleBtn.classList.add('hidden');
             }
+            const lockTrackPicker = allowed.length <= 1;
+            const popBtn = document.getElementById('focus-track-btn');
+            if (popBtn) popBtn.disabled = lockTrackPicker;
+            const mobileTrackBtn = document.getElementById('mobile-header-track-btn');
+            if (mobileTrackBtn) mobileTrackBtn.disabled = lockTrackPicker;
+            const toggleBtn = document.getElementById('focus-toggle-btn');
+            if (toggleBtn) toggleBtn.classList.add('hidden');
+            const mobileToggleBtn = document.getElementById('mobile-sheet-toggle-btn');
+            if (mobileToggleBtn) mobileToggleBtn.classList.add('hidden');
+        } else {
+            const popBtn = document.getElementById('focus-track-btn');
+            if (popBtn) popBtn.disabled = false;
+            const mobileTrackBtn = document.getElementById('mobile-header-track-btn');
+            if (mobileTrackBtn) mobileTrackBtn.disabled = false;
+            const toggleBtn = document.getElementById('focus-toggle-btn');
+            if (toggleBtn) toggleBtn.classList.remove('hidden');
+            const mobileToggleBtn = document.getElementById('mobile-sheet-toggle-btn');
+            if (mobileToggleBtn) mobileToggleBtn.classList.remove('hidden');
         }
+    },
+
+    isContextAllowedForLeader(specialty, year, semester) {
+        if (!this._isScopedLeader) return true;
+        const normYear = specialty === 'pre-med' ? '1' : String(year);
+        return this._leaderAllowedContexts.includes(`${specialty}_${normYear}_${semester}`);
+    },
+
+    applyTabContextLocks(specId, yearId, semId) {
+        const lockSingle = !!(this._isScopedLeader && this._leaderAllowedContexts.length <= 1);
+        [specId, yearId, semId].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.disabled = lockSingle;
+        });
     },
 
     saveFocusMode() {
@@ -1094,6 +1168,10 @@ window.AdminApp = {
     },
 
     toggleFocusMode() {
+        if (this._isScopedLeader) {
+            this.showToast('حسابك مقيد بالمسار المخصص له فقط', true);
+            return;
+        }
         this.focusMode.enabled = !this.focusMode.enabled;
         this.saveFocusMode();
         this.renderFocusBar();
@@ -1104,13 +1182,19 @@ window.AdminApp = {
     setFocusTrack(specialty, year, semester) {
         const allowedSpecialties = ['dentistry', 'medicine', 'pre-med'];
         const normalizedSpecialty = allowedSpecialties.includes(String(specialty)) ? String(specialty) : 'dentistry';
+        const normalizedYear = normalizedSpecialty === 'pre-med' ? '1' : String(year);
+        const normalizedSem = ['1', '2'].includes(String(semester)) ? String(semester) : '1';
+        if (!this.isContextAllowedForLeader(normalizedSpecialty, normalizedYear, normalizedSem)) {
+            this.showToast('غير مصرح لك بالانتقال إلى مسار خارج نطاق صلاحيتك', true);
+            return;
+        }
         this.focusMode.specialty = normalizedSpecialty;
-        this.focusMode.year = normalizedSpecialty === 'pre-med' ? '1' : String(year);
-        this.focusMode.semester = ['1', '2'].includes(String(semester)) ? String(semester) : '1';
+        this.focusMode.year = normalizedYear;
+        this.focusMode.semester = normalizedSem;
         this.focusMode.enabled = true;
         this.saveFocusMode();
         this.renderFocusBar();
-        this.showToast(`تم تغيير وضع التركيز إلى: ${this.getTrackLabel(specialty, year, semester)}`);
+        this.showToast(`تم تغيير وضع التركيز إلى: ${this.getTrackLabel(normalizedSpecialty, normalizedYear, normalizedSem)}`);
         this.refreshCurrentTab();
     },
 
@@ -1165,7 +1249,7 @@ window.AdminApp = {
                 trackBtn.className = 'px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 border border-white/20 text-white font-medium flex items-center gap-1.5 transition text-xs';
             }
             if (toggleText) toggleText.innerText = 'عرض الكل';
-            toggleBtn.className = 'px-2.5 py-1 rounded-lg bg-transparent hover:bg-white/5 border border-white/10 text-gray-400 hover:text-white text-xs transition';
+            toggleBtn.className = `px-2.5 py-1 rounded-lg bg-transparent hover:bg-white/5 border border-white/10 text-gray-400 hover:text-white text-xs transition${this._isScopedLeader ? ' hidden' : ''}`;
         } else {
             if (barLabel) barLabel.innerText = 'التركيز:';
             trackText.innerText = 'عرض شامل (الكل)';
@@ -1173,11 +1257,15 @@ window.AdminApp = {
                 trackBtn.className = 'px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-gray-400 font-medium flex items-center gap-1.5 transition text-xs';
             }
             if (toggleText) toggleText.innerText = `تفعيل التركيز (${label})`;
-            toggleBtn.className = 'px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 border border-white/20 text-gray-200 hover:text-white text-xs transition';
+            toggleBtn.className = `px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 border border-white/20 text-gray-200 hover:text-white text-xs transition${this._isScopedLeader ? ' hidden' : ''}`;
         }
+        const mobileToggleBtn = document.getElementById('mobile-sheet-toggle-btn');
+        if (mobileToggleBtn) mobileToggleBtn.classList.toggle('hidden', !!this._isScopedLeader);
     },
 
     refreshCurrentTab() {
+        this._evtFilterOverride = false;
+        this._annFilterOverride = false;
         if (!this.currentTab) return;
         if (this.currentTab === 'subjects') {
             this.loadSubjects();
@@ -1228,15 +1316,35 @@ window.AdminApp = {
                 this.loadAnnouncements();
             }
         } else if (this.currentTab === 'quizzes') {
-            if (this.quizzesData && Array.isArray(this.quizzesData)) {
-                this.renderQuizzesTable(this.quizzesData);
+            this.updateQuizTrashBadge();
+            this.updateAdminPollsBadge();
+            if (this.quizSubTab === 'trash') {
+                if (Array.isArray(this.trashedQuizzesData)) {
+                    this.filterTrashedQuizzesTable();
+                } else {
+                    this.loadTrashedQuizzes();
+                }
+            } else if (this.quizSubTab === 'polls') {
+                if (Array.isArray(this.adminPollsData)) {
+                    this.renderAdminPollsTable(this.adminPollsData);
+                } else {
+                    this.loadAdminPolls();
+                }
             } else {
-                this.loadQuizzes();
+                if (this.quizzesData && Array.isArray(this.quizzesData)) {
+                    this.filterQuizzesTable();
+                } else {
+                    this.loadQuizzes();
+                }
             }
         } else if (this.currentTab === 'cache') {
+            this.cacheSubjectFilter = 'all';
+            this.cacheSearchQuery = '';
             // Reload from the server so a focus change also picks up repaired
             // subject metadata and freshly scanned pending files.
             this.loadCacheStats();
+        } else if (this.currentTab === 'analytics') {
+            this.loadAnalytics(null, true);
         }
     },
 
@@ -1322,7 +1430,8 @@ window.AdminApp = {
         const sheet = document.getElementById('mobile-track-sheet');
         if (sheet) sheet.classList.add('hidden');
         const hasOpenModal = document.querySelector('[id$="-modal"]:not(.hidden)');
-        if (!hasOpenModal && !document.getElementById('mobile-drawer')?.classList.contains('translate-x-0')) {
+        const drawerOpen = !document.getElementById('mobile-drawer')?.classList.contains('translate-x-full');
+        if (!hasOpenModal && !drawerOpen) {
             document.body.classList.remove('overflow-hidden');
         }
     },
@@ -1352,6 +1461,7 @@ window.AdminApp = {
 
         fetch(API_BASE + '/dent2025_api.php?action=get_passwords', {
             method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ password: this.pass })
         })
         .then(r => r.json())
@@ -1360,17 +1470,22 @@ window.AdminApp = {
             if (res.success && Array.isArray(res.data)) {
                 this.passwordsData = res.data;
                 this.renderPasswords();
-            } else if (!hasCached) {
+            } else {
                 this.showToast(res.message || 'فشل تحميل كلمات المرور', true);
             }
         })
         .catch(e => {
-            if (!hasCached) {
-                this.showLoading(false);
-                console.error('loadPasswords error:', e);
-                this.showToast('خطأ في الاتصال بالخادم', true);
-            }
+            if (!hasCached) this.showLoading(false);
+            console.error('loadPasswords error:', e);
+            this.showToast(hasCached ? 'تعذر تحديث قائمة المفاتيح، يتم عرض النسخة المؤقتة' : 'خطأ في الاتصال بالخادم', true);
         });
+    },
+
+    copyPasskeyById(id) {
+        const entry = (this.passwordsData || []).find(item => item.id === id);
+        if (entry && entry.passkey) {
+            this.copyToClipboard(entry.passkey, 'تم نسخ كلمة المرور');
+        }
     },
 
     toggleKeyVisibility(id) {
@@ -1412,7 +1527,7 @@ window.AdminApp = {
             
             let permBadges = '';
             const perms = p.permissions || {};
-            const isFullMaster = perms.manage_passwords || (allowedCtx === '*');
+            const isFullMaster = !!perms.manage_passwords;
             
             if (isFullMaster) {
                 permBadges = `<span class="bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 px-2.5 py-0.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5"><svg class="w-3.5 h-3.5 text-indigo-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg><span>كامل الصلاحيات (Full Master Access)</span></span>`;
@@ -1436,7 +1551,7 @@ window.AdminApp = {
                             <div class="flex items-center gap-2.5 flex-wrap">
                                 <h3 class="text-base sm:text-lg font-bold text-white break-words">${safeLabel}</h3>
                                 <span class="bg-primary/20 text-accent font-mono text-xs px-2.5 py-0.5 rounded-lg border border-primary/30 select-all">${safeId}</span>
-                                ${isFullMaster ? '<span class="bg-purple-500/20 text-purple-300 text-[11px] px-2 py-0.5 rounded-full border border-purple-500/30 font-semibold">مفتاح إشراف رئيسي</span>' : '<span class="bg-sky-500/15 text-sky-300 text-[11px] px-2 py-0.5 rounded-full border border-sky-500/25">مشرف مسار محدد</span>'}
+                                ${isFullMaster ? '<span class="bg-purple-500/20 text-purple-300 text-[11px] px-2 py-0.5 rounded-lg border border-purple-500/30 font-semibold">مفتاح إشراف رئيسي</span>' : '<span class="bg-sky-500/15 text-sky-300 text-[11px] px-2 py-0.5 rounded-lg border border-sky-500/25">مشرف مسار محدد</span>'}
                             </div>
                             <div class="flex items-center gap-2 mt-2.5 flex-wrap">
                                 <span class="text-xs text-gray-400">كلمة المرور:</span>
@@ -1445,7 +1560,7 @@ window.AdminApp = {
                                     <button onclick="AdminApp.toggleKeyVisibility('${safeId}')" class="text-gray-400 hover:text-white p-1 rounded hover:bg-white/10 transition" title="${isVisible ? 'إخفاء' : 'إظهار'}">
                                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                                     </button>
-                                    <button onclick="AdminApp.copyToClipboard('${this.escapeHtml(p.passkey)}', 'تم نسخ كلمة المرور')" class="text-gray-400 hover:text-white p-1 rounded hover:bg-white/10 transition" title="نسخ كلمة المرور">
+                                    <button onclick="AdminApp.copyPasskeyById('${safeId}')" class="text-gray-400 hover:text-white p-1 rounded hover:bg-white/10 transition" title="نسخ كلمة المرور">
                                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
                                     </button>
                                 </div>
@@ -1547,9 +1662,13 @@ window.AdminApp = {
             permissions: permissions
         };
 
+        const origEntry = id ? (this.passwordsData || []).find(item => item.id === id) : null;
+        const rotatedOwnKey = !!(origEntry && origEntry.passkey === this.pass && entry.passkey !== this.pass);
+
         this.showLoading(true);
         fetch(API_BASE + '/dent2025_api.php?action=save_password', {
             method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 password: this.pass,
                 entry: entry
@@ -1559,6 +1678,13 @@ window.AdminApp = {
         .then(res => {
             this.showLoading(false);
             if (res.success) {
+                if (rotatedOwnKey) {
+                    this.pass = entry.passkey;
+                    try {
+                        if (localStorage.getItem('dent2025_admin_pass')) localStorage.setItem('dent2025_admin_pass', entry.passkey);
+                        if (sessionStorage.getItem('dent2025_admin_pass')) sessionStorage.setItem('dent2025_admin_pass', entry.passkey);
+                    } catch (err) {}
+                }
                 this.showToast('تم حفظ كلمة المرور والصلاحيات بنجاح');
                 this.closeModal('password-modal');
                 this.loadPasswords();
@@ -1574,11 +1700,22 @@ window.AdminApp = {
     },
 
     deletePassword(id) {
+        const target = (this.passwordsData || []).find(item => item.id === id);
+        if (target && target.passkey === this.pass) {
+            this.showToast('لا يمكنك حذف كلمة المرور التي تستخدمها حالياً', true);
+            return;
+        }
+        const masterCount = (this.passwordsData || []).filter(item => item.permissions && item.permissions.manage_passwords).length;
+        if (target && target.permissions && target.permissions.manage_passwords && masterCount <= 1) {
+            this.showToast('لا يمكن حذف آخر مفتاح إشراف رئيسي في النظام', true);
+            return;
+        }
         if (!confirm('هل أنت متأكد من حذف كلمة المرور هذه؟ سيؤدي ذلك لقطع صلاحيات صاحب المفتاح.')) return;
 
         this.showLoading(true);
         fetch(API_BASE + '/dent2025_api.php?action=delete_password', {
             method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 password: this.pass,
                 id: id
@@ -1603,9 +1740,10 @@ window.AdminApp = {
 
     // --- TAB 2: EVENTS ---
 
-    // --- TAB 2: EVENTS ---
-
-    onEventFilterChange() {
+    onEventFilterChange(isUserFilter = false) {
+        if (isUserFilter && !this._isScopedLeader && this.focusMode && this.focusMode.enabled) {
+            this._evtFilterOverride = true;
+        }
         this.renderEvents();
     },
 
@@ -1655,16 +1793,21 @@ window.AdminApp = {
     },
 
     loadEvents() {
-        if (this.focusMode && this.focusMode.enabled) {
-            const scopeEl = document.getElementById('evt-filter-scope');
-            const yearEl = document.getElementById('evt-filter-year');
-            if (scopeEl) scopeEl.value = this.focusMode.specialty;
-            if (yearEl) yearEl.value = this.focusMode.year;
-        } else {
-            const scopeEl = document.getElementById('evt-filter-scope');
-            const yearEl = document.getElementById('evt-filter-year');
-            if (scopeEl) scopeEl.value = 'all';
-            if (yearEl) yearEl.value = 'all';
+        if (!this._evtFilterOverride) {
+            if (this.focusMode && this.focusMode.enabled) {
+                const scopeEl = document.getElementById('evt-filter-scope');
+                const yearEl = document.getElementById('evt-filter-year');
+                if (scopeEl) scopeEl.value = this.focusMode.specialty;
+                if (yearEl) yearEl.value = this.focusMode.year;
+            } else {
+                const scopeEl = document.getElementById('evt-filter-scope');
+                const yearEl = document.getElementById('evt-filter-year');
+                if (scopeEl) scopeEl.value = 'all';
+                if (yearEl) yearEl.value = 'all';
+            }
+        }
+        if (this._isScopedLeader && this._leaderAllowedContexts && this._leaderAllowedContexts.length === 1) {
+            this.applyTabContextLocks('evt-filter-scope', 'evt-filter-year', null);
         }
 
         const hasCached = Array.isArray(this.eventsData) && this.eventsData.length > 0;
@@ -1674,23 +1817,21 @@ window.AdminApp = {
             this.showLoading(true);
         }
 
-        fetch(`${API_BASE}/schedule_backend.php?schedule_id=all&_t=${Date.now()}`)
+        fetch(`${API_BASE}/schedule_backend.php?schedule_id=all&_t=${Date.now()}&nocache=1`)
         .then(r => r.json())
         .then(res => {
             if (!hasCached) this.showLoading(false);
             if (res.success && Array.isArray(res.data)) {
                 this.eventsData = res.data;
                 this.renderEvents();
-            } else if (!hasCached) {
+            } else {
                 this.showToast(res.message || 'فشل تحميل الأحداث', true);
             }
         })
         .catch(e => {
-            if (!hasCached) {
-                this.showLoading(false);
-                console.error('loadEvents error:', e);
-                this.showToast('خطأ في الاتصال بالخادم', true);
-            }
+            if (!hasCached) this.showLoading(false);
+            console.error('loadEvents error:', e);
+            this.showToast(hasCached ? 'تعذر تحديث الأحداث، يتم عرض النسخة المؤقتة' : 'خطأ في الاتصال بالخادم', true);
         });
     },
 
@@ -1699,7 +1840,7 @@ window.AdminApp = {
         if (!container) return;
 
         const rawEvents = this.eventsData || [];
-        const todayStr = new Date().toISOString().split('T')[0];
+        const todayStr = this.getRiyadhTodayStr();
 
         // 1. Calculate Stats
         let totalCount = rawEvents.length;
@@ -1710,7 +1851,7 @@ window.AdminApp = {
 
         rawEvents.forEach(ev => {
             if (ev.is_global) globalCount++;
-            if (ev.type === 'exam') examCount++;
+            if (['exam', 'midterm', 'quiz', 'final'].includes(ev.type)) examCount++;
             if (ev.type === 'holiday') holidayCount++;
 
             const end = ev.end_date || ev.date;
@@ -1730,8 +1871,9 @@ window.AdminApp = {
         const searchQuery = document.getElementById('evt-search-input') ? document.getElementById('evt-search-input').value.trim().toLowerCase() : '';
 
         // 3. Filter Events
+        const useFocusFilter = this.focusMode && this.focusMode.enabled && (this._isScopedLeader || !this._evtFilterOverride);
         const filteredEvents = rawEvents.filter(ev => {
-            if (this.focusMode && this.focusMode.enabled) {
+            if (useFocusFilter) {
                 // Keep all global events
                 if (ev.is_global) {
                     if (typeFilter !== 'all' && ev.type !== typeFilter) return false;
@@ -1839,11 +1981,16 @@ window.AdminApp = {
         });
 
         const typeBadges = {
-            start: '<span class="text-sky-300 border border-sky-500/20 px-2 py-0.5 rounded text-xs">بداية ترم</span>',
-            exam: '<span class="text-rose-300 border border-rose-500/20 px-2 py-0.5 rounded text-xs font-semibold">اختبارات</span>',
-            holiday: '<span class="text-emerald-300 border border-emerald-500/20 px-2 py-0.5 rounded text-xs">إجازة رسمية</span>',
-            payment: '<span class="text-amber-300 border border-amber-500/20 px-2 py-0.5 rounded text-xs">مكافآت / رسوم</span>',
-            other: '<span class="text-gray-300 border border-gray-500/20 px-2 py-0.5 rounded text-xs">حدث آخر</span>'
+            start: '<span class="text-sky-300 border border-sky-500/20 px-2 py-0.5 rounded-lg text-xs">بداية ترم</span>',
+            exam: '<span class="text-rose-300 border border-rose-500/20 px-2 py-0.5 rounded-lg text-xs font-semibold">اختبارات</span>',
+            midterm: '<span class="text-rose-300 border border-rose-500/20 px-2 py-0.5 rounded-lg text-xs font-semibold">اختبار منتصف</span>',
+            quiz: '<span class="text-amber-300 border border-amber-500/20 px-2 py-0.5 rounded-lg text-xs font-semibold">كويز</span>',
+            final: '<span class="text-rose-300 border border-rose-500/20 px-2 py-0.5 rounded-lg text-xs font-semibold">اختبار نهائي</span>',
+            holiday: '<span class="text-emerald-300 border border-emerald-500/20 px-2 py-0.5 rounded-lg text-xs">إجازة رسمية</span>',
+            payment: '<span class="text-amber-300 border border-amber-500/20 px-2 py-0.5 rounded-lg text-xs">مكافآت / رسوم</span>',
+            research: '<span class="text-sky-300 border border-sky-500/20 px-2 py-0.5 rounded-lg text-xs">أبحاث</span>',
+            deadline: '<span class="text-amber-300 border border-amber-500/20 px-2 py-0.5 rounded-lg text-xs">موعد تسليم</span>',
+            other: '<span class="text-gray-300 border border-gray-500/20 px-2 py-0.5 rounded-lg text-xs">حدث آخر</span>'
         };
 
         let html = '';
@@ -1856,7 +2003,7 @@ window.AdminApp = {
                     <div class="flex items-center gap-3 border-b border-white/10 pb-2">
                         <h3 class="text-lg font-bold text-white flex items-center gap-2">
                             <span>${catObj.title}</span>
-                            <span class="bg-white/10 text-gray-300 text-xs px-2.5 py-0.5 rounded-full font-mono">${catObj.events.length}</span>
+                            <span class="bg-white/10 text-gray-300 text-xs px-2.5 py-0.5 rounded-lg font-mono">${catObj.events.length}</span>
                         </h3>
                     </div>
                     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -1911,7 +2058,7 @@ window.AdminApp = {
                     <div class="glass p-4 rounded-2xl border border-white/10 flex flex-col justify-between hover:border-white/20 transition-all duration-300 min-w-0 overflow-hidden shadow-lg shadow-black/20">
                         <div>
                             <div class="flex justify-between items-start mb-2 gap-2 flex-wrap">
-                                ${typeBadges[ev.type] || typeBadges['other']}
+                                ${typeBadges[ev.type] || (ev.type_label ? `<span class="text-gray-300 border border-gray-500/20 px-2 py-0.5 rounded-lg text-xs">${this.escapeHtml(ev.type_label)}</span>` : typeBadges['other'])}
                                 <div class="flex items-center gap-1 flex-wrap">
                                     ${targetBadge}
                                     ${statusBadge}
@@ -1947,19 +2094,22 @@ window.AdminApp = {
     },
 
     openEventModal() {
+        this._editingEventOriginalScheduleId = null;
         document.getElementById('evt-id').value = '';
         document.getElementById('evt-title').value = '';
         document.getElementById('evt-type').value = 'start';
-        document.getElementById('evt-date').value = new Date().toISOString().split('T')[0];
+        document.getElementById('evt-date').value = this.getRiyadhTodayStr();
         document.getElementById('evt-end-date').value = '';
         document.getElementById('evt-hijri').value = '';
         
         const scopeSelect = document.getElementById('evt-filter-scope');
         const scope = scopeSelect ? scopeSelect.value : 'all';
+        const canGlobal = !!(this.permissions && (this.permissions.global_events || this.permissions.manage_passwords));
 
         const isGlobalChk = document.getElementById('evt-is-global');
         if (isGlobalChk) {
-            isGlobalChk.checked = (scope === 'global');
+            isGlobalChk.disabled = !canGlobal;
+            isGlobalChk.checked = canGlobal && (scope === 'global');
         }
 
         if (this.focusMode && this.focusMode.enabled) {
@@ -1981,7 +2131,11 @@ window.AdminApp = {
                 document.getElementById('evt-entry-spec').value = 'dentistry';
             }
             this.updateYearOptions('evt-entry-spec', 'evt-entry-year');
+            if (document.getElementById('evt-entry-sem')) {
+                document.getElementById('evt-entry-sem').value = '1';
+            }
         }
+        this.applyTabContextLocks('evt-entry-spec', 'evt-entry-year', 'evt-entry-sem');
 
         this.toggleEventTargetFields();
         document.getElementById('event-modal-title').innerText = 'إضافة حدث جديد';
@@ -1992,6 +2146,9 @@ window.AdminApp = {
         const ev = (this.eventsData || []).find(item => item.id === id);
         if (!ev) return;
 
+        const isGlobal = !!ev.is_global || ev.schedule_id === 'global';
+        this._editingEventOriginalScheduleId = isGlobal ? 'global' : (ev.schedule_id || `${ev.specialty || 'dentistry'}_y${ev.specialty === 'pre-med' ? 1 : (ev.year || 2)}_s${ev.semester || 1}`);
+
         document.getElementById('evt-id').value = ev.id;
         document.getElementById('evt-title').value = ev.title || '';
         document.getElementById('evt-type').value = ev.type || 'other';
@@ -1999,13 +2156,17 @@ window.AdminApp = {
         document.getElementById('evt-end-date').value = ev.end_date || '';
         document.getElementById('evt-hijri').value = ev.hijri || '';
 
-        const isGlobal = !!ev.is_global || ev.schedule_id === 'global';
+        const canGlobal = !!(this.permissions && (this.permissions.global_events || this.permissions.manage_passwords));
         const isGlobalChk = document.getElementById('evt-is-global');
-        if (isGlobalChk) isGlobalChk.checked = isGlobal;
+        if (isGlobalChk) {
+            isGlobalChk.disabled = !canGlobal;
+            isGlobalChk.checked = isGlobal;
+        }
 
         if (!isGlobal) {
             const spec = ev.specialty || 'dentistry';
-            const year = ev.year || (spec === 'pre-med' ? 1 : 2);
+            const rawYr = (spec === 'pre-med' && (ev.year === 0 || ev.year === '0')) ? 1 : ev.year;
+            const year = rawYr || (spec === 'pre-med' ? 1 : 2);
             const sem = ev.semester || 1;
 
             if (document.getElementById('evt-entry-spec')) document.getElementById('evt-entry-spec').value = spec;
@@ -2013,6 +2174,7 @@ window.AdminApp = {
             if (document.getElementById('evt-entry-year')) document.getElementById('evt-entry-year').value = year;
             if (document.getElementById('evt-entry-sem')) document.getElementById('evt-entry-sem').value = sem;
         }
+        this.applyTabContextLocks('evt-entry-spec', 'evt-entry-year', 'evt-entry-sem');
 
         this.toggleEventTargetFields();
         document.getElementById('event-modal-title').innerText = `تعديل الحدث: ${ev.title || ev.id}`;
@@ -2032,6 +2194,10 @@ window.AdminApp = {
             this.showToast('يرجى إدخال عنوان الحدث وتاريخ البداية', true);
             return;
         }
+        if (endDate && endDate < date) {
+            this.showToast('تاريخ النهاية يجب أن يكون بعد أو يساوي تاريخ البداية', true);
+            return;
+        }
 
         let scheduleId = 'global';
 
@@ -2046,6 +2212,9 @@ window.AdminApp = {
             hijri: hijri,
             is_global: isGlobal
         };
+        if (id && this._editingEventOriginalScheduleId) {
+            payload.original_schedule_id = this._editingEventOriginalScheduleId;
+        }
 
         if (!isGlobal) {
             const spec = document.getElementById('evt-entry-spec').value;
@@ -2061,12 +2230,14 @@ window.AdminApp = {
         this.showLoading(true);
         fetch(API_BASE + '/schedule_backend.php', {
             method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
         })
         .then(r => r.json())
         .then(res => {
             this.showLoading(false);
             if (res.success) {
+                this._editingEventOriginalScheduleId = null;
                 Object.keys(sessionStorage).forEach(k => {
                     if (k.startsWith('dent2025_schedule_') || k.startsWith('dent2025_dashboard_data_')) {
                         sessionStorage.removeItem(k);
@@ -2100,16 +2271,20 @@ window.AdminApp = {
         this.showLoading(true);
         fetch(API_BASE + '/schedule_backend.php', {
             method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ ...payload, action: 'delete' })
         })
-        .then(r => r.json())
-        .then(res => {
+        .then(async r => {
+            const res = await r.json().catch(() => ({ success: false, message: `HTTP ${r.status}` }));
+            if (r.status === 403 || r.status === 429) {
+                return res;
+            }
             if (!res.success) {
-                // Try DELETE method if POST action fails
                 return fetch(API_BASE + '/schedule_backend.php', {
                     method: 'DELETE',
+                    headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(payload)
-                }).then(r => r.json());
+                }).then(r2 => r2.json());
             }
             return res;
         })
@@ -2164,6 +2339,7 @@ window.AdminApp = {
             if (yearEl) year = yearEl.value;
             if (semEl) sem = semEl.value;
         }
+        this.applyTabContextLocks('sub-spec', 'sub-year', 'sub-sem');
 
         this.showLoading(true);
         fetch(`${API_BASE}/dent2025_api.php?action=data&specialty=${spec}&year=${year}&semester=${sem}&nocache=1`)
@@ -2304,8 +2480,6 @@ window.AdminApp = {
 
     openAddSubjectModal() {
         document.getElementById('add-sub-name').value = '';
-        const docEl = document.getElementById('add-sub-doctor');
-        if (docEl) docEl.value = '';
         document.getElementById('add-sub-hours').value = '';
         document.getElementById('add-sub-marks').value = '';
 
@@ -2441,11 +2615,11 @@ window.AdminApp = {
         this.showLoading(true);
         fetch(API_BASE + '/dent2025_api.php?action=edit', {
             method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 password: this.pass,
                 id: id,
                 name: name,
-                doctor: '',
                 hours: hours,
                 marks: marks,
                 chapters_folder_id: chapters_folder_id,
@@ -2602,6 +2776,7 @@ window.AdminApp = {
             if (yearEl) year = yearEl.value;
             if (semEl) sem = semEl.value;
         }
+        this.applyTabContextLocks('cls-spec', 'cls-year', 'cls-sem');
 
         const targetCohort = `${spec}_${year}_${sem}`;
         const hasCached = Array.isArray(this.classesData) && this.classesData.length > 0 && this._classesCohort === targetCohort;
@@ -2611,7 +2786,7 @@ window.AdminApp = {
             this.showLoading(true);
         }
 
-        fetch(`${API_BASE}/dent2025_api.php?action=get_classes&specialty=${spec}&year=${year}&semester=${sem}`)
+        fetch(`${API_BASE}/dent2025_api.php?action=get_classes&specialty=${spec}&year=${year}&semester=${sem}&_t=${Date.now()}&nocache=1`)
         .then(r => r.json())
         .then(res => {
             if (!hasCached) this.showLoading(false);
@@ -2619,16 +2794,14 @@ window.AdminApp = {
                 this.classesData = res.data;
                 this._classesCohort = targetCohort;
                 this.renderClasses();
-            } else if (!hasCached) {
+            } else {
                 this.showToast(res.message || 'فشل تحميل الجدول الدراسي', true);
             }
         })
         .catch(e => {
-            if (!hasCached) {
-                this.showLoading(false);
-                console.error('loadClasses error:', e);
-                this.showToast('خطأ في الاتصال بالخادم', true);
-            }
+            if (!hasCached) this.showLoading(false);
+            console.error('loadClasses error:', e);
+            this.showToast(hasCached ? 'تعذر تحديث الجدول، يتم عرض النسخة المؤقتة' : 'خطأ في الاتصال بالخادم', true);
         });
     },
 
@@ -2680,7 +2853,7 @@ window.AdminApp = {
                 const safeType = this.escapeHtml(c.type || 'نظري');
                 const safeGroupName = this.escapeHtml(c.group_name || 'كل المجموعات');
 
-                const isPractical = (safeType === 'عملي' || safeType === 'إكلينيكي');
+                const isPractical = (safeType.includes('عملي') || safeType.includes('إكلينيكي'));
                 const typeBadgeClass = isPractical
                     ? 'bg-amber-500/15 text-amber-300 border border-amber-500/25'
                     : 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/25';
@@ -2701,7 +2874,7 @@ window.AdminApp = {
                             <h5 class="font-bold text-white text-sm sm:text-base leading-snug break-words">${safeSubject}</h5>
                         </div>
                         <div class="flex items-center justify-between text-xs pt-1 border-t border-white/5 gap-2">
-                            <span class="px-2 py-0.5 rounded-full text-[11px] font-medium ${typeBadgeClass}">
+                            <span class="px-2 py-0.5 rounded-lg text-[11px] font-medium ${typeBadgeClass}">
                                 ${safeType}
                             </span>
                             <span class="text-gray-400 text-[11px] font-medium truncate" title="${safeGroupName}">${safeGroupName}</span>
@@ -2711,20 +2884,22 @@ window.AdminApp = {
             }).join('');
         };
 
+        const matchesGroupFilter = (c) => {
+            if (groupFilter === 'all') return true;
+            return c.group_name === groupFilter || c.group_name === 'كل المجموعات' || c.group_name === 'الدفعة كاملة';
+        };
+        const sortByStart = (a, b) => String(a.start_time || '').localeCompare(String(b.start_time || ''));
+
         if (isAllWeek) {
             // Full Week Grid View: horizontal scroll wrapper, min-w-[1050px], each day gets at least 200px
             let weekColsHtml = days.map(day => {
-                const dayClasses = (this.classesData || []).filter(c => {
-                    if (c.day !== day) return false;
-                    if (groupFilter !== 'all' && c.group_name !== groupFilter && c.group_name !== 'كل المجموعات') return false;
-                    return true;
-                });
+                const dayClasses = (this.classesData || []).filter(c => c.day === day && matchesGroupFilter(c)).sort(sortByStart);
 
                 return `
                     <div class="bg-black/30 rounded-2xl p-3 border border-white/10 flex flex-col min-w-[200px] shrink-0">
                         <div class="text-sm font-bold text-center text-primary bg-primary/10 py-2 rounded-xl mb-3 border border-primary/20 flex items-center justify-center gap-1.5">
                             <span>${day}</span>
-                            <span class="bg-black/40 text-xs px-1.5 py-0.2 rounded-full font-mono text-gray-300">(${dayClasses.length})</span>
+                            <span class="bg-black/40 text-xs px-1.5 py-0.5 rounded-lg font-mono text-gray-300">(${dayClasses.length})</span>
                         </div>
                         <div class="space-y-2.5 flex-1">${renderClassCards(dayClasses)}</div>
                     </div>
@@ -2741,18 +2916,14 @@ window.AdminApp = {
         } else {
             // Day View: full spacious width, beautiful responsive grid of cards
             const targetDay = this.selectedClassDay;
-            const dayClasses = (this.classesData || []).filter(c => {
-                if (c.day !== targetDay) return false;
-                if (groupFilter !== 'all' && c.group_name !== groupFilter && c.group_name !== 'كل المجموعات') return false;
-                return true;
-            });
+            const dayClasses = (this.classesData || []).filter(c => c.day === targetDay && matchesGroupFilter(c)).sort(sortByStart);
 
             container.innerHTML = `
                 <div class="space-y-3">
                     <div class="flex items-center justify-between gap-2 border-b border-white/10 pb-2">
                         <h3 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
                             <span>محاضرات يوم ${targetDay}</span>
-                            <span class="bg-primary/20 text-accent text-xs px-2.5 py-0.5 rounded-full font-mono font-bold">${dayClasses.length} حصص</span>
+                            <span class="bg-primary/20 text-accent text-xs px-2.5 py-0.5 rounded-lg font-mono font-bold">${dayClasses.length} حصص</span>
                         </h3>
                     </div>
                     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
@@ -2772,6 +2943,15 @@ window.AdminApp = {
     toggleAllWeekView() {
         this.isAllWeekView = !this.isAllWeekView;
         this.renderClasses();
+    },
+
+    updateClassTargetBadge() {
+        const badge = document.getElementById('class-modal-target-badge');
+        if (!badge) return;
+        const spec = document.getElementById('cls-entry-spec')?.value || 'dentistry';
+        const year = document.getElementById('cls-entry-year')?.value || '3';
+        const sem = document.getElementById('cls-entry-sem')?.value || '1';
+        badge.innerText = `يضاف إلى: ${this.getTrackLabel(spec, year, sem)}`;
     },
 
     openClassModal() {
@@ -2797,11 +2977,13 @@ window.AdminApp = {
         }
         if (document.getElementById('cls-entry-year')) document.getElementById('cls-entry-year').value = year;
         if (document.getElementById('cls-entry-sem')) document.getElementById('cls-entry-sem').value = sem;
+        this.applyTabContextLocks('cls-entry-spec', 'cls-entry-year', 'cls-entry-sem');
 
-        const badge = document.getElementById('class-modal-target-badge');
-        if (badge) {
-            badge.innerText = `يضاف إلى: ${this.getTrackLabel(spec, year, sem)}`;
+        const dayEl = document.getElementById('cls-entry-day');
+        if (dayEl && this.selectedClassDay) {
+            dayEl.value = this.selectedClassDay;
         }
+        this.updateClassTargetBadge();
 
         document.getElementById('cls-entry-subject').value = '';
         document.getElementById('cls-entry-start').value = '08:00';
@@ -2899,6 +3081,28 @@ window.AdminApp = {
 
     // --- TAB 5: ANNOUNCEMENTS ---
 
+    onAnnouncementFilterChange(isUserFilter = false) {
+        if (isUserFilter && !this._isScopedLeader && this.focusMode && this.focusMode.enabled) {
+            this._annFilterOverride = true;
+        }
+        this.renderAnnouncements();
+    },
+
+    clearStudentAnnouncementCache() {
+        try {
+            Object.keys(sessionStorage).forEach(k => {
+                if (k.startsWith('dent_ann_cache_') || k.startsWith('dent2025_announcements_') || k.startsWith('dent2025_dashboard_data_')) {
+                    sessionStorage.removeItem(k);
+                }
+            });
+            Object.keys(localStorage).forEach(k => {
+                if (k.startsWith('dent_ann_cache_') || k.startsWith('dent2025_announcements_')) {
+                    localStorage.removeItem(k);
+                }
+            });
+        } catch (e) {}
+    },
+
     loadAnnouncements() {
         if (this.focusMode && this.focusMode.enabled) {
             const formSpec = document.getElementById('ann-spec');
@@ -2911,16 +3115,18 @@ window.AdminApp = {
             if (formYear) formYear.value = this.focusMode.year;
             if (formSem) formSem.value = this.focusMode.semester;
 
-            const filterSpec = document.getElementById('ann-filter-spec');
-            const filterYear = document.getElementById('ann-filter-year');
-            const filterSem = document.getElementById('ann-filter-sem');
-            if (filterSpec) {
-                filterSpec.value = this.focusMode.specialty;
-                this.updateYearOptions('ann-filter-spec', 'ann-filter-year');
+            if (!this._annFilterOverride) {
+                const filterSpec = document.getElementById('ann-filter-spec');
+                const filterYear = document.getElementById('ann-filter-year');
+                const filterSem = document.getElementById('ann-filter-sem');
+                if (filterSpec) {
+                    filterSpec.value = this.focusMode.specialty;
+                    this.updateYearOptions('ann-filter-spec', 'ann-filter-year');
+                }
+                if (filterYear) filterYear.value = this.focusMode.year;
+                if (filterSem) filterSem.value = this.focusMode.semester;
             }
-            if (filterYear) filterYear.value = this.focusMode.year;
-            if (filterSem) filterSem.value = this.focusMode.semester;
-        } else {
+        } else if (!this._annFilterOverride) {
             const filterSpec = document.getElementById('ann-filter-spec');
             const filterYear = document.getElementById('ann-filter-year');
             const filterSem = document.getElementById('ann-filter-sem');
@@ -2931,6 +3137,10 @@ window.AdminApp = {
             if (filterYear) filterYear.value = 'all';
             if (filterSem) filterSem.value = 'all';
         }
+        this.applyTabContextLocks('ann-spec', 'ann-year', 'ann-sem');
+        if (this._isScopedLeader && this._leaderAllowedContexts && this._leaderAllowedContexts.length === 1) {
+            this.applyTabContextLocks('ann-filter-spec', 'ann-filter-year', 'ann-filter-sem');
+        }
 
         const hasCached = Array.isArray(this.announcementsData) && this.announcementsData.length > 0;
         if (hasCached) {
@@ -2939,21 +3149,21 @@ window.AdminApp = {
             this.showLoading(true);
         }
 
-        fetch(API_BASE + '/announcements_api.php?action=get_all&_t=' + Date.now())
+        fetch(API_BASE + '/announcements_api.php?action=get_all&_t=' + Date.now() + '&nocache=1')
         .then(r => r.json())
         .then(res => {
             if (!hasCached) this.showLoading(false);
             if (res.success && res.data) {
                 this.announcementsData = res.data;
                 this.renderAnnouncements();
+            } else {
+                this.showToast(res.message || 'فشل تحميل الإعلانات', true);
             }
         })
         .catch(e => {
-            if (!hasCached) {
-                this.showLoading(false);
-                console.error('Announcements load error:', e);
-                this.showToast('خطأ في تحميل الإعلانات', true);
-            }
+            if (!hasCached) this.showLoading(false);
+            console.error('Announcements load error:', e);
+            this.showToast(hasCached ? 'تعذر تحديث الإعلانات، يتم عرض النسخة المؤقتة' : 'خطأ في تحميل الإعلانات', true);
         });
     },
 
@@ -2966,7 +3176,8 @@ window.AdminApp = {
         const semFilter = document.getElementById('ann-filter-sem') ? document.getElementById('ann-filter-sem').value : 'all';
         const searchFilter = document.getElementById('ann-filter-search') ? document.getElementById('ann-filter-search').value.toLowerCase().trim() : '';
 
-        const specNames = { 'dentistry': 'طب الأسنان', 'medicine': 'الطب البشري', 'pre-med': 'تحضيري' };
+        const specNames = { 'dentistry': 'طب الأسنان', 'medicine': 'الطب البشري', 'pre-med': 'تحضيري', 'global': 'إعلان عام لجميع المسارات' };
+        const useFocusFilter = this.focusMode && this.focusMode.enabled && (this._isScopedLeader || !this._annFilterOverride);
 
         let hasActive = false;
         let html = '';
@@ -2975,20 +3186,24 @@ window.AdminApp = {
             if (!ann.content || ann.content.trim() === '') return;
 
             // Apply Filters
-            if (this.focusMode && this.focusMode.enabled) {
-                const isGeneral = !ann.specialty || ann.specialty === 'all';
+            if (useFocusFilter) {
+                const isGeneral = !ann.specialty || ann.specialty === 'all' || ann.specialty === 'global';
                 if (!isGeneral) {
                     if (ann.specialty !== this.focusMode.specialty) return;
-                    if (ann.year && ann.year !== 'all' && String(ann.year) !== String(this.focusMode.year)) return;
+                    if (ann.year && ann.year !== 'all' && String(ann.year) !== String(this.focusMode.year) && !(ann.specialty === 'pre-med' && (ann.year === 0 || ann.year === 1))) return;
                     if (ann.semester && ann.semester !== 'all' && String(ann.semester) !== String(this.focusMode.semester)) return;
                 }
             } else {
-                if (specFilter !== 'all' && ann.specialty !== specFilter && ann.specialty !== 'all') return;
-                if (yearFilter !== 'all' && String(ann.year) !== String(yearFilter) && ann.year !== 'all') return;
-                if (semFilter !== 'all' && String(ann.semester) !== String(semFilter) && ann.semester !== 'all') return;
+                const isGlobalAnn = ann.specialty === 'global' || ann.specialty === 'all';
+                if (specFilter !== 'all' && ann.specialty !== specFilter && !isGlobalAnn) return;
+                if (yearFilter !== 'all' && !isGlobalAnn && String(ann.year) !== String(yearFilter) && ann.year !== 'all' && !((yearFilter === '1' || yearFilter === '0') && ann.specialty === 'pre-med' && (ann.year === 0 || ann.year === 1))) return;
+                if (semFilter !== 'all' && !isGlobalAnn && String(ann.semester) !== String(semFilter) && ann.semester !== 'all') return;
             }
 
-            if (searchFilter && !this.normalizeArabic(ann.content).includes(this.normalizeArabic(searchFilter))) return;
+            if (searchFilter) {
+                const plainContent = String(ann.content).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+                if (!this.normalizeArabic(plainContent).includes(this.normalizeArabic(searchFilter))) return;
+            }
 
             hasActive = true;
             const d = new Date(ann.last_updated * 1000);
@@ -2999,12 +3214,15 @@ window.AdminApp = {
             const safeSem = parseInt(ann.semester, 10) || 0;
             const safeDateStr = this.escapeHtml(dateStr);
             const safeIndex = parseInt(index, 10) || 0;
+            const cohortHeader = (ann.specialty === 'global')
+                ? safeSpecLabel
+                : `${safeSpecLabel} | سنة ${ann.specialty === 'pre-med' ? 1 : safeYear} | ترم ${safeSem}`;
             
             html += `
                 <div class="glass p-5 rounded-xl border border-white/10 hover:border-white/20 transition relative group">
                     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 mb-3 border-b border-white/5 pb-3">
                         <span class="bg-primary/20 text-accent px-3 py-1 rounded text-xs sm:text-sm font-semibold flex items-center gap-2 border border-primary/30 break-words">
-                            ${safeSpecLabel} | سنة ${safeYear} | ترم ${safeSem}
+                            ${cohortHeader}
                         </span>
                         <div class="flex items-center gap-2.5 flex-wrap">
                             <span class="text-xs text-gray-500 font-mono">${safeDateStr}</span>
@@ -3043,13 +3261,21 @@ window.AdminApp = {
     editAnnouncement(index) {
         if (!this.announcementsData || !this.announcementsData[index]) return;
         const ann = this.announcementsData[index];
-        
-        document.getElementById('ann-spec').value = ann.specialty;
-        document.getElementById('ann-year').value = ann.year;
-        document.getElementById('ann-sem').value = ann.semester;
+
+        const specEl = document.getElementById('ann-spec');
+        const yearEl = document.getElementById('ann-year');
+        const semEl = document.getElementById('ann-sem');
+        if (specEl && ann.specialty !== 'global') {
+            specEl.value = ann.specialty;
+            this.updateYearOptions('ann-spec', 'ann-year');
+        }
+        if (yearEl && ann.specialty !== 'global') {
+            yearEl.value = (ann.specialty === 'pre-med' && (ann.year === 0 || ann.year === '0')) ? 1 : ann.year;
+        }
+        if (semEl && ann.specialty !== 'global') semEl.value = ann.semester;
         
         if (this.quill) {
-            this.quill.clipboard.dangerouslyPasteHTML(ann.content);
+            this.quill.clipboard.dangerouslyPasteHTML(ann.content || '');
         }
         
         const editorCard = document.querySelector('#ann-editor-container');
@@ -3061,6 +3287,7 @@ window.AdminApp = {
         this.showLoading(true);
         fetch(API_BASE + '/announcements_api.php', {
             method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 password: this.pass,
                 action: 'update',
@@ -3074,11 +3301,17 @@ window.AdminApp = {
         .then(res => {
             this.showLoading(false);
             if (res.success) {
+                this.clearStudentAnnouncementCache();
                 this.showToast('تم حذف الإعلان');
                 this.loadAnnouncements();
             } else {
-                this.showToast(res.message, true);
+                this.showToast(res.message || 'فشل حذف الإعلان', true);
             }
+        })
+        .catch(e => {
+            this.showLoading(false);
+            console.error('deleteAnnouncement error:', e);
+            this.showToast('خطأ في الاتصال بالخادم', true);
         });
     },
 
@@ -3091,6 +3324,12 @@ window.AdminApp = {
         if (this.quill) {
             content = this.quill.root.innerHTML;
             if (content === '<p><br></p>') content = '';
+        }
+
+        if (!content.trim() && (spec === 'all' || year === 'all' || sem === 'all')) {
+            if (!confirm('المحتوى فارغ وسيتم مسح إعلانات جميع الدفعات المحددة! هل أنت متأكد من المتابعة؟')) {
+                return;
+            }
         }
 
         this.showLoading(true);
@@ -3136,18 +3375,25 @@ window.AdminApp = {
 
         fetch(API_BASE + '/announcements_api.php', {
             method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
         })
         .then(r => r.json())
         .then(res => {
             this.showLoading(false);
             if (res.success) {
+                this.clearStudentAnnouncementCache();
                 this.showToast(res.message);
                 if (this.quill) this.quill.root.innerHTML = '';
                 this.loadAnnouncements();
             } else {
-                this.showToast(res.message, true);
+                this.showToast(res.message || 'فشل حفظ الإعلان', true);
             }
+        })
+        .catch(e => {
+            this.showLoading(false);
+            console.error('saveAnnouncements error:', e);
+            this.showToast('خطأ في الاتصال بالخادم', true);
         });
     },
 
@@ -3157,17 +3403,24 @@ window.AdminApp = {
         this.showLoading(true);
         fetch(API_BASE + '/announcements_api.php', {
             method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ password: this.pass, action: 'bulk_clear' })
         })
         .then(r => r.json())
         .then(res => {
             this.showLoading(false);
             if (res.success) {
+                this.clearStudentAnnouncementCache();
                 this.showToast(res.message);
                 this.loadAnnouncements();
             } else {
-                this.showToast(res.message, true);
+                this.showToast(res.message || 'فشل مسح الإعلانات', true);
             }
+        })
+        .catch(e => {
+            this.showLoading(false);
+            console.error('clearAllAnnouncements error:', e);
+            this.showToast('خطأ في الاتصال بالخادم', true);
         });
     },
 
@@ -3183,6 +3436,7 @@ window.AdminApp = {
         .then(res => {
             this.showLoading(false);
             if (res.success) {
+                this.clearStudentAnnouncementCache();
                 this.showToast(res.message || 'تم التراجع بنجاح');
                 this.loadAnnouncements();
             } else {
@@ -3196,16 +3450,6 @@ window.AdminApp = {
     },
 
     // --- HISTORY & ROLLBACK ENGINE METHODS ---
-
-    escapeHtml(str) {
-        if (!str) return '';
-        return String(str)
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;')
-            .replace(/'/g, '&#39;');
-    },
 
     saveManualSnapshot() {
         const noteEl = document.getElementById('manual-snapshot-note');
@@ -3234,6 +3478,7 @@ window.AdminApp = {
                 this.showToast('تم حفظ النقطة المرجعية');
                 if (noteEl) noteEl.value = '';
                 this.loadManualSnapshots();
+                this.loadHistory();
             } else {
                 this.showToast(res.message || 'فشل الحفظ', true);
             }
@@ -3694,6 +3939,7 @@ window.AdminApp = {
         const ov = (res && res.overview) || {};
         const vps = ov.vps_archives || {};
         const snaps = ov.in_app_snapshots || {};
+        const infra = ov.infra || {};
         const tel = ov.telemetry || {};
         const codeDep = tel.code_deploy || null;
         const h = this._evaluateBackupsHealth(res);
@@ -3938,7 +4184,9 @@ window.AdminApp = {
                             sub: `حفظ ${pcRaw ? (pcRaw.retention_days || 14) : 14} يوم · 07:00 ص${pcRaw && pcRaw.host ? ` · ${pcRaw.host}` : ''}`,
                             statusText: h.pc.status,
                             statusTone: h.pc.tone,
-                            detail: pcRaw ? `${pcRaw.archive_count || 0} ملف (${fmtBytes(pcRaw.total_bytes)}) · ${fmtAge(h.pc.unix)}` : 'بانتظار أول مزامنة'
+                            detail: pcRaw
+                                ? `${pcRaw.archive_count || 0} أرشيف (${fmtBytes(pcRaw.total_bytes)})${pcRaw.uploads_files_count ? ` + ${pcRaw.uploads_files_count} وسائط (${fmtBytes(pcRaw.uploads_total_bytes)})` : ''} · ${fmtAge(h.pc.unix)}`
+                                : 'بانتظار أول مزامنة'
                         })}
                     </div>
                 </div>
@@ -3985,13 +4233,17 @@ window.AdminApp = {
                         <div class="flex items-start justify-between gap-2">
                             <div>
                                 <div class="text-sm font-bold text-white">كود الموقع وحماية السيرفر</div>
-                                <div class="text-[11px] text-zinc-400 mt-0.5">GitHub SafeDeploy · حماية الحذف safe-rm · Azure Baseline</div>
+                                <div class="text-[11px] text-zinc-400 mt-0.5">GitHub SafeDeploy · حماية الحذف safe-rm · تنبيهات تيليجرام</div>
                             </div>
                             ${statusBadge(h.safeRmOk ? 'محمي ونشط' : 'يحتاج مراجعة', codeTone)}
                         </div>
                         <div class="flex items-center justify-between gap-2 pt-2 border-t border-white/5 text-xs flex-wrap">
                             <span class="text-zinc-300 truncate">${depUnix ? `آخر رفع #${this.escapeHtml(codeDep.commit_hash || '')} (${this.escapeHtml(fmtAge(depUnix))})` : 'GitHub متصل'}</span>
-                            <span class="text-[11px] ${h.safeRmOk ? 'text-emerald-300' : 'text-amber-300'}">${h.safeRmOk ? 'safe-rm مفعّل' : 'safe-rm غير مفعّل'}</span>
+                            <div class="flex items-center gap-2 text-[11px]">
+                                <span class="${h.safeRmOk ? 'text-emerald-300' : 'text-amber-300'}">${h.safeRmOk ? 'safe-rm مفعّل' : 'safe-rm غير مفعّل'}</span>
+                                <span class="text-zinc-600">·</span>
+                                <span class="${infra.telegram_alerts_active ? 'text-emerald-300' : 'text-zinc-400'}">${infra.telegram_alerts_active ? 'تيليجرام مفعّل' : 'تيليجرام غير مربوط'}</span>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -4007,12 +4259,16 @@ window.AdminApp = {
     loadHistory() {
         this.loadBackupStatus();
         const hasCached = Array.isArray(this.historyData) && this.historyData.length > 0;
+        const canUndoLastRollback = (logs) => {
+            if (!Array.isArray(logs)) return false;
+            const lastOp = logs.find(h => h.action_type === 'rollback' || h.action_type === 'undo_rollback');
+            if (lastOp) return lastOp.action_type === 'rollback';
+            return logs.some(h => h.action_type === 'safety_backup');
+        };
         if (hasCached) {
-            const hasRollback = this.historyData.some(h => h.action_type === 'safety_backup' || h.action_type === 'rollback');
             const undoBtn = document.getElementById('btn-undo-rollback');
             if (undoBtn) {
-                if (hasRollback) undoBtn.classList.remove('hidden');
-                else undoBtn.classList.add('hidden');
+                undoBtn.classList.toggle('hidden', !canUndoLastRollback(this.historyData));
             }
             this.filterHistory();
         } else {
@@ -4020,33 +4276,30 @@ window.AdminApp = {
         }
 
         fetch(API_BASE + '/history_api.php?action=get_history', { headers: { 'X-Admin-Pass': this.pass || '' } })
-            .then(r => r.json())
+            .then(r => {
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                return r.json();
+            })
             .then(res => {
                 if (!hasCached) this.showLoading(false);
                 if (res.success) {
-                    // Filter out manual saves from the main auto log
                     const allData = res.data || [];
-                    this.historyData = allData.filter(h => h.action_type !== 'manual_save');
+                    this.historyData = allData;
 
-                    // Check if safety backup or rollback exists to toggle Undo Rollback button
-                    const hasRollback = this.historyData.some(h => h.action_type === 'safety_backup' || h.action_type === 'rollback');
                     const undoBtn = document.getElementById('btn-undo-rollback');
                     if (undoBtn) {
-                        if (hasRollback) undoBtn.classList.remove('hidden');
-                        else undoBtn.classList.add('hidden');
+                        undoBtn.classList.toggle('hidden', !canUndoLastRollback(this.historyData));
                     }
 
                     this.filterHistory();
-                } else if (!hasCached) {
+                } else {
                     this.showToast(res.message || 'فشل تحميل سجل التغييرات', true);
                 }
             })
             .catch(e => {
-                if (!hasCached) {
-                    this.showLoading(false);
-                    console.error('History load error:', e);
-                    this.showToast('خطأ بالاتصال أثناء تحميل سجل التغييرات', true);
-                }
+                if (!hasCached) this.showLoading(false);
+                console.error('History load error:', e);
+                this.showToast('خطأ بالاتصال أثناء تحميل سجل التغييرات', true);
             });
     },
 
@@ -4142,8 +4395,9 @@ window.AdminApp = {
             manual: '<svg class="w-5 h-5 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"/></svg>'
         };
 
+        this._renderedHistoryItems = items;
         let html = '';
-        items.forEach((item) => {
+        items.forEach((item, idx) => {
             const cat = categoryBadges[item.category] || { label: item.category, class: 'bg-gray-500/20 text-gray-300 border-gray-500/30' };
             const act = actionBadges[item.action_type] || { label: item.action_type, class: 'bg-gray-500/20 text-gray-300' };
             const icon = catIcons[item.category] || '';
@@ -4164,16 +4418,16 @@ window.AdminApp = {
                             <div class="min-w-0 flex-1">
                                 <!-- Badge Header -->
                                 <div class="flex flex-wrap items-center gap-1.5 mb-1.5">
-                                    <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold border ${cat.class}">${cat.label}</span>
-                                    <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold ${act.class}">${act.label}</span>
-                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-white/5 text-gray-300 border border-white/10">${relTime}</span>
+                                    <span class="px-2 py-0.5 rounded-lg text-[11px] font-semibold border ${cat.class}">${this.escapeHtml(cat.label)}</span>
+                                    <span class="px-2 py-0.5 rounded-lg text-[11px] font-semibold ${act.class}">${this.escapeHtml(act.label)}</span>
+                                    <span class="px-2 py-0.5 rounded-lg text-[10px] font-medium bg-white/5 text-gray-300 border border-white/10">${this.escapeHtml(relTime)}</span>
                                 </div>
                                 <!-- Description -->
                                 <p class="text-white font-medium text-sm leading-snug mb-1.5 break-words">${this.escapeHtml(item.description)}</p>
                                 <!-- Meta Row -->
                                 <div class="flex flex-wrap items-center gap-2.5 text-xs text-gray-400">
                                     <span class="flex items-center gap-1 font-mono text-[11px] text-gray-400">
-                                         ${item.date_formatted}
+                                         ${this.escapeHtml(item.date_formatted)}
                                     </span>
                                     <span>•</span>
                                     <span class="flex items-center gap-1 text-sky-400 text-[11px]">
@@ -4181,8 +4435,8 @@ window.AdminApp = {
                                     </span>
                                     ${item.snapshot_id ? `
                                         <span>•</span>
-                                        <span class="font-mono text-[10px] text-gray-500 cursor-pointer hover:text-gray-300 select-all" title="معرف اللقطة - انقر للنسخ" onclick="AdminApp.copyToClipboard('${item.snapshot_id}', 'تم نسخ معرف اللقطة')">
-                                            #${item.snapshot_id}
+                                        <span class="font-mono text-[10px] text-gray-500 cursor-pointer hover:text-gray-300 select-all" title="معرف اللقطة - انقر للنسخ" onclick="AdminApp.copyToClipboard('${this.escapeHtml(item.snapshot_id)}', 'تم نسخ معرف اللقطة')">
+                                            #${this.escapeHtml(item.snapshot_id)}
                                         </span>
                                     ` : ''}
                                 </div>
@@ -4190,11 +4444,11 @@ window.AdminApp = {
                         </div>
                         <!-- Action Buttons -->
                         <div class="flex items-center gap-2 self-end md:self-center shrink-0">
-                            <button onclick="AdminApp.copyAuditItemSummary(${JSON.stringify(item).replace(/"/g, '&quot;')})" class="btn btn-secondary !min-h-0 !h-8 !py-0 !px-2.5 text-xs flex items-center gap-1.5" title="نسخ ملخص السجل">
+                            <button onclick="AdminApp.copyAuditItemSummary(AdminApp._renderedHistoryItems[${idx}])" class="btn btn-secondary !min-h-0 !h-8 !py-0 !px-2.5 text-xs flex items-center gap-1.5" title="نسخ ملخص السجل">
                                 <svg class="w-3.5 h-3.5 opacity-80" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
                                 <span>نسخ</span>
                             </button>
-                            <button onclick="AdminApp.previewSnapshot('${item.snapshot_id}')" class="btn btn-primary !min-h-0 !h-8 !py-0 !px-3 text-xs flex items-center gap-1.5 border-sky-500/40 text-sky-200 bg-sky-600/25 hover:bg-sky-600/40 font-semibold shadow-sm">
+                            <button onclick="AdminApp.previewSnapshot('${this.escapeHtml(item.snapshot_id)}')" class="btn btn-primary !min-h-0 !h-8 !py-0 !px-3 text-xs flex items-center gap-1.5 border-sky-500/40 text-sky-200 bg-sky-600/25 hover:bg-sky-600/40 font-semibold shadow-sm">
                                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                                 <span>عرض ومقارنة</span>
                             </button>
@@ -4248,7 +4502,7 @@ window.AdminApp = {
 
                     // What happened
                     const desc = document.getElementById('snap-modal-desc');
-                    if (desc) desc.innerText = this.escapeHtml(snapData.description || 'لا يوجد وصف');
+                    if (desc) desc.innerText = snapData.description || 'لا يوجد وصف';
 
                     // Who did it
                     const actor = document.getElementById('snap-modal-actor');
@@ -4348,12 +4602,24 @@ window.AdminApp = {
                         }
 
                         if (inLiveOnly.length === 0 && inSnapOnly.length === 0 && modified.length === 0) {
-                            diffHtml = `
-                                <div class="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 flex items-center gap-2">
-                                    <span class="text-lg"></span>
-                                    <span><strong>حالة المواد والروابط متطابقة 100%</strong> مع الوضع الحالي المباشر بدون أي تغييرات مفقودة.</span>
-                                </div>
-                            `;
+                            const otherDiffs = [];
+                            if (diff.links && (diff.links.changed || diff.links.snapshot_count !== diff.links.live_count)) otherDiffs.push('الروابط');
+                            if (diff.classes && (diff.classes.changed || diff.classes.snapshot_count !== diff.classes.live_count)) otherDiffs.push('الجداول الدراسية');
+                            if (diff.announcements && (diff.announcements.changed || diff.announcements.snapshot_count !== diff.announcements.live_count)) otherDiffs.push('الإعلانات');
+                            if (diff.events && (diff.events.changed || diff.events.snapshot_count !== diff.events.live_count)) otherDiffs.push('الأحداث');
+                            if (otherDiffs.length > 0) {
+                                diffHtml = `
+                                    <div class="p-3 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-300 flex items-center gap-2">
+                                        <span>المواد متطابقة، لكن توجد اختلافات في: <strong>${otherDiffs.join('، ')}</strong> مقارنةً بالحالة المباشرة.</span>
+                                    </div>
+                                `;
+                            } else {
+                                diffHtml = `
+                                    <div class="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 flex items-center gap-2">
+                                        <span><strong>حالة النظام متطابقة 100%</strong> مع الوضع الحالي المباشر بدون أي تغييرات مفقودة.</span>
+                                    </div>
+                                `;
+                            }
                         }
 
                         diffContainer.innerHTML = diffHtml;
@@ -4492,15 +4758,20 @@ window.AdminApp = {
             if (classes.length === 0) {
                 clsContainer.innerHTML = '<p class="text-xs text-gray-400 py-6 text-center">لا توجد حصص مسجلة في هذه اللحظة.</p>';
             } else {
-                clsContainer.innerHTML = classes.map(c => `
+                clsContainer.innerHTML = classes.map(c => {
+                    const timeStr = (c.start_time || c.end_time) ? `${c.start_time || ''} - ${c.end_time || ''}` : (c.time || '');
+                    const grpStr = c.group_name || c.group || '';
+                    const specLabel = c.specialty ? `${c.specialty}${c.year ? ` س${c.year}` : ''}${c.semester ? ` ت${c.semester}` : ''}` : '';
+                    return `
                     <div class="bg-black/30 border border-white/8 rounded-lg p-2.5 text-xs">
-                        <div class="flex justify-between items-center mb-1">
+                        <div class="flex justify-between items-center mb-1 gap-2">
                             <span class="font-bold text-white">${this.escapeHtml(c.subject || c.title || 'حصة دراسية')}</span>
-                            <span class="text-gray-400 font-mono text-[11px]">${c.day || ''} | ${c.time || ''}</span>
+                            <span class="text-gray-400 font-mono text-[11px]" dir="ltr">${this.escapeHtml(c.day || '')}${timeStr ? ' | ' + this.escapeHtml(timeStr) : ''}</span>
                         </div>
-                        <p class="text-gray-400 text-[11px]">${c.room ? `القاعة: ${this.escapeHtml(c.room)}` : ''} ${c.doctor ? `| الدكتور: ${this.escapeHtml(c.doctor)}` : ''} ${c.group ? `| المجموعة: ${this.escapeHtml(c.group)}` : ''}</p>
+                        <p class="text-gray-400 text-[11px]">${[specLabel ? this.escapeHtml(specLabel) : '', c.type ? this.escapeHtml(c.type) : '', grpStr ? `المجموعة: ${this.escapeHtml(grpStr)}` : '', c.room ? `القاعة: ${this.escapeHtml(c.room)}` : '', c.doctor ? `الدكتور: ${this.escapeHtml(c.doctor)}` : ''].filter(Boolean).join(' · ')}</p>
                     </div>
-                `).join('');
+                    `;
+                }).join('');
             }
         }
 
@@ -4517,8 +4788,8 @@ window.AdminApp = {
                     const contentText = typeof content === 'string' ? content : JSON.stringify(content, null, 2);
                     return `
                         <div class="bg-black/30 border border-white/8 rounded-lg p-3 text-xs space-y-1">
-                            <p class="font-mono text-[11px] text-amber-300 font-bold"> ${k}</p>
-                            <div class="text-gray-300 text-xs bg-black/40 p-2 rounded border border-white/5 max-h-32 overflow-y-auto">${contentText || 'إعلان فارغ'}</div>
+                            <p class="font-mono text-[11px] text-amber-300 font-bold">${this.escapeHtml(k)}</p>
+                            <pre class="text-gray-300 text-xs bg-black/40 p-2 rounded border border-white/5 max-h-32 overflow-y-auto whitespace-pre-wrap break-words font-mono">${this.escapeHtml(contentText || 'إعلان فارغ')}</pre>
                         </div>
                     `;
                 }).join('');
@@ -4667,20 +4938,20 @@ window.AdminApp = {
 
 
     fetchGeminiApi(actionQuery) {
-        const authed = actionQuery + '&password=' + encodeURIComponent(this.pass || '') + '&_t=' + Date.now();
-        const url1 = '/backend/api_ai_exam.php?' + authed;
-        const url2 = '/backend/api_ai_exam.php?' + authed;
+        const base = (typeof AI_API_BASE !== 'undefined' && AI_API_BASE) ? AI_API_BASE : ((typeof API_BASE !== 'undefined' && API_BASE) ? API_BASE : '');
+        const url = `${base}/backend/api_ai_exam.php?${actionQuery}&_t=${Date.now()}`;
 
-        return fetch(url1, { cache: 'no-store' })
-        .then(r => {
-            if (r.status === 404) {
-                return fetch(url2, { cache: 'no-store' });
-            }
-            return r;
+        return fetch(url, {
+            cache: 'no-store',
+            headers: { 'X-Admin-Pass': this.pass || '' }
         })
         .then(r => {
             if (!r.ok) {
-                return r.text().then(text => { throw new Error('HTTP ' + r.status + ': ' + text.substring(0, 100)); });
+                return r.text().then(text => {
+                    let msg = 'HTTP ' + r.status + ': ' + text.substring(0, 100);
+                    try { const j = JSON.parse(text); msg = j.message || j.data?.message || msg; } catch (e) {}
+                    throw new Error(msg);
+                });
             }
             return r.json();
         });
@@ -4721,13 +4992,13 @@ window.AdminApp = {
 
     getGeminiStatusBadge(status) {
         if (status === 'active') {
-            return '<span class="inline-flex items-center px-2.5 py-0.5 text-xs font-medium rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/25 whitespace-nowrap">نشط</span>';
+            return '<span class="inline-flex items-center px-2.5 py-0.5 text-xs font-medium rounded-lg bg-emerald-500/15 text-emerald-400 border border-emerald-500/25 whitespace-nowrap">نشط</span>';
         } else if (status === 'quota_exhausted') {
-            return '<span class="inline-flex items-center px-2.5 py-0.5 text-xs font-medium rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/25 whitespace-nowrap">تجاوز الكوتا (429)</span>';
+            return '<span class="inline-flex items-center px-2.5 py-0.5 text-xs font-medium rounded-lg bg-amber-500/15 text-amber-400 border border-amber-500/25 whitespace-nowrap">تجاوز الكوتا (429)</span>';
         } else if (status === 'invalid') {
-            return '<span class="inline-flex items-center px-2.5 py-0.5 text-xs font-medium rounded-full bg-red-500/15 text-red-400 border border-red-500/25 whitespace-nowrap">غير صالح</span>';
+            return '<span class="inline-flex items-center px-2.5 py-0.5 text-xs font-medium rounded-lg bg-red-500/15 text-red-400 border border-red-500/25 whitespace-nowrap">غير صالح</span>';
         }
-        return '<span class="inline-flex items-center px-2.5 py-0.5 text-xs font-medium rounded-full bg-gray-500/15 text-gray-400 border border-gray-500/25 whitespace-nowrap">غير معروف</span>';
+        return '<span class="inline-flex items-center px-2.5 py-0.5 text-xs font-medium rounded-lg bg-gray-500/15 text-gray-400 border border-gray-500/25 whitespace-nowrap">غير معروف</span>';
     },
 
     updateGeminiSummaryCounters() {
@@ -4737,8 +5008,13 @@ window.AdminApp = {
             if (k.status === 'active') active++;
             else if (k.status === 'quota_exhausted') exhausted++;
             else if (k.status === 'invalid') invalid++;
-            else active++;
         });
+        if (this.geminiData && this.geminiData.summary) {
+            this.geminiData.summary.active_keys = active;
+            this.geminiData.summary.exhausted_keys = exhausted;
+            this.geminiData.summary.invalid_keys = invalid;
+            this.geminiData.summary.total_keys = this.geminiKeysData.length;
+        }
         const actEl = document.getElementById('gemini-stat-active');
         if (actEl) actEl.innerText = active + ' / ' + this.geminiKeysData.length;
         const exhEl = document.getElementById('gemini-stat-exhausted');
@@ -4783,7 +5059,7 @@ window.AdminApp = {
                                     <div class="min-w-0 flex-1">
                                         <h4 class="font-bold text-white text-sm sm:text-base leading-snug break-words" title="${this.escapeHtml(k.label)}">${this.escapeHtml(k.label)}</h4>
                                         <div class="inline-flex items-center gap-1.5 px-2 py-0.5 mt-1.5 rounded-lg bg-black/40 border border-white/5 max-w-full">
-                                            <span id="gemini-key-display-${k.index}" class="text-[11px] sm:text-xs font-mono text-gray-300 select-all truncate" dir="ltr">${k.key_masked}</span>
+                                            <span id="gemini-key-display-${k.index}" class="text-[11px] sm:text-xs font-mono text-gray-300 select-all truncate" dir="ltr">${this.escapeHtml(k.key_masked || '')}</span>
                                             <div class="flex items-center gap-0.5 shrink-0" dir="ltr">
                                                 <button onclick="AdminApp.toggleGeminiKeyMask(${k.index})" class="text-gray-400 hover:text-white p-1 rounded hover:bg-white/10 transition" title="إظهار / إخفاء المفتاح">
                                                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
@@ -4854,10 +5130,10 @@ window.AdminApp = {
                     const modelName = log.model || 'gemini-3.5-flash-lite';
                     return `
                         <tr class="hover:bg-white/5 transition">
-                            <td class="p-3 font-mono text-xs text-gray-300">${log.timestamp}</td>
-                            <td class="p-3 font-mono text-xs text-gray-400">${log.key_masked}</td>
+                            <td class="p-3 font-mono text-xs text-gray-300">${this.escapeHtml(log.timestamp || '')}</td>
+                            <td class="p-3 font-mono text-xs text-gray-400">${this.escapeHtml(log.key_masked || '')}</td>
                             <td class="p-3"><span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-mono bg-indigo-500/15 text-indigo-300 border border-indigo-500/25">${this.escapeHtml(modelName)}</span></td>
-                            <td class="p-3 font-mono text-white">${log.num_questions || '-'}</td>
+                            <td class="p-3 font-mono text-white">${this.escapeHtml(String(log.num_questions || '-'))}</td>
                             <td class="p-3 font-mono text-blue-300">${(log.total_tokens || 0).toLocaleString()}</td>
                             <td class="p-3 font-mono text-gray-300">${log.latency_ms || 0} ms</td>
                             <td class="p-3 font-mono">${statusTag}</td>
@@ -4887,7 +5163,7 @@ window.AdminApp = {
                     cardEl.classList.add('border-blue-500/40', 'ring-1', 'ring-blue-500/20');
                 }
                 if (statusEl) {
-                    statusEl.innerHTML = '<span class="px-2.5 py-1 text-xs rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/25 inline-flex items-center gap-1.5 animate-pulse"><svg class="animate-spin w-3 h-3 text-blue-400 shrink-0" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg><span>جاري الفحص...</span></span>';
+                    statusEl.innerHTML = '<span class="px-2.5 py-1 text-xs rounded-lg bg-blue-500/10 text-blue-400 border border-blue-500/25 inline-flex items-center gap-1.5 animate-pulse"><svg class="animate-spin w-3 h-3 text-blue-400 shrink-0" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg><span>جاري الفحص...</span></span>';
                 }
                 if (btnEl) {
                     btnEl.disabled = true;
@@ -4992,8 +5268,13 @@ window.AdminApp = {
                 if (isSingleKey && this.geminiKeysData && this.geminiKeysData[keyIndex]) {
                     const statusEl = document.getElementById('gemini-key-status-' + keyIndex);
                     if (statusEl) statusEl.innerHTML = this.getGeminiStatusBadge(this.geminiKeysData[keyIndex].status);
+                } else if (this.geminiKeysData && this.geminiKeysData.length > 0) {
+                    this.geminiKeysData.forEach(k => {
+                        const statusEl = document.getElementById('gemini-key-status-' + k.index);
+                        if (statusEl) statusEl.innerHTML = this.getGeminiStatusBadge(k.status);
+                    });
                 }
-                this.showToast(res.message || 'فشل اختبار المفاتيح', true);
+                this.showToast(res.message || res.data?.message || 'فشل اختبار المفاتيح', true);
             }
         })
         .catch(e => {
@@ -5029,7 +5310,11 @@ window.AdminApp = {
         document.getElementById('gemini-key-index').value = '-1';
         document.getElementById('gemini-key-id').value = '';
         document.getElementById('gemini-key-label').value = '';
-        document.getElementById('gemini-key-val').value = '';
+        const keyInput = document.getElementById('gemini-key-val');
+        if (keyInput) {
+            keyInput.value = '';
+            keyInput.placeholder = 'AIzaSy... أو AQ...';
+        }
 
         const saveBtn = document.getElementById('gemini-key-save-btn');
         if (saveBtn) saveBtn.innerText = 'حفظ واختبار المفتاح';
@@ -5092,21 +5377,29 @@ window.AdminApp = {
         }
 
         this.showLoading(true);
-        const apiBase = (typeof API_BASE !== 'undefined' && API_BASE) ? API_BASE : '';
+        const apiBase = (typeof AI_API_BASE !== 'undefined' && AI_API_BASE) ? AI_API_BASE : ((typeof API_BASE !== 'undefined' && API_BASE) ? API_BASE : '');
         fetch(`${apiBase}/backend/api_ai_exam.php?action=${actionName}`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Admin-Pass': this.pass || ''
+            },
             body: JSON.stringify(payload)
         })
-        .then(r => r.json())
+        .then(async r => {
+            const json = await r.json().catch(() => null);
+            if (!r.ok && !json) throw new Error(`HTTP ${r.status}`);
+            return json;
+        })
         .then(res => {
             this.showLoading(false);
-            if (res.success) {
-                this.showToast(res.message || 'تم حفظ المفتاح بنجاح!');
+            const msg = res?.data?.message || res?.message;
+            if (res && res.success) {
+                this.showToast(msg || 'تم حفظ المفتاح بنجاح!');
                 this.closeModal('gemini-key-modal');
                 this.loadGeminiStatus();
             } else {
-                this.showToast(res.message || 'فشل حفظ المفتاح', true);
+                this.showToast(msg || 'فشل حفظ المفتاح', true);
             }
         })
         .catch(e => {
@@ -5130,24 +5423,32 @@ window.AdminApp = {
         }
 
         this.showLoading(true);
-        const apiBase = (typeof API_BASE !== 'undefined' && API_BASE) ? API_BASE : '';
+        const apiBase = (typeof AI_API_BASE !== 'undefined' && AI_API_BASE) ? AI_API_BASE : ((typeof API_BASE !== 'undefined' && API_BASE) ? API_BASE : '');
         fetch(apiBase + '/backend/api_ai_exam.php?action=delete_gemini_key', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Admin-Pass': this.pass || ''
+            },
             body: JSON.stringify({
                 password: this.pass,
                 index: index,
                 id: k.id || ''
             })
         })
-        .then(r => r.json())
+        .then(async r => {
+            const json = await r.json().catch(() => null);
+            if (!r.ok && !json) throw new Error(`HTTP ${r.status}`);
+            return json;
+        })
         .then(res => {
             this.showLoading(false);
-            if (res.success) {
-                this.showToast(res.message || 'تم حذف المفتاح بنجاح');
+            const msg = res?.data?.message || res?.message;
+            if (res && res.success) {
+                this.showToast(msg || 'تم حذف المفتاح بنجاح');
                 this.loadGeminiStatus();
             } else {
-                this.showToast(res.message || 'فشل حذف المفتاح', true);
+                this.showToast(msg || 'فشل حذف المفتاح', true);
             }
         })
         .catch(e => {
@@ -5166,11 +5467,11 @@ window.AdminApp = {
         if (displayEl.innerText === k.key_masked) {
             displayEl.innerText = k.key_raw || k.key_masked;
             displayEl.classList.add('text-blue-300', 'font-bold');
-            displayEl.classList.remove('text-gray-400');
+            displayEl.classList.remove('text-gray-300');
         } else {
             displayEl.innerText = k.key_masked;
             displayEl.classList.remove('text-blue-300', 'font-bold');
-            displayEl.classList.add('text-gray-400');
+            displayEl.classList.add('text-gray-300');
         }
     },
 
@@ -5179,9 +5480,9 @@ window.AdminApp = {
         const k = this.geminiKeysData[index];
         const raw = k.key_raw || '';
         if (raw) {
-            navigator.clipboard.writeText(raw)
-            .then(() => this.showToast('تم نسخ مفتاح API للحافظة!'))
-            .catch(() => this.showToast('تعذر النسخ للحافظة', true));
+            this.copyToClipboard(raw, 'تم نسخ مفتاح API للحافظة!');
+        } else {
+            this.showToast('رمز المفتاح غير متاح للنسخ', true);
         }
     },
 
@@ -5202,57 +5503,61 @@ window.AdminApp = {
         fetch(API_BASE + '/backend/api_ai_exam.php?' + params.toString(), {
             headers: { 'X-Admin-Pass': this.pass || '' }
         })
-        .then(r => {
-            if (!r.ok) throw new Error(`HTTP ${r.status}: ${r.statusText}`);
-            return r.text();
+        .then(async r => {
+            const text = await r.text();
+            if (!r.ok) {
+                let msg = `HTTP ${r.status}: ${r.statusText}`;
+                try { const errJson = JSON.parse(text); msg = errJson.message || errJson.data?.message || msg; } catch (e) {}
+                throw new Error(msg);
+            }
+            return text;
         })
         .then(text => {
             if (!hasCached) this.showLoading(false);
             if (!text || text.trim() === '') {
-                if (!hasCached) {
-                    console.error('Empty response from API');
-                    this.showToast('الخادم لم يرد بأي بيانات - تحقق من سجلات الخادم', true);
-                }
+                console.error('Empty response from API');
+                this.showToast('الخادم لم يرد بأي بيانات - تحقق من سجلات الخادم', true);
                 return;
             }
             try {
                 const res = JSON.parse(text);
                 if (res.success && Array.isArray(res.data)) {
                     this.quizzesData = res.data;
-                    this.renderQuizzesTable(res.data);
-                } else if (!hasCached) {
+                    this.filterQuizzesTable();
+                } else {
                     this.showToast(res.message || 'فشل تحميل الاختبارات', true);
                 }
             } catch (parseErr) {
-                if (!hasCached) {
-                    console.error('JSON Parse Error:', parseErr);
-                    this.showToast('خطأ في تحليل البيانات: ' + text.substring(0, 100), true);
-                }
+                console.error('JSON Parse Error:', parseErr);
+                this.showToast('خطأ في تحليل البيانات: ' + text.substring(0, 100), true);
             }
         })
         .catch(e => {
-            if (!hasCached) {
-                this.showLoading(false);
-                console.error('Error loading quizzes:', e);
-                this.showToast('خطأ في الاتصال بالخادم: ' + e.message, true);
-            }
+            if (!hasCached) this.showLoading(false);
+            console.error('Error loading quizzes:', e);
+            this.showToast((hasCached ? 'تعذر تحديث الاختبارات: ' : 'خطأ في الاتصال بالخادم: ') + e.message, true);
         });
+    },
+
+    matchesFocusCohort(item) {
+        if (!this.focusMode || !this.focusMode.enabled) return true;
+        if (!item) return true;
+        if (item.specialty && item.specialty !== this.focusMode.specialty) return false;
+        const fYear = String(this.focusMode.year);
+        if (item.year !== null && item.year !== undefined && item.year !== '') {
+            const iYear = (item.specialty === 'pre-med' && (item.year === 0 || item.year === '0')) ? '1' : String(item.year);
+            if (iYear !== fYear) return false;
+        }
+        if (item.semester !== null && item.semester !== undefined && item.semester !== '' && String(item.semester) !== String(this.focusMode.semester)) return false;
+        return true;
     },
 
     renderQuizzesTable(list) {
         let displayList = (list || []).filter(q => {
             if (!q || !q.id || q.id === 'exam_generation_limits') return false;
             if (!q.id.startsWith('quiz_') && (!q.num_questions || q.num_questions <= 0)) return false;
-            return true;
+            return this.matchesFocusCohort(q);
         });
-        if (this.focusMode && this.focusMode.enabled) {
-            displayList = displayList.filter(q => {
-                if (q.specialty && q.specialty !== this.focusMode.specialty) return false;
-                if (q.year !== null && q.year !== undefined && q.year !== '' && String(q.year) !== String(this.focusMode.year)) return false;
-                if (q.semester !== null && q.semester !== undefined && q.semester !== '' && String(q.semester) !== String(this.focusMode.semester)) return false;
-                return true;
-            });
-        }
         const tbody = document.getElementById('quizzes-table-body');
         const mobileCards = document.getElementById('quizzes-mobile-cards');
         const countSpan = document.getElementById('quizzes-count');
@@ -5265,7 +5570,7 @@ window.AdminApp = {
             return;
         }
 
-        const canDeleteQuiz = !!(this.permissions && (this.permissions.delete_subject || this.permissions.manage_passwords));
+        const canDeleteQuiz = !!(this.permissions && (this.permissions.delete_subject || this.permissions.manage_passwords || this.permissions.edit_basic_subject));
         let html = '';
         let cardsHtml = '';
         displayList.forEach(q => {
@@ -5313,15 +5618,15 @@ window.AdminApp = {
             }
 
             const scopeParts = [];
-            if (q.specialty) scopeParts.push(q.specialty === 'dentistry' ? 'طب الأسنان' : (q.specialty === 'medicine' ? 'الطب البشري' : q.specialty));
-            if (q.year !== null && q.year !== undefined && q.year !== '') scopeParts.push(`سنة ${q.year}`);
+            if (q.specialty) scopeParts.push(q.specialty === 'dentistry' ? 'طب الأسنان' : (q.specialty === 'medicine' ? 'الطب البشري' : (q.specialty === 'pre-med' ? 'السنة التحضيرية' : q.specialty)));
+            if (q.year !== null && q.year !== undefined && q.year !== '') scopeParts.push(`سنة ${q.specialty === 'pre-med' ? 1 : q.year}`);
             if (q.semester !== null && q.semester !== undefined && q.semester !== '') scopeParts.push(`فصل ${q.semester}`);
             const scopeLabel = scopeParts.length > 0 ? scopeParts.join(' | ') : 'غير محدد';
 
             const isHidden = !!(q.is_hidden || q.hidden);
             const statusBadge = isHidden
-                ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/10 text-amber-400 border border-amber-500/20"><span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>مخفي</span>`
-                : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>مرئي</span>`;
+                ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-medium bg-amber-500/10 text-amber-400 border border-amber-500/20"><span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>مخفي</span>`
+                : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>مرئي</span>`;
 
             const hideShowBtn = isHidden
                 ? `<button onclick="AdminApp.toggleQuizVisibility('${q.id}', false)" class="btn btn-secondary !min-h-0 !h-8 !py-0 !px-2 text-xs font-medium text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/10 flex items-center gap-1" title="إظهار الاختبار للطلاب"><svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg><span>إظهار</span></button>`
@@ -5372,7 +5677,7 @@ window.AdminApp = {
                         <h5 class="text-white font-semibold text-sm leading-snug break-words min-w-0 flex-1">${this.escapeHtml(q.quiz_name)}</h5>
                         <div class="flex items-center gap-1.5 shrink-0">
                             ${statusBadge}
-                            <span class="text-[11px] font-mono font-bold bg-primary/10 text-accent px-2 py-0.5 rounded-full">${q.num_questions} س</span>
+                            <span class="text-[11px] font-mono font-bold bg-primary/10 text-accent px-2 py-0.5 rounded-lg">${q.num_questions} س</span>
                         </div>
                     </div>
                     <div class="flex flex-wrap items-center gap-1.5 text-xs text-gray-400">
@@ -5470,14 +5775,16 @@ window.AdminApp = {
             this.showLoading(false);
 
             if (data && data.success) {
-                const newHidden = data.quiz?.is_hidden !== undefined ? data.quiz.is_hidden : shouldHide;
+                const serverQuiz = data.data?.quiz || data.quiz;
+                const newHidden = serverQuiz?.is_hidden !== undefined ? serverQuiz.is_hidden : shouldHide;
                 if (quiz) {
                     quiz.is_hidden = newHidden;
+                    quiz.hidden = newHidden;
                 }
                 this.showToast(newHidden ? `تم إخفاء الاختبار "${quizName}" بنجاح` : `تم إظهار الاختبار "${quizName}" للطلاب بنجاح`);
                 this.filterQuizzesTable();
             } else {
-                this.showToast(data && data.message ? data.message : `فشل ${actionLabel} الاختبار`, true);
+                this.showToast(data?.message || data?.data?.message || `فشل ${actionLabel} الاختبار`, true);
             }
         } catch (err) {
             this.showLoading(false);
@@ -5549,11 +5856,11 @@ window.AdminApp = {
                 if (Array.isArray(this.quizzesData)) {
                     const target = this.quizzesData.find(q => q.id === quizId);
                     if (target) target.quiz_name = newName;
-                    this.renderQuizzesTable(this.quizzesData);
+                    this.filterQuizzesTable();
                 }
                 this.closeModal('rename-quiz-modal');
             } else {
-                this.showToast(data && data.message ? data.message : 'فشل تعديل اسم الاختبار', true);
+                this.showToast(data?.message || data?.data?.message || 'فشل تعديل اسم الاختبار', true);
             }
         } catch (err) {
             console.error('Error renaming quiz:', err);
@@ -5584,9 +5891,10 @@ window.AdminApp = {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ id: quizId, password: this.pass })
         })
-        .then(r => {
-            if (!r.ok) throw new Error(`HTTP ${r.status}: ${r.statusText}`);
-            return r.json();
+        .then(async r => {
+            const payload = await r.json().catch(() => null);
+            if (!r.ok) throw new Error(payload?.message || payload?.data || `HTTP ${r.status}`);
+            return payload;
         })
         .then(res => {
             this.showLoading(false);
@@ -5623,9 +5931,9 @@ window.AdminApp = {
         const pollsContainer = document.getElementById('quizzes-polls-container');
 
         // Reset all buttons
-        if (btnActive) btnActive.className = 'text-xs px-3 py-1.5 rounded-lg transition font-medium text-gray-400 hover:text-white flex items-center gap-1.5';
-        if (btnTrash) btnTrash.className = 'text-xs px-3 py-1.5 rounded-lg transition font-medium text-gray-400 hover:text-white flex items-center gap-1.5';
-        if (btnPolls) btnPolls.className = 'text-xs px-3 py-1.5 rounded-lg transition font-medium text-gray-400 hover:text-white flex items-center gap-1.5';
+        if (btnActive) btnActive.className = 'text-xs px-3 py-1.5 rounded-lg transition font-medium text-gray-400 hover:text-white flex items-center gap-1.5 shrink-0';
+        if (btnTrash) btnTrash.className = 'text-xs px-3 py-1.5 rounded-lg transition font-medium text-gray-400 hover:text-white flex items-center gap-1.5 shrink-0';
+        if (btnPolls) btnPolls.className = 'text-xs px-3 py-1.5 rounded-lg transition font-medium text-gray-400 hover:text-white flex items-center gap-1.5 shrink-0';
 
         // Hide all containers
         if (activeContainer) activeContainer.classList.add('hidden');
@@ -5633,22 +5941,29 @@ window.AdminApp = {
         if (pollsContainer) pollsContainer.classList.add('hidden');
 
         if (tab === 'trash') {
-            if (btnTrash) btnTrash.className = 'text-xs px-3 py-1.5 rounded-lg transition font-medium bg-rose-500/20 text-rose-300 border border-rose-500/30 flex items-center gap-1.5';
+            if (btnTrash) btnTrash.className = 'text-xs px-3 py-1.5 rounded-lg transition font-medium bg-rose-500/20 text-rose-300 border border-rose-500/30 flex items-center gap-1.5 shrink-0';
             if (trashContainer) trashContainer.classList.remove('hidden');
             this.loadTrashedQuizzes();
         } else if (tab === 'polls') {
-            if (btnPolls) btnPolls.className = 'text-xs px-3 py-1.5 rounded-lg transition font-medium bg-white/10 text-gray-200 border border-white/20 flex items-center gap-1.5';
+            if (btnPolls) btnPolls.className = 'text-xs px-3 py-1.5 rounded-lg transition font-medium bg-white/10 text-gray-200 border border-white/20 flex items-center gap-1.5 shrink-0';
             if (pollsContainer) pollsContainer.classList.remove('hidden');
             this.loadAdminPolls();
         } else {
-            if (btnActive) btnActive.className = 'text-xs px-3 py-1.5 rounded-lg transition font-medium bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center gap-1.5';
+            if (btnActive) btnActive.className = 'text-xs px-3 py-1.5 rounded-lg transition font-medium bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center gap-1.5 shrink-0';
             if (activeContainer) activeContainer.classList.remove('hidden');
             if (Array.isArray(this.quizzesData) && this.quizzesData.length > 0) {
-                this.renderQuizzesTable(this.quizzesData);
+                this.filterQuizzesTable();
             } else {
                 this.loadQuizzes();
             }
         }
+    },
+
+    updateAdminPollsBadge() {
+        const countBadge = document.getElementById('quizzes-polls-count');
+        if (!countBadge || !Array.isArray(this.adminPollsData)) return;
+        const scopedCount = this.adminPollsData.filter(p => this.matchesFocusCohort(p)).length;
+        countBadge.innerText = scopedCount;
     },
 
     loadAdminPollsCount() {
@@ -5661,8 +5976,8 @@ window.AdminApp = {
         .then(r => r.ok ? r.json() : null)
         .then(res => {
             if (res && res.success && Array.isArray(res.data)) {
-                const countBadge = document.getElementById('quizzes-polls-count');
-                if (countBadge) countBadge.innerText = res.data.length;
+                this.adminPollsData = res.data;
+                this.updateAdminPollsBadge();
             }
         })
         .catch(() => {});
@@ -5678,16 +5993,16 @@ window.AdminApp = {
         fetch(API_BASE + '/polls_api.php?' + params.toString(), {
             headers: { 'X-Admin-Pass': this.pass || '' }
         })
-        .then(r => {
-            if (!r.ok) throw new Error(`HTTP ${r.status}: ${r.statusText}`);
-            return r.json();
+        .then(async r => {
+            const payload = await r.json().catch(() => null);
+            if (!r.ok) throw new Error(payload?.error || `HTTP ${r.status}: ${r.statusText}`);
+            return payload;
         })
         .then(res => {
             this.showLoading(false);
             if (res && res.success && Array.isArray(res.data)) {
                 this.adminPollsData = res.data;
-                const countBadge = document.getElementById('quizzes-polls-count');
-                if (countBadge) countBadge.innerText = res.data.length;
+                this.updateAdminPollsBadge();
                 this.renderAdminPollsTable(res.data);
             } else {
                 this.showToast(res && res.error ? res.error : 'تعذر تحميل استطلاعات الرأي', true);
@@ -5695,7 +6010,7 @@ window.AdminApp = {
         })
         .catch(err => {
             this.showLoading(false);
-            this.showToast('فشل الاتصال بخادم الاستطلاعات', true);
+            this.showToast(err.message || 'فشل الاتصال بخادم الاستطلاعات', true);
             console.error('loadAdminPolls error:', err);
         });
     },
@@ -5705,9 +6020,18 @@ window.AdminApp = {
         const mobileContainer = document.getElementById('quizzes-polls-mobile-cards');
         if (!tbody || !mobileContainer) return;
 
-        if (!Array.isArray(polls) || polls.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="6" class="p-6 text-center text-gray-400">لا توجد استطلاعات رأي مسجلة.</td></tr>';
-            mobileContainer.innerHTML = '<p class="p-6 text-center text-xs text-gray-400">لا توجد استطلاعات رأي مسجلة.</p>';
+        const scopedPolls = (Array.isArray(polls) ? polls : []).filter(p => {
+            if (!p) return false;
+            if (p.specialty === 'all' || !p.year) return true;
+            return this.matchesFocusCohort(p);
+        });
+
+        const countBadge = document.getElementById('quizzes-polls-count');
+        if (countBadge) countBadge.innerText = scopedPolls.length;
+
+        if (scopedPolls.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="6" class="p-6 text-center text-gray-400">لا توجد استطلاعات رأي مسجلة في هذا النطاق.</td></tr>';
+            mobileContainer.innerHTML = '<p class="p-6 text-center text-xs text-gray-400">لا توجد استطلاعات رأي مسجلة في هذا النطاق.</p>';
             return;
         }
 
@@ -5715,9 +6039,10 @@ window.AdminApp = {
 
         const formatCohort = (spec, y, s) => {
             const specMap = { dentistry: 'طب الأسنان', medicine: 'الطب البشري', 'pre-med': 'مسار صحي' };
+            if (spec === 'all' || (!y && !s)) return 'كافة الدفعات (عام)';
             const sName = specMap[spec] || spec;
-            if (!y && !s) return 'كافة الدفعات (عام)';
-            return `${sName} - س${y} ف${s}`;
+            const yearLabel = spec === 'pre-med' ? 1 : y;
+            return `${sName} - س${yearLabel} ف${s}`;
         };
 
         const getStatusBadge = (status, expiresAt) => {
@@ -5745,7 +6070,7 @@ window.AdminApp = {
         let desktopHtml = '';
         let mobileHtml = '';
 
-        polls.forEach(p => {
+        scopedPolls.forEach(p => {
             const total = p.total_votes || 0;
             const cohortStr = formatCohort(p.specialty, p.year, p.semester);
             const statusBadge = getStatusBadge(p.status, p.expires_at);
@@ -5795,7 +6120,7 @@ window.AdminApp = {
                   <button type="button" onclick="AdminApp.toggleAdminPollStatus('${p.id}', '${p.status || 'published'}')" class="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-gray-300 transition text-[11px]" title="تبديل الحالة بين منشور ومخفي">
                     ${p.status === 'testing' ? 'تفعيل للطلاب' : 'جعله تجريبي'}
                   </button>
-                  <button type="button" onclick="AdminApp.deleteAdminPoll('${p.id}', '${esc(p.question)}')" class="p-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 transition" title="حذف الاستطلاع">
+                  <button type="button" onclick="AdminApp.deleteAdminPollById('${esc(p.id)}')" class="p-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 transition" title="حذف الاستطلاع">
                     <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
                   </button>
                 </div>
@@ -5835,7 +6160,7 @@ window.AdminApp = {
                   <button type="button" onclick="AdminApp.toggleAdminPollStatus('${p.id}', '${p.status || 'published'}')" class="text-xs px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-gray-300 transition">
                     ${p.status === 'testing' ? 'تفعيل للطلاب' : 'جعله تجريبي'}
                   </button>
-                  <button type="button" onclick="AdminApp.deleteAdminPoll('${p.id}', '${esc(p.question)}')" class="text-xs px-2 py-1 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 transition">
+                  <button type="button" onclick="AdminApp.deleteAdminPollById('${esc(p.id)}')" class="text-xs px-2 py-1 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 transition">
                     حذف
                   </button>
                 </div>
@@ -5852,6 +6177,11 @@ window.AdminApp = {
         const mobileBox = document.getElementById(`poll-details-mobile-${safeId}`);
         if (desktopRow) desktopRow.classList.toggle('hidden');
         if (mobileBox) mobileBox.classList.toggle('hidden');
+    },
+
+    deleteAdminPollById(pollId) {
+        const p = (this.adminPollsData || []).find(item => item.id === pollId);
+        this.deleteAdminPoll(pollId, p ? (p.question || '') : '');
     },
 
     deleteAdminPoll(pollId, question) {
@@ -5922,6 +6252,13 @@ window.AdminApp = {
         });
     },
 
+    updateQuizTrashBadge() {
+        const countBadge = document.getElementById('quizzes-trash-count');
+        if (!countBadge || !Array.isArray(this.trashedQuizzesData)) return;
+        const scopedCount = this.trashedQuizzesData.filter(q => q && q.id && this.matchesFocusCohort(q)).length;
+        countBadge.innerText = scopedCount;
+    },
+
     loadTrashedQuizzesCount() {
         let params = new URLSearchParams({ action: 'list_trashed_quizzes' });
         if (this.pass) params.append('password', this.pass);
@@ -5932,8 +6269,8 @@ window.AdminApp = {
         .then(r => r.ok ? r.json() : null)
         .then(res => {
             if (res && res.success && Array.isArray(res.data)) {
-                const countBadge = document.getElementById('quizzes-trash-count');
-                if (countBadge) countBadge.innerText = res.data.length;
+                this.trashedQuizzesData = res.data;
+                this.updateQuizTrashBadge();
             }
         })
         .catch(() => {});
@@ -5947,19 +6284,19 @@ window.AdminApp = {
         fetch(API_BASE + '/backend/api_ai_exam.php?' + params.toString(), {
             headers: { 'X-Admin-Pass': this.pass || '' }
         })
-        .then(r => {
-            if (!r.ok) throw new Error(`HTTP ${r.status}: ${r.statusText}`);
-            return r.json();
+        .then(async r => {
+            const payload = await r.json().catch(() => null);
+            if (!r.ok) throw new Error(payload?.message || payload?.data || `HTTP ${r.status}: ${r.statusText}`);
+            return payload;
         })
         .then(res => {
             this.showLoading(false);
             if (res && res.success && Array.isArray(res.data)) {
                 this.trashedQuizzesData = res.data;
-                const countBadge = document.getElementById('quizzes-trash-count');
-                if (countBadge) countBadge.innerText = res.data.length;
-                this.renderTrashedQuizzesTable(res.data);
+                this.updateQuizTrashBadge();
+                this.filterTrashedQuizzesTable();
             } else {
-                this.showToast(res?.message || 'فشل تحميل سلة المحذوفات', true);
+                this.showToast(res?.message || res?.data || 'فشل تحميل سلة المحذوفات', true);
             }
         })
         .catch(e => {
@@ -5970,20 +6307,15 @@ window.AdminApp = {
     },
 
     renderTrashedQuizzesTable(list) {
-        let displayList = (list || []).filter(q => q && q.id);
-        if (this.focusMode && this.focusMode.enabled) {
-            displayList = displayList.filter(q => {
-                if (q.specialty && q.specialty !== this.focusMode.specialty) return false;
-                if (q.year !== null && q.year !== undefined && q.year !== '' && String(q.year) !== String(this.focusMode.year)) return false;
-                if (q.semester !== null && q.semester !== undefined && q.semester !== '' && String(q.semester) !== String(this.focusMode.semester)) return false;
-                return true;
-            });
-        }
+        let displayList = (list || []).filter(q => q && q.id && this.matchesFocusCohort(q));
 
         const tbody = document.getElementById('quizzes-trash-table-body');
         const mobileCards = document.getElementById('quizzes-trash-mobile-cards');
-        const countBadge = document.getElementById('quizzes-trash-count');
-        if (countBadge) countBadge.innerText = (list || []).length;
+        this.updateQuizTrashBadge();
+
+        const canPurgeQuiz = !!(this.permissions && (this.permissions.delete_subject || this.permissions.manage_passwords));
+        const emptyBtn = document.getElementById('quiz-trash-empty-btn');
+        if (emptyBtn) emptyBtn.classList.toggle('hidden', !canPurgeQuiz);
 
         if (displayList.length === 0) {
             if (tbody) tbody.innerHTML = '<tr><td colspan="8" class="p-8 text-center text-gray-400">سلة المحذوفات فارغة حالياً. لا توجد أي اختبارات محذوفة.</td></tr>';
@@ -6000,12 +6332,12 @@ window.AdminApp = {
             const daysLeft = q.days_left !== undefined ? q.days_left : 30;
             const isNearExpiry = daysLeft <= 5;
             const daysBadge = isNearExpiry
-                ? `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/20 text-rose-300 border border-rose-500/30 animate-pulse"><span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>متبقي ${daysLeft} يوم (سينتهي قريباً)</span>`
-                : `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/10 text-amber-300 border border-amber-500/20"><span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>متبقي ${daysLeft} يوم</span>`;
+                ? `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[11px] font-semibold bg-rose-500/20 text-rose-300 border border-rose-500/30 animate-pulse"><span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>متبقي ${daysLeft} يوم (سينتهي قريباً)</span>`
+                : `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[11px] font-medium bg-amber-500/10 text-amber-300 border border-amber-500/20"><span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>متبقي ${daysLeft} يوم</span>`;
 
             const scopeParts = [];
-            if (q.specialty) scopeParts.push(q.specialty === 'dentistry' ? 'طب الأسنان' : (q.specialty === 'medicine' ? 'الطب البشري' : q.specialty));
-            if (q.year !== null && q.year !== undefined && q.year !== '') scopeParts.push(`سنة ${q.year}`);
+            if (q.specialty) scopeParts.push(q.specialty === 'dentistry' ? 'طب الأسنان' : (q.specialty === 'medicine' ? 'الطب البشري' : (q.specialty === 'pre-med' ? 'السنة التحضيرية' : q.specialty)));
+            if (q.year !== null && q.year !== undefined && q.year !== '') scopeParts.push(`سنة ${q.specialty === 'pre-med' ? 1 : q.year}`);
             if (q.semester !== null && q.semester !== undefined && q.semester !== '') scopeParts.push(`فصل ${q.semester}`);
             const scopeLabel = scopeParts.length > 0 ? scopeParts.join(' | ') : 'غير محدد';
 
@@ -6032,9 +6364,11 @@ window.AdminApp = {
                             <button onclick="AdminApp.takeQuiz('${q.id}')" class="btn btn-secondary text-xs px-2 py-1.5 font-medium flex items-center gap-1 text-gray-300 border-white/10 hover:bg-white/10" title="معاينة الأسئلة">
                                 <span>معاينة</span>
                             </button>
+                            ${canPurgeQuiz ? `
                             <button onclick="AdminApp.purgeQuiz('${q.id}')" class="btn btn-danger text-xs px-2.5 py-1.5 font-medium flex items-center gap-1 bg-rose-600/20 hover:bg-rose-600/40 text-rose-300 border-rose-500/30" title="حذف نهائي فوري بلا رجعة">
                                 <span>حذف نهائي</span>
                             </button>
+                            ` : ''}
                         </div>
                     </td>
                 </tr>
@@ -6045,7 +6379,7 @@ window.AdminApp = {
                     <div class="flex items-start justify-between gap-2">
                         <h5 class="text-white font-semibold text-sm leading-snug break-words min-w-0 flex-1">${this.escapeHtml(q.quiz_name)}</h5>
                         <div class="flex items-center gap-1.5 shrink-0">
-                            <span class="text-[11px] font-mono font-bold bg-white/5 text-gray-300 px-2 py-0.5 rounded-full">${q.num_questions} س</span>
+                            <span class="text-[11px] font-mono font-bold bg-white/5 text-gray-300 px-2 py-0.5 rounded-lg">${q.num_questions} س</span>
                         </div>
                     </div>
                     <div class="flex flex-wrap items-center gap-1.5 text-xs text-gray-400">
@@ -6063,7 +6397,7 @@ window.AdminApp = {
                             <span>استعادة</span>
                         </button>
                         <button onclick="AdminApp.takeQuiz('${q.id}')" class="btn btn-secondary text-xs px-2.5 py-1 text-gray-300">معاينة</button>
-                        <button onclick="AdminApp.purgeQuiz('${q.id}')" class="btn btn-danger text-xs px-2.5 py-1 text-rose-300">حذف نهائي</button>
+                        ${canPurgeQuiz ? `<button onclick="AdminApp.purgeQuiz('${q.id}')" class="btn btn-danger text-xs px-2.5 py-1 text-rose-300">حذف نهائي</button>` : ''}
                     </div>
                 </div>
             `;
@@ -6104,9 +6438,10 @@ window.AdminApp = {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ id: quizId, password: this.pass })
         })
-        .then(r => {
-            if (!r.ok) throw new Error(`HTTP ${r.status}: ${r.statusText}`);
-            return r.json();
+        .then(async r => {
+            const payload = await r.json().catch(() => null);
+            if (!r.ok) throw new Error(payload?.message || payload?.data || `HTTP ${r.status}`);
+            return payload;
         })
         .then(res => {
             this.showLoading(false);
@@ -6116,9 +6451,9 @@ window.AdminApp = {
                 // Invalidate cached quizzes so when user switches back they see fresh list
                 this.quizzesData = null;
                 this.loadTrashedQuizzesCount();
-        this.loadAdminPollsCount();
+                this.loadAdminPollsCount();
             } else {
-                this.showToast(res.message || 'فشل استعادة الاختبار', true);
+                this.showToast(res.message || res.data || 'فشل استعادة الاختبار', true);
             }
         })
         .catch(e => {
@@ -6146,9 +6481,10 @@ window.AdminApp = {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ id: quizId, password: this.pass })
         })
-        .then(r => {
-            if (!r.ok) throw new Error(`HTTP ${r.status}: ${r.statusText}`);
-            return r.json();
+        .then(async r => {
+            const payload = await r.json().catch(() => null);
+            if (!r.ok) throw new Error(payload?.message || payload?.data || `HTTP ${r.status}`);
+            return payload;
         })
         .then(res => {
             this.showLoading(false);
@@ -6156,9 +6492,9 @@ window.AdminApp = {
                 this.showToast(`تم حذف الاختبار "${quizName}" نهائياً وبلا رجعة`);
                 this.loadTrashedQuizzes();
                 this.loadTrashedQuizzesCount();
-        this.loadAdminPollsCount();
+                this.loadAdminPollsCount();
             } else {
-                this.showToast(res.message || 'فشل الحذف النهائي', true);
+                this.showToast(res.message || res.data || 'فشل الحذف النهائي', true);
             }
         })
         .catch(e => {
@@ -6174,7 +6510,7 @@ window.AdminApp = {
             return;
         }
 
-        const count = (this.trashedQuizzesData || []).length;
+        const count = (this.trashedQuizzesData || []).filter(q => q && q.id && this.matchesFocusCohort(q)).length;
         if (count === 0) {
             this.showToast('سلة المحذوفات فارغة بالفعل');
             return;
@@ -6190,19 +6526,21 @@ window.AdminApp = {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ password: this.pass })
         })
-        .then(r => {
-            if (!r.ok) throw new Error(`HTTP ${r.status}: ${r.statusText}`);
-            return r.json();
+        .then(async r => {
+            const payload = await r.json().catch(() => null);
+            if (!r.ok) throw new Error(payload?.message || payload?.data || `HTTP ${r.status}`);
+            return payload;
         })
         .then(res => {
             this.showLoading(false);
             if (res.success) {
-                this.showToast(`تم تفريغ سلة المحذوفات بنجاح (حُذف ${res.purged_count || count} اختبار)`);
+                const purgedCount = res.data?.purged_count ?? res.purged_count ?? count;
+                this.showToast(`تم تفريغ سلة المحذوفات بنجاح (حُذف ${purgedCount} اختبار)`);
                 this.loadTrashedQuizzes();
                 this.loadTrashedQuizzesCount();
-        this.loadAdminPollsCount();
+                this.loadAdminPollsCount();
             } else {
-                this.showToast(res.message || 'فشل تفريغ السلة', true);
+                this.showToast(res.message || res.data || 'فشل تفريغ السلة', true);
             }
         })
         .catch(e => {
@@ -6237,7 +6575,8 @@ window.AdminApp = {
 
             if (json && json.success && json.data) {
                 const qData = json.data;
-                this.openPlayer(qData.quiz_name, qData.subject_name || '', qData.questions, qData);
+                const metaLabel = qData.chapter_name ? `${qData.subject_name || ''} — ${qData.chapter_name}` : (qData.subject_name || '');
+                this.openPlayer(qData.quiz_name, metaLabel, qData.questions, qData);
             } else {
                 this.showToast(json?.message || 'تعذر تحميل بيانات الاختبار', true);
             }
@@ -6324,6 +6663,7 @@ window.AdminApp = {
     },
 
     openPlayer(title, metaSub, questions, metaObj = {}) {
+        if (!Array.isArray(questions)) questions = [];
         this.generatedQuestions = questions;
         this.currentActiveQuiz = {
             quiz_name: title,
@@ -6416,7 +6756,7 @@ window.AdminApp = {
             qBlock.dataset.index = index;
             const questionLanguage = this.detectQuestionLanguage(q);
             qBlock.dataset.language = questionLanguage;
-            qBlock.setAttribute('dir', questionLanguage);
+            qBlock.setAttribute('dir', questionLanguage === 'ar' ? 'rtl' : 'ltr');
 
             if (q.type !== 'card' && q.type !== 'info') {
                 const isConverted = (typeof q.question === 'string' && q.question.trim().startsWith('*'));
@@ -6579,12 +6919,14 @@ window.AdminApp = {
 
         const submitBtn = document.getElementById('dp-submit-btn');
         if (submitBtn) submitBtn.style.display = isCardsQuiz ? 'none' : 'block';
+        const modesRowEl = document.querySelector('.dent-player-modes-row');
+        if (modesRowEl) modesRowEl.style.display = isCardsQuiz ? 'none' : 'flex';
         if (isCardsQuiz) {
             const navBarEl = document.getElementById('dp-navigator');
             if (navBarEl) navBarEl.style.display = 'none';
-            const modesRowEl = document.querySelector('.dent-player-modes-row');
-            if (modesRowEl) modesRowEl.style.display = 'none';
         }
+        const revealAllBtn = document.getElementById('dp-reveal-all-btn');
+        if (revealAllBtn) revealAllBtn.innerText = 'إظهار توضيح الإجابات';
 
         if (playerView) playerView.style.display = 'block';
         this.openModal('admin-quiz-player-modal');
@@ -6605,6 +6947,10 @@ window.AdminApp = {
             if (anyHidden) btn.classList.add('active');
             else btn.classList.remove('active');
         });
+        const revealAllBtn = document.getElementById('dp-reveal-all-btn');
+        if (revealAllBtn) {
+            revealAllBtn.innerText = anyHidden ? 'إخفاء توضيح الإجابات' : 'إظهار توضيح الإجابات';
+        }
     },
 
     submitPlayerQuiz() {
@@ -6614,6 +6960,7 @@ window.AdminApp = {
         const breakdown = {};
         const scoredQuestions = (this.generatedQuestions || []).filter(q => q.type !== 'card' && q.type !== 'info');
         const totalQs = scoredQuestions.length > 0 ? scoredQuestions.length : (this.generatedQuestions || []).length;
+        const navBar = document.getElementById('dp-navigator');
 
         qBlocks.forEach((block, index) => {
             const qData = this.generatedQuestions[index];
@@ -6643,6 +6990,26 @@ window.AdminApp = {
                     score++;
                     isCorrect = true;
                     breakdown[assignedCh].correct++;
+                }
+            } else {
+                const optList = block.querySelector('.dent-options-list');
+                if (optList) {
+                    optList.querySelectorAll('.dent-opt-item').forEach(s => {
+                        const radio = s.querySelector('input[type="radio"]');
+                        const candidateIndex = radio ? Number(radio.dataset.optionIndex) : -1;
+                        if (radio) radio.disabled = true;
+                        if (this.isQuestionAnswerCorrect(qData, candidateIndex, radio?.value || '', opts)) {
+                            s.classList.add('correct');
+                        }
+                    });
+                    optList.style.pointerEvents = 'none';
+                }
+                if (navBar) {
+                    const pill = navBar.querySelector(`.dent-nav-pill[data-idx="${index}"]`);
+                    if (pill) {
+                        pill.classList.remove('answered', 'correct');
+                        pill.classList.add('wrong');
+                    }
                 }
             }
 
@@ -7277,26 +7644,6 @@ window.AdminApp = {
         return window._dentHtmlToImagePromise;
     },
 
-    stripOptionPrefix(value) {
-        let text = String(value || '').trim();
-        let prev = '';
-        while (text !== prev) {
-            prev = text;
-            text = text.replace(/^\s*(?:[\([（{]\s*(?:[A-Za-z]|[0-9]{1,2}|[أإآابجدههـوزحطيكلمنسعفصقرشتثخﺬضظغ]|ح[A-Za-z]?)\s*[\)\]）}]:?\s*|\s*(?:[A-Za-z]|[0-9]{1,2}|[أإآابجدههـوزحطيكلمنسعفصقرشتثخﺬضظغ]|ح[A-Za-z]?)\s*[\)\]）.:\-–—]+\s*)+/u, '').trim();
-        }
-        return text;
-    },
-
-    stripQuestionPrefix(value) {
-        let text = String(value || '').trim();
-        let prev = '';
-        while (text !== prev) {
-            prev = text;
-            text = text.replace(/^(?:(?:Q(?:uestion)?|س(?:ؤال)?)\s*\.?\s*\d+\s*(?:[:.)\-–—]\s*|\s+)|\(\d+\)\s*[:.)\-–—\s]*|\d+\s*[:.)\-–—]\s*)/iu, '').trim();
-        }
-        return text;
-    },
-
     estimateQuestionHeight(q, includeExplanations = true, isComfortable = false) {
         // Base container overhead: padding + border + badge
         let h = isComfortable ? 28 : 24;
@@ -7427,44 +7774,6 @@ window.AdminApp = {
         return [questions];
     },
 
-    detectQuestionLanguage(q) {
-        const sample = `${q?.question || ''} ${q?.explanation || ''}`;
-        const arCount = (sample.match(/[\u0600-\u06FF]/g) || []).length;
-        const latCount = (sample.match(/[A-Za-z]/g) || []).length;
-        return arCount > latCount ? 'ar' : 'en';
-    },
-
-    getCorrectOptionIndex(question, options) {
-        if (!Array.isArray(options) || options.length === 0) return -1;
-        if (question?.correctIndex !== null && question?.correctIndex !== undefined && question?.correctIndex !== '') {
-            const explicitIndex = Number(question.correctIndex);
-            if (Number.isInteger(explicitIndex) && explicitIndex >= 0 && explicitIndex < options.length) {
-                return explicitIndex;
-            }
-        }
-        const correct = String(question?.correctAnswer || '').trim();
-        if (!correct) return -1;
-
-        const exactIndex = options.findIndex(opt => String(opt).trim().toLowerCase() === correct.toLowerCase());
-        if (exactIndex !== -1) return exactIndex;
-
-        const cleanCorrect = this.stripOptionPrefix(correct).toLowerCase();
-        const textIndex = options.findIndex(opt => this.stripOptionPrefix(opt).toLowerCase() === cleanCorrect);
-        if (textIndex !== -1) return textIndex;
-
-        const latinMatch = correct.match(/^([A-H])(?:\s*[.)\-:]*)?$/i);
-        if (latinMatch) {
-            const idx = latinMatch[1].toUpperCase().charCodeAt(0) - 65;
-            if (idx < options.length) return idx;
-        }
-        const normalizedArabic = correct.replace(/[إأآ]/g, 'ا').replace(/[.)\-:\s]+$/u, '').trim();
-        const arabicLetters = ['ا', 'ب', 'ج', 'د', 'هـ', 'و', 'ز', 'ح'];
-        const arIdx = arabicLetters.indexOf(normalizedArabic);
-        if (arIdx >= 0 && arIdx < options.length) return arIdx;
-
-        return -1;
-    },
-
     renderQuizCardHtml(q, globalQIdx, includeExplanation) {
         const qType = q.type || 'mcq';
         const rawQuestion = String(q.question || '').trim();
@@ -7487,12 +7796,16 @@ window.AdminApp = {
         const bodyLines = [`<div class="quiz-q-title${rtlClass}">${qText}</div>`];
 
         if (qType === 'mcq' || qType === 'tf') {
-            const opts = Array.isArray(q.options) ? q.options : [];
+            let opts = Array.isArray(q.options) && q.options.length > 0 ? q.options : [];
+            if (qType === 'tf' && opts.length === 0) {
+                opts = ['صحيح', 'خاطئ'];
+            }
             const cIdx = this.getCorrectOptionIndex(q, opts);
+            const rtlLetters = ['أ', 'ب', 'ج', 'د', 'هـ', 'و', 'ز', 'ح'];
             bodyLines.push(`<div class="quiz-options-list${rtlClass}">`);
             opts.forEach((opt, oIdx) => {
                 const isC = (oIdx === cIdx);
-                const optLetter = String.fromCharCode(65 + oIdx);
+                const optLetter = isRtl ? (rtlLetters[oIdx] || String.fromCharCode(65 + oIdx)) : String.fromCharCode(65 + oIdx);
                 const rowCls = isC ? `quiz-opt-row is-correct${rtlClass}` : `quiz-opt-row${rtlClass}`;
                 const cleanOptText = this.escapeHtml(this.stripOptionPrefix(opt));
                 bodyLines.push(`
@@ -7504,9 +7817,10 @@ window.AdminApp = {
             });
             bodyLines.push('</div>');
         } else if (qType === 'card' || qType === 'short' || qType === 'info') {
-            const ans = String(q.answer || '');
+            const ans = String(q.answer || q.content || '');
+            const safeInlineHtml = (raw) => raw.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '').replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
             const ansRend = /<[a-z][\s\S]*>/i.test(ans)
-                ? ans
+                ? safeInlineHtml(ans)
                 : this.escapeHtml(ans).replace(/\\n|\r?\n/g, '<br>');
             const lbl = isRtl ? 'الإجابة النموذجية:' : 'Model Answer:';
             bodyLines.push(`
@@ -7520,7 +7834,8 @@ window.AdminApp = {
         const exp = String(q.explanation || '').trim();
         if (includeExplanation && exp) {
             const expLbl = isRtl ? 'الشرح:' : 'Explanation:';
-            const expRend = /<[a-z][\s\S]*>/i.test(exp) ? exp : this.escapeHtml(exp);
+            const safeInlineHtml = (raw) => raw.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '').replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
+            const expRend = /<[a-z][\s\S]*>/i.test(exp) ? safeInlineHtml(exp) : this.escapeHtml(exp);
             bodyLines.push(`
                 <div class="quiz-explanation-box${rtlClass}">
                     <strong>${expLbl}</strong> ${expRend}
@@ -7654,9 +7969,6 @@ window.AdminApp = {
 <head>
     <meta charset="UTF-8">
     <title>${quizName}</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>${this.getQuizExportCss()}</style>
 </head>
 <body>
@@ -7692,6 +8004,7 @@ window.AdminApp = {
             this.showToast('لا توجد أسئلة متاحة في هذا الاختبار للتصدير', true);
             return;
         }
+        this.currentExportQuizData = quizData;
 
         const questions = quizData.questions;
         const totalQ = questions.length;
@@ -7761,7 +8074,8 @@ window.AdminApp = {
                 </div>
                 <div id="admin-export-hint-text" style="font-size: 0.74rem; color: #94a3b8; text-align: center; margin: 4px 0 14px 0;">${totalPages === 1 ? 'اختر ملف PDF للإرسال أو نسخ كصورة للصق الفوري في واتساب وتيليجرام' : 'تصدير الاختبار ككتيب أكاديمي منظم بصيغة PDF'}</div>
 
-                <div style="display: flex; justify-content: flex-end; margin-top: 10px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 10px;">
+                    <button type="button" id="admin-export-print-btn" style="padding: 7px 14px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); color: #e2e8f0; border-radius: 8px; cursor: pointer; font-family: inherit; font-size: 0.82rem; font-weight: 500; transition: all 0.2s;">طباعة مباشرة</button>
                     <button type="button" onclick="AdminApp.closeQuizExportModal()" style="padding: 7px 16px; background: #27272a; border: 1px solid rgba(255,255,255,0.1); color: #a1a1aa; border-radius: 8px; cursor: pointer; font-family: inherit; font-size: 0.82rem; font-weight: 500; transition: all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.12)'; this.style.color='#fff';" onmouseout="this.style.background='rgba(255,255,255,0.08)'; this.style.color='#a1a1aa';">إلغاء</button>
                 </div>
             </div>
@@ -7845,6 +8159,14 @@ window.AdminApp = {
             const incExp = !!document.getElementById('admin-export-inc-exp')?.checked;
             this.executeSaveQuizAsImage(quizData, incExp, document.getElementById('admin-export-img-btn'));
         });
+
+        const printBtn = document.getElementById('admin-export-print-btn');
+        if (printBtn) {
+            printBtn.addEventListener('click', () => {
+                const incExp = !!document.getElementById('admin-export-inc-exp')?.checked;
+                this.executePrintQuiz(quizData, incExp);
+            });
+        }
     },
 
     closeQuizExportModal() {
@@ -8087,8 +8409,8 @@ window.AdminApp = {
 
         const blobUrl = URL.createObjectURL(blob);
 
+        let openedSuccessfully = false;
         if (fileType === 'pdf') {
-            let openedSuccessfully = false;
             if (targetTab && !targetTab.closed) {
                 try {
                     targetTab.location.href = blobUrl;
@@ -8151,13 +8473,13 @@ window.AdminApp = {
         }
 
         // 3. Show sleek toast prompting to send, copy, or view (matching schedule export)
-        this.showQuizExportToast(file, blob, fileName, fileType, blobUrl, copiedToClipboard);
+        this.showQuizExportToast(file, blob, fileName, fileType, blobUrl, copiedToClipboard, openedSuccessfully);
 
         // Keep blobUrl valid for at least 30 minutes so user can read/print/download from the new tab
         setTimeout(() => URL.revokeObjectURL(blobUrl), 30 * 60 * 1000);
     },
 
-    showQuizExportToast(file, blob, fileName, fileType, blobUrl, copiedToClipboard = false) {
+    showQuizExportToast(file, blob, fileName, fileType, blobUrl, copiedToClipboard = false, openedSuccessfully = true) {
         let old = document.getElementById('dent-admin-quiz-toast');
         if (old) old.remove();
 
@@ -8175,7 +8497,7 @@ window.AdminApp = {
                 subText = '';
             }
         } else {
-            mainTitle = 'تم فتح ملف PDF في صفحة جديدة';
+            mainTitle = openedSuccessfully ? 'تم فتح ملف PDF في صفحة جديدة' : 'تم تنزيل ملف PDF';
             subText = '';
         }
 
@@ -8322,14 +8644,18 @@ window.AdminApp = {
 
     scanDriveCatalog(force = true) {
         this.showLoading(true);
-        const action = force ? 'scan_cache_catalog&force=1' : 'scan_cache_catalog';
-        fetch(this.aiExamUrl(action), {
+        const url = this.aiExamUrl('scan_cache_catalog') + (force ? '&force=1' : '');
+        fetch(url, {
             headers: { 'X-Admin-Pass': this.pass || '' }
         })
-        .then(r => r.json())
+        .then(async r => {
+            const json = await r.json().catch(() => null);
+            if (!r.ok && !json) throw new Error(`HTTP ${r.status}`);
+            return json;
+        })
         .then(res => {
             this.showLoading(false);
-            if (res.success && res.data) {
+            if (res && res.success && res.data) {
                 this.showToast('تم تحديث وفهرسة ملفات قوقل درايف بنجاح');
                 if (res.data.stats) {
                     this.cacheStatsData = res.data.stats;
@@ -8338,13 +8664,13 @@ window.AdminApp = {
                     this.loadCacheStats();
                 }
             } else {
-                this.showToast(res.message || 'فشل فحص الفهرس', true);
+                this.showToast(res?.message || res?.data?.message || 'فشل فحص الفهرس', true);
             }
         })
         .catch(err => {
             this.showLoading(false);
             console.error('Error scanning catalog:', err);
-            this.showToast('خطأ في الاتصال أثناء فحص الفهرس', true);
+            this.showToast('خطأ في الاتصال أثناء فحص الفهرس: ' + (err.message || ''), true);
         });
     },
 
@@ -8364,6 +8690,7 @@ window.AdminApp = {
                     : 'الكاش منظم مسبقاً؛ تم تحديث بيانات التصنيف.');
                 this.showToast(errors > 0 ? `${message} (${errors} ملاحظة)` : message, errors > 0);
                 if (res.data.stats) {
+                    this.cacheStatsData = res.data.stats;
                     this.renderCacheTab(res.data.stats);
                 } else {
                     this.loadCacheStats();
@@ -8389,7 +8716,10 @@ window.AdminApp = {
         this.showLoading(true);
         fetch(this.aiExamUrl('prewarm_single_file'), {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Admin-Pass': this.pass || ''
+            },
             body: JSON.stringify({
                 password: this.pass,
                 file_id: fileId,
@@ -8407,12 +8737,13 @@ window.AdminApp = {
             if (res.success) {
                 this.showToast(`تم استخراج وتخزين (${fileName}) بنجاح`);
                 if (res.data && res.data.stats) {
+                    this.cacheStatsData = res.data.stats;
                     this.renderCacheTab(res.data.stats);
                 } else {
                     this.loadCacheStats();
                 }
             } else {
-                this.showToast(res.message || 'فشل استخراج الملف', true);
+                this.showToast(res.message || res.data?.message || 'فشل استخراج الملف', true);
             }
         })
         .catch(err => {
@@ -8420,6 +8751,20 @@ window.AdminApp = {
             console.error('Error prewarming single file:', err);
             this.showToast('خطأ في الاتصال أثناء استخراج الملف', true);
         });
+    },
+
+    prewarmUncachedByIndex(idx) {
+        const u = (this._renderedUncachedFiles || [])[idx];
+        if (!u || !u.file_id) return;
+        this.prewarmSingleFile(
+            u.file_id,
+            u.file_name || u.file_id,
+            u.subject_name || 'مادة دراسية',
+            u.subject_id || '',
+            u.specialty || '',
+            u.year || '',
+            u.semester || ''
+        );
     },
 
     matchesFocusTrack(item) {
@@ -8552,7 +8897,7 @@ window.AdminApp = {
         if (sizeEl) sizeEl.innerText = `${isFocused ? sizeFormatted : (data.text_cache_size_formatted || '0 KB')} نصوص مستخرجة`;
         if (uncachedCountEl) uncachedCountEl.innerText = uncachedFiles.length;
         if (subsWithFilesEl) {
-            subsWithFilesEl.innerText = isFocused ? `${distinctSubjects.size} مادة` : `${summary.subjects_with_files || distinctSubjects.size || 8} مادة`;
+            subsWithFilesEl.innerText = isFocused ? `${distinctSubjects.size} مادة` : `${summary.subjects_with_files || distinctSubjects.size || 0} مادة`;
         }
 
         if (cachedTableCount) cachedTableCount.innerText = cachedFiles.length;
@@ -8642,11 +8987,11 @@ window.AdminApp = {
         }
 
         cachedTbody.innerHTML = cachedFiles.map(f => {
-            const sName = f.subject_name || 'مادة دراسية';
-            const fName = f.file_name || f.file_id;
-            const fId = f.file_id;
-            const fSize = f.size_formatted || '';
-            const relPath = f.rel_path || '';
+            const sName = this.escapeHtml(f.subject_name || 'مادة دراسية');
+            const fName = this.escapeHtml(f.file_name || f.file_id);
+            const fId = this.escapeHtml(f.file_id || '');
+            const fSize = this.escapeHtml(f.size_formatted || '');
+            const relPath = this.escapeHtml(f.rel_path || '');
             const trackBadge = this.getTrackBadge(f.specialty, f.year, f.semester);
             return `
                 <tr class="hover:bg-white/[0.02] transition">
@@ -8679,20 +9024,17 @@ window.AdminApp = {
     renderUncachedFilesList(uncachedFiles, isFocused) {
         const uncachedTbody = document.getElementById('uncached-files-list');
         if (!uncachedTbody) return;
+        this._renderedUncachedFiles = Array.isArray(uncachedFiles) ? uncachedFiles : [];
 
-        if (uncachedFiles.length === 0) {
+        if (this._renderedUncachedFiles.length === 0) {
             uncachedTbody.innerHTML = `<tr><td colspan="4" class="p-8 text-center text-gray-500">${isFocused ? 'جميع ملفات هذا المسار مخزنة وجاهزة في الكاش.' : 'جميع ملفات قوقل درايف مخزنة وجاهزة في الكاش.'}</td></tr>`;
             return;
         }
 
-        uncachedTbody.innerHTML = uncachedFiles.map(u => {
-            const sName = u.subject_name || 'مادة دراسية';
-            const fName = u.file_name || u.file_id;
-            const fId = u.file_id;
-            const sId = u.subject_id || '';
-            const uSpec = u.specialty || '';
-            const uYear = u.year || '';
-            const uSem = u.semester || '';
+        uncachedTbody.innerHTML = this._renderedUncachedFiles.map((u, idx) => {
+            const sName = this.escapeHtml(u.subject_name || 'مادة دراسية');
+            const fName = this.escapeHtml(u.file_name || u.file_id);
+            const fId = this.escapeHtml(u.file_id || '');
             const trackBadge = this.getTrackBadge(u.specialty, u.year, u.semester);
             return `
                 <tr class="hover:bg-white/[0.02] transition">
@@ -8710,7 +9052,7 @@ window.AdminApp = {
                         <span class="bg-white/[0.05] text-neutral-300 border border-white/10 text-[11px] px-2 py-0.5 rounded font-mono">بانتظار الاستخراج</span>
                     </td>
                     <td class="p-2.5 text-center whitespace-nowrap">
-                        <button onclick="AdminApp.prewarmSingleFile('${fId}', '${fName.replace(/'/g, "\\'")}', '${sName.replace(/'/g, "\\'")}', '${sId}', '${uSpec}', '${uYear}', '${uSem}')" class="btn btn-secondary text-xs py-1 px-3">
+                        <button onclick="AdminApp.prewarmUncachedByIndex(${idx})" class="btn btn-secondary text-xs py-1 px-3">
                             تجهيز الآن
                         </button>
                     </td>
@@ -8732,26 +9074,38 @@ window.AdminApp = {
         this.showLoading(true);
         fetch(this.aiExamUrl('save_cache_settings'), {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Admin-Pass': this.pass || ''
+            },
             body: JSON.stringify(payload)
         })
-        .then(r => r.json())
+        .then(async r => {
+            const json = await r.json().catch(() => null);
+            if (!r.ok && !json) throw new Error(`HTTP ${r.status}`);
+            return json;
+        })
         .then(res => {
             this.showLoading(false);
-            if (res.success) {
-                this.showToast(res.message || 'تم حفظ إعدادات الكاش بنجاح!');
+            const msg = res?.data?.message || res?.message;
+            if (res && res.success) {
+                this.showToast(msg || 'تم حفظ إعدادات الكاش بنجاح!');
                 this.loadCacheStats();
             } else {
-                this.showToast(res.message || 'فشل حفظ الإعدادات', true);
+                this.showToast(msg || 'فشل حفظ الإعدادات', true);
             }
         })
         .catch(err => {
             this.showLoading(false);
-            this.showToast('خطأ بالاتصال أثناء حفظ الإعدادات', true);
+            this.showToast('خطأ بالاتصال أثناء حفظ الإعدادات: ' + (err.message || ''), true);
         });
     },
 
     async prewarmPendingFilesOnly() {
+        if (this._prewarmRunning) {
+            this.showToast('عملية تجهيز جارية بالفعل، يرجى الانتظار حتى انتهائها', true);
+            return;
+        }
         let uncached = (this.lastCacheData && this.lastCacheData.uncached_files) ? this.lastCacheData.uncached_files : [];
         if (this.focusMode && this.focusMode.enabled) {
             uncached = uncached.filter(u => this.matchesFocusTrack(u));
@@ -8762,16 +9116,18 @@ window.AdminApp = {
         }
 
         const btn = document.getElementById('btn-prewarm-pending');
+        const alertBtn = document.getElementById('btn-prewarm-pending-alert');
+        const allBtn = document.getElementById('btn-prewarm-now');
         const pBox = document.getElementById('prewarm-progress-box');
         const pBar = document.getElementById('prewarm-bar');
         const pPct = document.getElementById('prewarm-pct');
         const pMsg = document.getElementById('prewarm-status-msg');
         const consoleEl = document.getElementById('prewarm-log-console');
 
-        if (btn) {
-            btn.disabled = true;
-            btn.innerHTML = 'جاري التجهيز...';
-        }
+        this._prewarmRunning = true;
+        if (btn) { btn.disabled = true; btn.innerHTML = 'جاري التجهيز...'; }
+        if (alertBtn) { alertBtn.disabled = true; alertBtn.innerHTML = 'جاري التجهيز...'; }
+        if (allBtn) allBtn.disabled = true;
 
         if (pBox) pBox.classList.remove('hidden');
         if (pBar) pBar.style.width = '2%';
@@ -8785,83 +9141,98 @@ window.AdminApp = {
         let successCount = 0;
         let failCount = 0;
 
-        for (let i = 0; i < uncached.length; i++) {
-            const u = uncached[i];
-            const num = i + 1;
-            const pct = Math.round((num / uncached.length) * 100);
+        try {
+            for (let i = 0; i < uncached.length; i++) {
+                const u = uncached[i];
+                const num = i + 1;
+                const pct = Math.round((num / uncached.length) * 100);
+                const safeFName = this.escapeHtml(u.file_name || u.file_id);
+                const safeSName = this.escapeHtml(u.subject_name || '');
 
-            if (pBar) pBar.style.width = pct + '%';
-            if (pPct) pPct.innerText = pct + '%';
-            if (pMsg) pMsg.innerText = `(${num}/${uncached.length}) جاري استخراج: ${u.file_name || u.file_id}...`;
+                if (pBar) pBar.style.width = pct + '%';
+                if (pPct) pPct.innerText = pct + '%';
+                if (pMsg) pMsg.innerText = `(${num}/${uncached.length}) جاري استخراج: ${u.file_name || u.file_id}...`;
 
-            try {
-                const res = await fetch(this.aiExamUrl('prewarm_single_file'), {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    signal: (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) ? AbortSignal.timeout(25000) : undefined,
-                    body: JSON.stringify({
-                        password: this.pass,
-                        file_id: u.file_id,
-                        file_name: u.file_name || 'ملف مقرر',
-                        subject_name: u.subject_name || 'مادة دراسية',
-                        subject_id: u.subject_id || null,
-                        specialty: u.specialty || '',
-                        year: u.year || null,
-                        semester: u.semester || null
-                    })
-                });
+                try {
+                    const res = await fetch(this.aiExamUrl('prewarm_single_file'), {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-Admin-Pass': this.pass || ''
+                        },
+                        signal: (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) ? AbortSignal.timeout(45000) : undefined,
+                        body: JSON.stringify({
+                            password: this.pass,
+                            file_id: u.file_id,
+                            file_name: u.file_name || 'ملف مقرر',
+                            subject_name: u.subject_name || 'مادة دراسية',
+                            subject_id: u.subject_id || null,
+                            specialty: u.specialty || '',
+                            year: u.year || null,
+                            semester: u.semester || null
+                        })
+                    });
 
-                const data = await res.json();
-                if (data.success) {
-                    successCount++;
-                    if (consoleEl) {
-                        consoleEl.innerHTML += `<div class="text-emerald-400 font-medium">[${new Date().toLocaleTimeString()}]  (${num}/${uncached.length}) ${u.subject_name}: ${u.file_name}</div>`;
-                        consoleEl.scrollTop = consoleEl.scrollHeight;
+                    const data = await res.json();
+                    if (data.success) {
+                        successCount++;
+                        if (consoleEl) {
+                            consoleEl.innerHTML += `<div class="text-emerald-400 font-medium">[${new Date().toLocaleTimeString()}] (${num}/${uncached.length}) ${safeSName}: ${safeFName}</div>`;
+                            consoleEl.scrollTop = consoleEl.scrollHeight;
+                        }
+                        if (data.data && data.data.stats) {
+                            this.cacheStatsData = data.data.stats;
+                            this.renderCacheTab(data.data.stats);
+                        }
+                    } else {
+                        failCount++;
+                        const errMsg = this.escapeHtml(data.message || data.data?.message || 'خطأ');
+                        if (consoleEl) {
+                            consoleEl.innerHTML += `<div class="text-red-400">[${new Date().toLocaleTimeString()}] (${num}/${uncached.length}) ${safeFName}: ${errMsg}</div>`;
+                            consoleEl.scrollTop = consoleEl.scrollHeight;
+                        }
                     }
-                    if (data.data && data.data.stats) {
-                        this.renderCacheTab(data.data.stats);
-                    }
-                } else {
+                } catch (err) {
                     failCount++;
                     if (consoleEl) {
-                        consoleEl.innerHTML += `<div class="text-red-400">[${new Date().toLocaleTimeString()}]  (${num}/${uncached.length}) ${u.file_name}: ${data.message || 'خطأ'}</div>`;
+                        consoleEl.innerHTML += `<div class="text-red-400">[${new Date().toLocaleTimeString()}] (${num}/${uncached.length}) ${safeFName}: تعذر المعالجة (${this.escapeHtml(err.message)})</div>`;
                         consoleEl.scrollTop = consoleEl.scrollHeight;
                     }
                 }
-            } catch (err) {
-                failCount++;
-                if (consoleEl) {
-                    consoleEl.innerHTML += `<div class="text-red-400">[${new Date().toLocaleTimeString()}]  (${num}/${uncached.length}) ${u.file_name}: تعذر المعالجة (${err.message})</div>`;
-                    consoleEl.scrollTop = consoleEl.scrollHeight;
-                }
             }
+
+            if (pBar) pBar.style.width = '100%';
+            if (pPct) pPct.innerText = '100%';
+            if (pMsg) pMsg.innerText = `اكتمل تجهيز الملفات المعلقة: تم تخزين ${successCount} ملف (${failCount} تعذر).`;
+
+            this.showToast(`اكتملت المعالجة: تم تخزين ${successCount} ملف` + (failCount > 0 ? ` (${failCount} فشل)` : ''), failCount > 0 && successCount === 0);
+            this.loadCacheStats();
+        } finally {
+            this._prewarmRunning = false;
+            if (btn) { btn.disabled = false; btn.innerHTML = 'بدء تجهيز المعلقة الآن'; }
+            if (alertBtn) { alertBtn.disabled = false; alertBtn.innerHTML = 'تجهيز المعلقة الآن'; }
+            if (allBtn) allBtn.disabled = false;
         }
-
-        if (pBar) pBar.style.width = '100%';
-        if (pPct) pPct.innerText = '100%';
-        if (pMsg) pMsg.innerText = `اكتمل تجهيز الملفات المعلقة: تم تخزين ${successCount} ملف بنجاح.`;
-
-        if (btn) {
-            btn.disabled = false;
-            btn.innerHTML = 'تجهيز الملفات المعلقة';
-        }
-
-        this.showToast(`اكتملت المعالجة: تم تخزين ${successCount} ملف`);
-        this.loadCacheStats();
     },
 
     async runPrewarmCache() {
+        if (this._prewarmRunning) {
+            this.showToast('عملية تجهيز جارية بالفعل، يرجى الانتظار حتى انتهائها', true);
+            return;
+        }
         const btn = document.getElementById('btn-prewarm-now');
+        const pendingBtn = document.getElementById('btn-prewarm-pending');
+        const alertBtn = document.getElementById('btn-prewarm-pending-alert');
         const pBox = document.getElementById('prewarm-progress-box');
         const pBar = document.getElementById('prewarm-bar');
         const pPct = document.getElementById('prewarm-pct');
         const pMsg = document.getElementById('prewarm-status-msg');
         const consoleEl = document.getElementById('prewarm-log-console');
 
-        if (btn) {
-            btn.disabled = true;
-            btn.innerHTML = 'جاري التجهيز...';
-        }
+        this._prewarmRunning = true;
+        if (btn) { btn.disabled = true; btn.innerHTML = 'جاري التجهيز...'; }
+        if (pendingBtn) pendingBtn.disabled = true;
+        if (alertBtn) alertBtn.disabled = true;
 
         if (pBox) pBox.classList.remove('hidden');
         if (pBar) pBar.style.width = '2%';
@@ -8891,7 +9262,6 @@ window.AdminApp = {
 
             if (total === 0) {
                 if (pMsg) pMsg.innerText = (this.focusMode && this.focusMode.enabled) ? 'لا توجد مواد مرتبطة بقوقل درايف لهذا المسار المحدد.' : 'لا توجد مواد مرتبطة بمجلدات قوقل درايف.';
-                if (btn) { btn.disabled = false; btn.innerHTML = 'بدء التجهيز الشامل الآن'; }
                 return;
             }
 
@@ -8909,6 +9279,7 @@ window.AdminApp = {
                 const sub = subjects[i];
                 const sNum = i + 1;
                 const pct = Math.round((sNum / total) * 100);
+                const safeSubName = this.escapeHtml(sub.name || '');
 
                 if (pBar) pBar.style.width = pct + '%';
                 if (pPct) pPct.innerText = pct + '%';
@@ -8924,8 +9295,11 @@ window.AdminApp = {
                     try {
                         const itemRes = await fetch(this.aiExamUrl('prewarm_subject'), {
                             method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            signal: (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) ? AbortSignal.timeout(20000) : undefined,
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'X-Admin-Pass': this.pass || ''
+                            },
+                            signal: (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) ? AbortSignal.timeout(45000) : undefined,
                             body: JSON.stringify({
                                 password: this.pass,
                                 subject_id: sub.id,
@@ -8949,8 +9323,16 @@ window.AdminApp = {
                             offset = (d.next_offset !== undefined) ? d.next_offset : (offset + 1);
 
                             if (d.log && d.log.length > 0 && consoleEl) {
-                                consoleEl.innerHTML += d.log.map(l => `<div class="text-emerald-400 font-medium">[${new Date().toLocaleTimeString()}] تم تخزين: ${sub.name} - ${l}</div>`).join('');
+                                const isNoFolder = (subTotalFiles === 0 && d.log.some(l => l.includes('لا يوجد مجلد')));
+                                consoleEl.innerHTML += d.log.map(l => `<div class="${isNoFolder ? 'text-amber-400' : 'text-emerald-400 font-medium'}">[${new Date().toLocaleTimeString()}] ${safeSubName} - ${this.escapeHtml(l)}</div>`).join('');
                                 consoleEl.scrollTop = consoleEl.scrollHeight;
+                            }
+                            if (d.errors && d.errors.length > 0) {
+                                errorsCount += d.errors.length;
+                                if (consoleEl) {
+                                    consoleEl.innerHTML += d.errors.map(errTxt => `<div class="text-rose-400">[${new Date().toLocaleTimeString()}] ${safeSubName} - ${this.escapeHtml(errTxt)}</div>`).join('');
+                                    consoleEl.scrollTop = consoleEl.scrollHeight;
+                                }
                             }
 
                             if (!hasMore) {
@@ -8958,7 +9340,7 @@ window.AdminApp = {
                                 newlyCachedCount += subNewlyCached;
                                 alreadyCachedCount += subAlreadyCached;
                                 if (consoleEl && subTotalFiles > 0) {
-                                    consoleEl.innerHTML += `<div class="text-gray-300">[${new Date().toLocaleTimeString()}] اكتملت: ${sub.name} (${subTotalFiles} ملف)</div>`;
+                                    consoleEl.innerHTML += `<div class="text-gray-300">[${new Date().toLocaleTimeString()}] اكتملت: ${safeSubName} (${subTotalFiles} ملف)</div>`;
                                     consoleEl.scrollTop = consoleEl.scrollHeight;
                                 }
                             }
@@ -8966,7 +9348,7 @@ window.AdminApp = {
                             hasMore = false;
                             errorsCount++;
                             if (consoleEl) {
-                                consoleEl.innerHTML += `<div class="text-red-400">[${new Date().toLocaleTimeString()}] تنبيه (${sNum}/${total}) ${sub.name}: ${itemData.message || 'خطأ'}</div>`;
+                                consoleEl.innerHTML += `<div class="text-red-400">[${new Date().toLocaleTimeString()}] تنبيه (${sNum}/${total}) ${safeSubName}: ${this.escapeHtml(itemData.message || 'خطأ')}</div>`;
                                 consoleEl.scrollTop = consoleEl.scrollHeight;
                             }
                         }
@@ -8974,7 +9356,7 @@ window.AdminApp = {
                         hasMore = false;
                         errorsCount++;
                         if (consoleEl) {
-                            consoleEl.innerHTML += `<div class="text-red-400">[${new Date().toLocaleTimeString()}] تنبيه (${sNum}/${total}) ${sub.name}: تعذر الاتصال بالملفات</div>`;
+                            consoleEl.innerHTML += `<div class="text-red-400">[${new Date().toLocaleTimeString()}] تنبيه (${sNum}/${total}) ${safeSubName}: تعذر الاتصال بالملفات</div>`;
                             consoleEl.scrollTop = consoleEl.scrollHeight;
                         }
                     }
@@ -8987,11 +9369,11 @@ window.AdminApp = {
             if (pMsg) pMsg.innerText = `اكتمل التجهيز: تم فحص ${totalFilesScanned} ملف، وتخزين ${newlyCachedCount} ملفات جديدة بنجاح.`;
 
             if (consoleEl) {
-                consoleEl.innerHTML += `<div class="text-emerald-400 font-medium border-t border-white/10 pt-2 mt-2">اكتملت العملية بنجاح. إجمالي المواد: ${total} | ملفات مخزنة جديدة: ${newlyCachedCount} | كانت مخزنة مسبقاً: ${alreadyCachedCount}</div>`;
+                consoleEl.innerHTML += `<div class="text-emerald-400 font-medium border-t border-white/10 pt-2 mt-2">اكتملت العملية. إجمالي المواد: ${total} | مخزنة جديدة: ${newlyCachedCount} | مخزنة مسبقاً: ${alreadyCachedCount}${errorsCount > 0 ? ` | أخطاء: ${errorsCount}` : ''}</div>`;
                 consoleEl.scrollTop = consoleEl.scrollHeight;
             }
 
-            this.showToast('اكتمل التجهيز المسبق لجميع المواد بنجاح');
+            this.showToast(errorsCount > 0 ? `اكتمل التجهيز مع ${errorsCount} تنبيه/خطأ` : 'اكتمل التجهيز المسبق لجميع المواد بنجاح', errorsCount > 0 && newlyCachedCount === 0);
             this.loadCacheStats();
 
         } catch (err) {
@@ -8999,13 +9381,13 @@ window.AdminApp = {
             if (pMsg) pMsg.innerText = 'حدث خطأ أثناء التجهيز المسبق.';
             this.showToast('حدث خطأ أثناء عملية التجهيز: ' + err.message, true);
             if (consoleEl) {
-                consoleEl.innerHTML += `<div class="text-rose-400 font-medium">[${new Date().toLocaleTimeString()}] خطأ: ${err.message}</div>`;
+                consoleEl.innerHTML += `<div class="text-rose-400 font-medium">[${new Date().toLocaleTimeString()}] خطأ: ${this.escapeHtml(err.message)}</div>`;
             }
         } finally {
-            if (btn) {
-                btn.disabled = false;
-                btn.innerHTML = 'بدء التجهيز الشامل الآن';
-            }
+            this._prewarmRunning = false;
+            if (btn) { btn.disabled = false; btn.innerHTML = 'بدء التجهيز الشامل الآن'; }
+            if (pendingBtn) pendingBtn.disabled = false;
+            if (alertBtn) alertBtn.disabled = false;
         }
     },
 
@@ -9019,33 +9401,45 @@ window.AdminApp = {
         this.showLoading(true);
         fetch(this.aiExamUrl('clear_cache'), {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Admin-Pass': this.pass || ''
+            },
             body: JSON.stringify({ password: this.pass, file_id: fileId || '' })
         })
-        .then(r => r.json())
+        .then(async r => {
+            const json = await r.json().catch(() => null);
+            if (!r.ok && !json) throw new Error(`HTTP ${r.status}`);
+            return json;
+        })
         .then(res => {
             this.showLoading(false);
-            if (res.success) {
-                this.showToast(res.message || 'تم تحديث الكاش بنجاح');
+            const msg = res?.data?.message || res?.message;
+            if (res && res.success) {
+                this.showToast(msg || 'تم تحديث الكاش بنجاح');
                 if (res.data && res.data.cache_stats) {
+                    this.cacheStatsData = res.data.cache_stats;
                     this.renderCacheTab(res.data.cache_stats);
                 } else {
                     this.loadCacheStats();
                 }
             } else {
-                this.showToast(res.message || 'فشل تفريغ الكاش', true);
+                this.showToast(msg || 'فشل تفريغ الكاش', true);
             }
         })
         .catch(err => {
             this.showLoading(false);
-            this.showToast('خطأ بالاتصال أثناء تفريغ الكاش', true);
+            this.showToast('خطأ بالاتصال أثناء تفريغ الكاش: ' + (err.message || ''), true);
         });
     },
 
     prefetchAnalytics() {
-        if (this.analyticsData) return;
-        fetch(`${API_BASE}/analytics_api.php?action=range&days=14&_t=${Date.now()}`)
-        .then(r => r.json())
+        if (this.analyticsData || !this.pass) return;
+        fetch(`${API_BASE}/analytics_api.php?action=range&days=14&_t=${Date.now()}`, {
+            cache: 'no-store',
+            headers: { 'X-Admin-Pass': this.pass }
+        })
+        .then(r => r.ok ? r.json() : null)
         .then(res => {
             if (res && res.ok && Array.isArray(res.data)) {
                 this.analyticsData = res;
@@ -9053,10 +9447,18 @@ window.AdminApp = {
         }).catch(() => {});
     },
 
-    loadAnalytics(days) {
+    loadAnalytics(days = null, manualRefresh = false) {
         const rangeSelect = document.getElementById('analytics-range');
         const numDays = days || (rangeSelect ? rangeSelect.value : 14);
         const tbody = document.getElementById('analytics-table-body');
+        const scopeLabel = document.getElementById('analytics-scope-label');
+
+        const isFocused = !!(this.focusMode && this.focusMode.enabled && this.focusMode.specialty);
+        if (scopeLabel) {
+            scopeLabel.innerText = isFocused
+                ? `تصفية المسار: ${this.getTrackLabel(this.focusMode.specialty, this.focusMode.year, this.focusMode.semester)} (بيانات الموقع)`
+                : 'نطاق عالمي (كل المسارات)';
+        }
 
         const renderData = (res) => {
             if (!res || !res.ok || !Array.isArray(res.data)) {
@@ -9082,16 +9484,16 @@ window.AdminApp = {
 
             let html = '';
             res.data.forEach(row => {
-                const dayAr = row.day_ar || row.day || '';
+                const dayAr = this.escapeHtml(row.day_ar || row.day || '');
                 const students = row.verified_students ?? 0;
-                const avgTime = row.average_time_formatted || '--';
+                const avgTime = this.escapeHtml(row.average_time_formatted || '--');
                 const isCloud = row.source === 'cloudflare';
                 const sourceBadge = isCloud 
                     ? `<span class="absolute end-full me-2 top-1/2 -translate-y-1/2 text-[10px] px-1.5 py-0.5 rounded bg-white/[0.04] text-gray-400 font-sans border border-white/5 whitespace-nowrap pointer-events-none" title="سجلات سحابية (Cloudflare RUM)">Cloudflare</span>` 
                     : '';
                 
                 html += `<tr class="hover:bg-white/[0.02] transition">
-                    <td class="p-3 text-gray-300 font-mono">${row.date}</td>
+                    <td class="p-3 text-gray-300 font-mono">${this.escapeHtml(row.date || '')}</td>
                     <td class="p-3 text-gray-400 font-sans">${dayAr}</td>
                     <td class="p-3 text-center">
                         <div class="inline-flex items-center justify-center relative">
@@ -9105,24 +9507,59 @@ window.AdminApp = {
             tbody.innerHTML = html;
         };
 
-        if (String(numDays) === '14' && this.analyticsData) {
+        if (!isFocused && !manualRefresh && String(numDays) === '14' && this.analyticsData) {
             renderData(this.analyticsData);
         } else if (tbody) {
             tbody.innerHTML = '<tr><td colspan="4" class="p-6 text-center text-gray-500">جاري تحميل بيانات التحليلات...</td></tr>';
         }
 
-        fetch(`${API_BASE}/analytics_api.php?action=range&days=${numDays}&_t=${Date.now()}`)
-        .then(r => r.json())
+        if (this._analyticsAbortController) {
+            try { this._analyticsAbortController.abort(); } catch (e) {}
+        }
+        this._analyticsAbortController = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+        this._analyticsReqSeq = (this._analyticsReqSeq || 0) + 1;
+        const reqSeq = this._analyticsReqSeq;
+
+        let url = `${API_BASE}/analytics_api.php?action=range&days=${encodeURIComponent(numDays)}&_t=${Date.now()}`;
+        if (isFocused) {
+            const trackYear = this.focusMode.specialty === 'pre-med' ? 1 : (this.focusMode.year || '');
+            url += `&specialty=${encodeURIComponent(this.focusMode.specialty)}&year=${encodeURIComponent(trackYear)}`;
+        }
+
+        if (manualRefresh) this.showLoading(true);
+        fetch(url, {
+            cache: 'no-store',
+            headers: { 'X-Admin-Pass': this.pass || '' },
+            signal: this._analyticsAbortController ? this._analyticsAbortController.signal : undefined
+        })
+        .then(async r => {
+            const json = await r.json().catch(() => null);
+            if (!r.ok) {
+                throw new Error(json?.error || json?.message || `HTTP ${r.status}`);
+            }
+            return json;
+        })
         .then(res => {
-            if (String(numDays) === '14') {
+            if (reqSeq !== this._analyticsReqSeq) return;
+            if (manualRefresh) this.showLoading(false);
+            if (!isFocused && String(numDays) === '14' && res && res.ok && Array.isArray(res.data)) {
                 this.analyticsData = res;
             }
             renderData(res);
+            if (manualRefresh) {
+                this.showToast('تم تحديث بيانات التحليلات بنجاح');
+            }
         })
         .catch(err => {
+            if (err && err.name === 'AbortError') return;
+            if (reqSeq !== this._analyticsReqSeq) return;
+            if (manualRefresh) this.showLoading(false);
             console.error('Error fetching analytics:', err);
             if (tbody) {
-                tbody.innerHTML = '<tr><td colspan="4" class="p-6 text-center text-rose-400">تعذر تحميل بيانات التحليلات من الخادم</td></tr>';
+                tbody.innerHTML = `<tr><td colspan="4" class="p-6 text-center text-rose-400">تعذر تحميل بيانات التحليلات (${this.escapeHtml(err.message || '')})</td></tr>`;
+            }
+            if (manualRefresh) {
+                this.showToast('تعذر تحديث بيانات التحليلات: ' + (err.message || ''), true);
             }
         });
     }
