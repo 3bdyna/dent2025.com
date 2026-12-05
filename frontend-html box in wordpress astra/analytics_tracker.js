@@ -181,7 +181,6 @@
     }
     if (window.addEventListener) {
         window.addEventListener('pagehide', pageHide);
-        window.addEventListener('beforeunload', pageHide);
     }
 
     // Auto page_view on first paint

@@ -61,3 +61,23 @@ if (is_dir($dfolder_cache_dir)) {
     }
 }
 
+// Clear Nginx FastCGI page cache if configured and writable
+$nginx_cache_dir = '/var/cache/nginx/dent2025';
+if (is_dir($nginx_cache_dir)) {
+    $purged_nginx = 0;
+    try {
+        $it = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($nginx_cache_dir, FilesystemIterator::SKIP_DOTS),
+            RecursiveIteratorIterator::CHILD_FIRST
+        );
+        foreach ($it as $entry) {
+            if ($entry->isFile()) {
+                if (@unlink($entry->getPathname())) $purged_nginx++;
+            }
+        }
+        echo "Purged $purged_nginx Nginx FastCGI page cache entries!\n";
+    } catch (Exception $e) {
+        // Non-fatal if cache directory is owned by another user
+    }
+}
+

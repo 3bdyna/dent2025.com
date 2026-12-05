@@ -1311,16 +1311,18 @@ function injectPathChanger(selection) {
 function renderLogo(selection) {
     let logoPath = '/logos/dent2025.png';
     let logoW = 40, logoH = 54;
-    if (selection.specialty === 'dentistry') { logoPath = '/logos/dentistry-sm.webp?v=20261123'; logoW = 40; logoH = 54; }
-    else if (selection.specialty === 'medicine') { logoPath = '/logos/medicine-sm.webp?v=20261123'; logoW = 46; logoH = 54; }
-    else if (selection.specialty === 'pre-med') { logoPath = '/logos/pre-med-sm.webp?v=20261123'; logoW = 46; logoH = 54; }
+    if (selection.specialty === 'dentistry') { logoPath = '/logos/dentistry-sm.webp?v=20261205'; logoW = 40; logoH = 54; }
+    else if (selection.specialty === 'medicine') { logoPath = '/logos/medicine-sm.webp?v=20261205'; logoW = 46; logoH = 54; }
+    else if (selection.specialty === 'pre-med') { logoPath = '/logos/pre-med-sm.webp?v=20261205'; logoW = 46; logoH = 54; }
     
     const siteLogos = document.querySelectorAll('.site-logo img, .custom-logo');
     siteLogos.forEach(img => {
         img.src = logoPath;
         img.width = logoW;
         img.height = logoH;
+        if (!img.alt) img.alt = 'Dent 2025';
         img.removeAttribute('srcset');
+        img.removeAttribute('sizes');
     });
 
     let container = document.getElementById('dynamic-logo-container');
@@ -1333,8 +1335,10 @@ function loadAnnouncements(selection) {
     let container = document.getElementById('dynamic-announcements-container');
     if (!container) return;
 
-    const cacheKey = `dent_ann_cache_${selection.specialty}_${selection.year}_${selection.semester}`;
-    let hasCached = false;
+    const cohortKey = `${selection.specialty}_${selection.year}_${selection.semester}`;
+    const hasSSR = container.dataset && container.dataset.ssrCohort === cohortKey && !!container.querySelector('.dent-announcements-simple');
+    const cacheKey = `dent_ann_cache_${cohortKey}`;
+    let hasCached = hasSSR;
     try {
         const cachedRaw = sessionStorage.getItem(cacheKey);
         if (cachedRaw) {
@@ -1352,6 +1356,14 @@ function loadAnnouncements(selection) {
         .then(data => {
             const payload = data.success ? (data.data || {}) : {};
             try { sessionStorage.setItem(cacheKey, JSON.stringify(payload)); } catch (e) {}
+            // Avoid unnecessary DOM replacement if server-rendered HTML already matches and user is not admin
+            const existing = container.querySelector('#dent-ann-display');
+            const newContent = (payload.content && payload.content.trim() !== '' && payload.content.trim() !== '<p></p>' && payload.content.trim() !== '<br>')
+                ? payload.content.trim()
+                : 'لا يوجد إعلانات حالياً.';
+            if (hasSSR && !isAdmin() && existing && existing.innerHTML.trim() === newContent) {
+                return;
+            }
             renderAnnouncements(payload, selection);
         })
         .catch(err => {

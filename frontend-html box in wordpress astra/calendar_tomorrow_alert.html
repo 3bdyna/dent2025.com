@@ -15,7 +15,7 @@
         background: var(--dent-bg-pill, rgba(255, 255, 255, 0.045));
         color: var(--dent-text-primary, #f1f1f3);
         direction: rtl;
-        font-family: 'Noto Kufi Arabic', 'Outfit', sans-serif;
+        font-family: 'Outfit', 'Noto Kufi Arabic', sans-serif;
     }
 
     .dent-tomorrow-calendar-alert[hidden],
@@ -297,8 +297,12 @@
     function loadTomorrowEvent() {
         var selection = readSelection();
         if (!selection) {
-            hideAlert();
-            return;
+            if (window.DENT_MULTI_SPECIALTY_MODE === false) {
+                selection = { specialty: 'dentistry', year: 3, semester: 1 };
+            } else {
+                hideAlert();
+                return;
+            }
         }
 
         var scheduleId = selection.specialty + '_y' + selection.year + '_s' + selection.semester;

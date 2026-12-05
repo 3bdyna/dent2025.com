@@ -135,6 +135,7 @@ add_filter('the_content', function($content) {
     $content = preg_replace('/<p>\s*(<script\b[^>]*>.*?<\/script>)\s*<\/p>/is', '$1', $content);
     $content = preg_replace('/<br\s*\/?>\s*(<style\b[^>]*>.*?<\/style>)/is', '$1', $content);
     if (function_exists('is_front_page') && is_front_page()) {
+        // Deprioritize below-LCP homepage card images on mobile
         $content = preg_replace_callback('/<img\b[^>]*class=["\'][^"\']*wp-image-(553|942)[^"\']*["\'][^>]*>/i', function($m) {
             $tag = $m[0];
             if (stripos($tag, 'fetchpriority=') === false) {
@@ -145,12 +146,116 @@ add_filter('the_content', function($content) {
             }
             return $tag;
         }, $content);
+
+        // Remove empty heading block left over from Extendify template (Accessibility)
+        $content = preg_replace('/<h2\b[^>]*class=["\'][^"\']*ext-aspect-landscape[^"\']*["\'][^>]*>\s*<\/h2>/i', '', $content);
+
+        // Add distinct accessible labels to identical "أذهب" CTA buttons while preserving visible text
+        $cta_labels = [
+            '%d8%a7%d9%84%d8%aa%d9%82%d9%88%d9%8a%d9%85-%d8%a7%d9%84%d8%af%d8%b1%d8%a7%d8%b3%d9%8a' => 'أذهب إلى التقويم الدراسي',
+            '%d8%a7%d9%84%d9%85%d9%82%d8%b1%d8%b1%d8%a7%d8%aa-%d9%88%d8%a7%d9%84%d8%a7%d8%ae%d8%aa%d8%a8%d8%a7%d8%b1%d8%a7%d8%aa' => 'أذهب إلى المقررات والاختبارات',
+            '%d8%ac%d8%af%d9%88%d9%84-%d8%a7%d9%84%d8%af%d8%b1%d8%a7%d8%b3%d9%8a' => 'أذهب إلى الجدول الدراسي',
+        ];
+        $content = preg_replace_callback('/<a\b([^>]*wp-block-button__link[^>]*)>(\s*أذهب\s*)<\/a>/iu', function($m) use ($cta_labels) {
+            $attrs = $m[1];
+            if (stripos($attrs, 'aria-label=') !== false) return $m[0];
+            $lower = strtolower($attrs);
+            foreach ($cta_labels as $slug => $label) {
+                if (strpos($lower, $slug) !== false) {
+                    return '<a' . $attrs . ' aria-label="' . esc_attr($label) . '">' . $m[2] . '</a>';
+                }
+            }
+            return $m[0];
+        }, $content);
+
+        // Server-side pre-render default announcements box when in single-cohort mode (eliminates CLS)
+        $content = dent2025_prerender_announcements_box($content);
     }
     return $content;
 }, 999);
 
+// Server-side pre-render of announcements box for default cohort when multi-specialty mode is OFF (eliminates CLS)
+function dent2025_prerender_announcements_box($content) {
+    if ((bool) get_option('dent2025_multi_specialty_mode', true)) {
+        return $content;
+    }
+    if (strpos($content, 'id="dynamic-announcements-container"') === false) {
+        return $content;
+    }
+    $ann_file = ABSPATH . 'announcements_data/announcements_dentistry_3_1.json';
+    $data = [];
+    if (file_exists($ann_file)) {
+        $decoded = json_decode((string) @file_get_contents($ann_file), true);
+        if (is_array($decoded)) $data = $decoded;
+    }
+    $raw_html = isset($data['content']) && is_string($data['content']) ? trim($data['content']) : '';
+    $has_actual = ($raw_html !== '' && $raw_html !== '<p></p>' && $raw_html !== '<br>');
+    $display_html = $has_actual ? $raw_html : 'لا يوجد إعلانات حالياً.';
+
+    $time_badge = '';
+    if ($has_actual && !empty($data['last_updated'])) {
+        $ts = (int) $data['last_updated'];
+        $diff = max(0, time() - $ts);
+        $days = (int) floor($diff / 86400);
+        if ($days === 0) {
+            $hrs = (int) floor($diff / 3600);
+            if ($hrs === 0) {
+                $mins = (int) floor($diff / 60);
+                $ago = ($mins <= 1) ? 'الآن' : 'منذ ' . $mins . ' دقيقة';
+            } elseif ($hrs === 1) {
+                $ago = 'منذ ساعة';
+            } elseif ($hrs === 2) {
+                $ago = 'منذ ساعتين';
+            } elseif ($hrs <= 10) {
+                $ago = 'منذ ' . $hrs . ' ساعات';
+            } else {
+                $ago = 'منذ ' . $hrs . ' ساعة';
+            }
+        } elseif ($days === 1) {
+            $ago = 'منذ يوم';
+        } elseif ($days === 2) {
+            $ago = 'منذ يومين';
+        } elseif ($days <= 10) {
+            $ago = 'منذ ' . $days . ' أيام';
+        } else {
+            $ago = 'منذ ' . $days . ' يوم';
+        }
+        $time_badge = '<span class="dent-ann-time-badge">' . esc_html($ago) . '</span>';
+    }
+
+    $ssr_style = '<style id="dent-announcements-styles">'
+        . '.dent-announcements-simple{background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.05);border-radius:14px;padding:16px 20px 14px 20px;margin-top:24px;margin-bottom:25px;direction:rtl;font-family:\'Outfit\',\'Noto Kufi Arabic\',sans-serif;position:relative;}'
+        . '@media (max-width:768px){.dent-announcements-simple{margin-top:18px;margin-bottom:20px;}}'
+        . '.dent-ann-content{font-size:1rem;line-height:1.6;color:var(--dent-text-primary,#cbd5e1);}'
+        . '.dent-ann-content p{margin-top:0;margin-bottom:6px;}'
+        . '.dent-ann-content p:last-child,.dent-ann-content ul:last-child,.dent-ann-content ol:last-child,.dent-ann-content>*:last-child{margin-bottom:0!important;}'
+        . '.dent-ann-content p:empty,.dent-ann-content br:last-child{display:none;}'
+        . '.dent-ann-content[contenteditable="true"]{background:var(--dent-bg-card-subtle,rgba(0,0,0,0.3));border:1px dashed var(--dent-border-hover,rgba(255,255,255,0.3));padding:15px;border-radius:8px;outline:none;min-height:40px;}'
+        . '.dent-ann-toolbar{display:none;gap:8px;margin-bottom:15px;border-bottom:1px solid var(--dent-border-subtle,rgba(255,255,255,0.1));padding-bottom:10px;}'
+        . '.dent-toolbar-btn{background:var(--dent-bg-pill,rgba(255,255,255,0.05));border:1px solid var(--dent-border-card,rgba(255,255,255,0.1));color:var(--dent-text-secondary,#d4d4d8);padding:5px 10px;border-radius:6px;font-size:0.9rem;cursor:pointer;transition:all 0.2s;font-family:inherit;font-weight:bold;}'
+        . '.dent-toolbar-btn:hover{background:var(--dent-bg-pill-hover,rgba(255,255,255,0.15));}'
+        . '.dent-ann-top-left{position:absolute;top:15px;left:15px;display:flex;align-items:center;gap:8px;z-index:10;}'
+        . '.dent-ann-time-badge{background:var(--dent-bg-pill,rgba(255,255,255,0.04));border:1px solid var(--dent-border-subtle,rgba(255,255,255,0.08));color:var(--dent-text-secondary,#a1a1aa);padding:3px 8px;border-radius:6px;font-size:0.75rem;font-weight:500;user-select:none;display:inline-flex;align-items:center;gap:4px;}'
+        . '.dent-ann-edit-btn{background:var(--dent-bg-pill,rgba(255,255,255,0.05));border:1px solid var(--dent-border-card,rgba(255,255,255,0.1));color:var(--dent-text-secondary,#d4d4d8);padding:4px 10px;border-radius:6px;font-size:0.75rem;cursor:pointer;transition:all 0.2s;font-family:inherit;}'
+        . '.dent-ann-edit-btn:hover{background:var(--dent-bg-pill-hover,rgba(255,255,255,0.1));}'
+        . '.dent-ann-save-btn{background:#262626;border:1px solid rgba(255,255,255,0.2);color:var(--dent-text-light,#ffffff);padding:4px 10px;border-radius:6px;font-size:0.75rem;font-weight:600;cursor:pointer;display:none;font-family:inherit;}'
+        . '</style>';
+
+    $box = $ssr_style
+        . '<div id="dynamic-announcements-container" data-ssr-cohort="dentistry_3_1">'
+        . '<div class="dent-announcements-simple">'
+        . '<div class="dent-ann-top-left">' . $time_badge . '</div>'
+        . '<div id="dent-ann-display" class="dent-ann-content">' . $display_html . '</div>'
+        . '</div></div>';
+
+    return preg_replace('/<div\s+id="dynamic-announcements-container"\s*><\/div>/i', $box, $content, 1);
+}
+
 // Server-side pre-render of tomorrow's calendar alert for default cohort to eliminate CLS
 function dent2025_prerender_tomorrow_alert($html) {
+    if ((bool) get_option('dent2025_multi_specialty_mode', true)) {
+        return $html;
+    }
     try {
         $tz = new DateTimeZone('Asia/Riyadh');
         $tomorrow = new DateTime('tomorrow', $tz);
@@ -336,6 +441,21 @@ if (dent2025_is_frontend_head()) {
         // Remove every Google Fonts <link> (stylesheet, preconnect, dns-prefetch)
         $head = preg_replace('~<link\b[^>]*fonts\.(?:googleapis|gstatic)\.com[^>]*/?>~i', '', $head);
 
+        // Defer Google Tag Manager (gtag/js, ~179KB) until user interaction or post-load idle so mobile LCP is unblocked
+        $gtag_src = '';
+        $head = preg_replace_callback('~<script\b[^>]*id=["\']google_gtagjs-js["\'][^>]*src=["\']([^"\']+)["\'][^>]*>\s*</script>~i', function($gm) use (&$gtag_src) {
+            $gtag_src = $gm[1];
+            return '';
+        }, $head, 1);
+        if ($gtag_src !== '') {
+            $head .= '<script id="dent-defer-gtag">(function(){var loaded=false;function loadGtag(){if(loaded)return;loaded=true;var s=document.createElement("script");s.async=true;s.src=' . json_encode($gtag_src) . ';document.head.appendChild(s);}["pointerdown","keydown","scroll","touchstart"].forEach(function(ev){window.addEventListener(ev,loadGtag,{once:true,passive:true});});window.addEventListener("load",function(){setTimeout(loadGtag,3500);},{once:true});})();</script>' . "\n";
+        }
+
+        // Ensure a valid SEO meta description exists
+        if (!preg_match('~<meta\b[^>]*name=["\']description["\']~i', $head)) {
+            $head .= '<meta name="description" content="منصة Dent 2025 الأكاديمية — التقويم الدراسي، المقررات والاختبارات، والجدول الأسبوعي لطلاب طب الأسنان والطب البشري والتحضيري.">' . "\n";
+        }
+
         // Inject self-hosted fonts INLINE (removes the last render-blocking request)
         // + preload the two fonts that render the LCP card.
         // NOTE: the inlined CSS is served from the page URL, so its relative font
@@ -462,7 +582,7 @@ if (dent2025_is_frontend_head()) {
     width: auto !important;
     height: auto !important;
 }
-#dynamic-announcements-container {
+#dynamic-announcements-container:empty {
     min-height: 118px;
 }
 </style>' . "\n";
@@ -578,6 +698,31 @@ if (dent2025_is_frontend_head()) {
         }
         return $tag;
     }, 20, 4);
+
+    // Accessible logo link + crisp retina default logo (fixes Accessibility, Agentic Browsing & Best Practices low-res logo)
+    add_filter('get_custom_logo', function($html) {
+        if (empty($html)) return $html;
+        if (stripos($html, 'aria-label=') === false) {
+            $html = preg_replace('/<a\b([^>]*class=["\'][^"\']*custom-logo-link[^"\']*["\'])/i', '<a aria-label="Dent 2025 - الصفحة الرئيسية"$1', $html, 1);
+        }
+        $html = preg_replace('/\balt=["\']\s*["\']/i', 'alt="Dent 2025"', $html);
+        $multi_mode = (bool) get_option('dent2025_multi_specialty_mode', true);
+        if (!$multi_mode) {
+            $logo_file = ABSPATH . 'logos/dentistry-sm.webp';
+            $ver = file_exists($logo_file) ? filemtime($logo_file) : '20261205';
+            $clean_img = '<img width="40" height="54" src="/logos/dentistry-sm.webp?v=' . $ver . '" class="custom-logo" alt="Dent 2025" decoding="async" />';
+            $html = preg_replace('/<img\b[^>]*class=["\'][^"\']*custom-logo[^"\']*["\'][^>]*>/i', $clean_img, $html, 1);
+        }
+        return $html;
+    }, 20);
+
+    // Remove empty site-title anchor when WordPress site title is blank (fixes "Links do not have a discernible name")
+    add_filter('astra_site_title_output', function($html) {
+        if (trim(strip_tags((string) $html)) === '') {
+            return '';
+        }
+        return $html;
+    }, 20);
 }
 
 // --- Disable core WordPress emojis to eliminate render blocking scripts & external s.w.org requests ---
