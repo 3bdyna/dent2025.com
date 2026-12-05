@@ -31,8 +31,20 @@
 }
 .dent-chapter-summary {
     padding: 16px 20px; font-size: 1.05rem; font-weight: 600; color: var(--dent-text-primary, #f8fafc); cursor: pointer;
-    list-style: none; display: flex; justify-content: space-between; align-items: center;
+    list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 12px;
     background: transparent; transition: background 0.3s ease;
+}
+.dent-summary-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+.dent-summary-title {
+    min-width: 0;
+    display: block;
 }
 .dent-chapter-summary::-webkit-details-marker { display: none; }
 .dent-chapter-summary:hover { background: var(--dent-bg-card-hover, rgba(255, 255, 255, 0.03)); }
@@ -200,12 +212,46 @@
 
 @media (max-width: 600px) {
     .dent-chapter-summary {
-        padding: 12px 14px;
-        font-size: 0.92rem;
+        padding: 11px 14px;
+        font-size: clamp(0.76rem, 3.2vw, 0.88rem);
+        gap: 10px;
     }
-    .dent-chapter-summary a {
-        font-size: 0.75rem !important;
-        padding: 3px 8px !important;
+    .dent-chapter-summary::after {
+        font-size: 1.3rem;
+        line-height: 1;
+        flex-shrink: 0;
+    }
+    .dent-summary-main {
+        flex-wrap: nowrap;
+        justify-content: space-between;
+        gap: 8px;
+    }
+    .dent-summary-title {
+        flex: 1;
+        min-width: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .dent-chapter-details[open] .dent-summary-title {
+        white-space: normal;
+        overflow: visible;
+        text-overflow: unset;
+    }
+    .dent-chapter-summary a.dent-summary-drive-btn {
+        width: 28px;
+        height: 28px;
+        padding: 0 !important;
+        margin-inline-end: 0;
+        border-radius: 8px;
+        justify-content: center;
+        flex-shrink: 0;
+        background: var(--dent-bg-pill, rgba(255, 255, 255, 0.06));
+        border-color: var(--dent-border-subtle, rgba(255, 255, 255, 0.10));
+        color: var(--dent-text-secondary, #a1a1aa);
+    }
+    .dent-chapter-summary a.dent-summary-drive-btn span {
+        display: none;
     }
     .dent-tab-btn {
         font-size: 0.76rem !important;
@@ -244,14 +290,15 @@
     font-size: 0.74rem;
     font-weight: 500;
     color: var(--dent-text-secondary, #a1a1aa);
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 6px;
+    background: var(--dent-bg-pill, rgba(255, 255, 255, 0.04));
+    border: 1px solid var(--dent-border-subtle, rgba(255, 255, 255, 0.08));
+    border-radius: 8px;
     padding: 3px 8px;
     margin-inline-end: 10px;
     text-decoration: none;
     transition: all 0.2s ease;
     white-space: nowrap;
+    flex-shrink: 0;
 }
 .dent-summary-drive-btn:hover {
     color: #ffffff;

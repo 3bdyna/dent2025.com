@@ -818,11 +818,11 @@ function renderChapters(subjects) {
         html += `
         <details class="dent-chapter-details" id="dent-subject-card-${sub.id}">
             <summary class="dent-chapter-summary">
-                <span style="flex: 1; display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                    <span>${dentEscapeHtml(sub.name)}</span>
+                <span class="dent-summary-main">
+                    <span class="dent-summary-title">${dentEscapeHtml(sub.name)}</span>
                     ${cleanChapFolderId ? `
-                        <a href="https://drive.google.com/drive/folders/${cleanChapFolderId}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="dent-summary-drive-btn" title="فتح مجلد جوجل درايف مباشرة">
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+                        <a href="https://drive.google.com/drive/folders/${cleanChapFolderId}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="dent-summary-drive-btn" title="فتح مجلد جوجل درايف مباشرة" aria-label="فتح مجلد Google Drive">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 10L6 20l-3-5L9 5z"></path><path d="M9 5h6l6 10h-6z"></path><path d="M6 20h12l3-5H9z"></path></svg>
                             <span>Google Drive</span>
                         </a>
                     ` : ''}
