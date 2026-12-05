@@ -131,7 +131,7 @@ def stream_deploy_via_ssh(file_paths, config=None, custom_src_dir=None):
         f"tar -xzf - -C '{remote_base}' && "
         f"sudo chown -R www-data:www-data '{remote_base}'/*.json '{remote_base}/announcements_data' '{remote_base}/history_data' 2>/dev/null || true; "
         f"sudo chmod 664 '{remote_base}'/*.json 2>/dev/null || true; "
-        f"php -f '{remote_base}/purge_cache.php'"
+        f"sudo -u www-data php -f '{remote_base}/purge_cache.php'"
     )
     cmd = ['ssh', '-o', 'BatchMode=yes', f"{ssh_user}@{ssh_host}", remote_cmd]
 
