@@ -902,7 +902,14 @@ function downloadGoogleDriveFileToDisk($driveLink, $destPath, $fileName = '') {
                 } else {
                     $lastFailureReason = 'رابط الملف أعاد صفحة ويب غير قابلة للاستخراج (قد يكون ملف Google Docs/Slides أو مقيداً).';
                 }
-            } elseif (strpos($headCheck, '%PDF') !== false || strpos($headCheck, 'PK') !== false || strpos($headCheck, "\xD0\xCF\x11\xE0") === 0 || $fileSize > 500000) {
+            } elseif (
+                strpos($headCheck, '%PDF') !== false
+                || strpos($headCheck, 'PK') !== false
+                || strpos($headCheck, "\xD0\xCF\x11\xE0") === 0
+                || strpos($headCheck, "\x89PNG\r\n\x1a\n") === 0
+                || strpos($headCheck, "\xFF\xD8\xFF") === 0
+                || $fileSize > 500000
+            ) {
                 $downloaded = true;
                 break;
             }
@@ -1625,7 +1632,7 @@ function getSystemCacheStats() {
 }
 
 // --- GEMINI FILE API RESUMABLE CHUNKED UPLOADER ---
-function uploadPdfToGeminiFileApi($filePath, $apiKey, $displayName = 'Textbook Document', $cacheKey = null) {
+function uploadPdfToGeminiFileApi($filePath, $apiKey, $displayName = 'Textbook Document', $cacheKey = null, $mimeType = 'application/pdf') {
     if (!empty($cacheKey)) {
         $cached = getGeminiCachedFile($cacheKey, $apiKey);
         if ($cached !== null) {
@@ -1651,7 +1658,7 @@ function uploadPdfToGeminiFileApi($filePath, $apiKey, $displayName = 'Textbook D
         'X-Goog-Upload-Protocol: resumable',
         'X-Goog-Upload-Command: start',
         'X-Goog-Upload-Header-Content-Length: ' . $fileSize,
-        'X-Goog-Upload-Header-Content-Type: application/pdf',
+        'X-Goog-Upload-Header-Content-Type: ' . $mimeType,
         'Content-Type: application/json'
     ];
     $body = json_encode(['file' => ['display_name' => substr($displayName, 0, 60)]]);
@@ -1706,7 +1713,7 @@ function uploadPdfToGeminiFileApi($filePath, $apiKey, $displayName = 'Textbook D
             'Content-Length: ' . $chunkLen,
             'X-Goog-Upload-Offset: ' . $offset,
             'X-Goog-Upload-Command: ' . $cmd,
-            'Content-Type: application/pdf'
+            'Content-Type: ' . $mimeType
         ];
 
         $ch = curl_init($uploadUrl);
@@ -1965,6 +1972,12 @@ function performDriveExtraction($driveLink, $meta = []) {
     $magicHead = @file_get_contents($tempPdf, false, null, 0, 16) ?: '';
     $isPdfFile = (strpos($magicHead, '%PDF') === 0);
     $isZipOffice = (strpos($magicHead, 'PK') === 0);
+    $isImageMime = null;
+    if (strpos($magicHead, "\x89PNG\r\n\x1a\n") === 0) {
+        $isImageMime = 'image/png';
+    } elseif (strpos($magicHead, "\xFF\xD8\xFF") === 0) {
+        $isImageMime = 'image/jpeg';
+    }
 
     if ($isPdfFile) {
         // Tier 1A: Poppler pdftotext (accurate ToUnicode/Arabic/full-page extraction)
@@ -1991,9 +2004,16 @@ function performDriveExtraction($driveLink, $meta = []) {
     }
 
     // Validate extracted text quality BEFORE caching so garbage/empty extractions
-    // never overwrite cache as "healthy" and scanned PDFs fall through cleanly to Tier 2.
+    // or mostly-scanned PDFs (e.g., 38 scanned pages with only 54 words of cover/watermarks)
+    // fall through cleanly to Tier 2 (Gemini File API).
     $quality = assessCachedTextQuality($extractedText, $extractionDetails);
-    if (!in_array($quality['health_status'], ['broken_empty', 'broken_corrupt'], true)) {
+    $isSparseScannedPdf = $isPdfFile
+        && $quality['pages_total'] !== null
+        && $quality['pages_total'] >= 5
+        && $quality['pages_with_text'] !== null
+        && ($quality['pages_with_text'] / max(1, $quality['pages_total'])) < 0.25
+        && $quality['word_count'] < 300;
+    if (!in_array($quality['health_status'], ['broken_empty', 'broken_corrupt'], true) && !$isSparseScannedPdf) {
         @unlink($tempPdf);
         if (!empty($fileId)) {
             $cacheMeta = array_merge($meta, [
@@ -2012,11 +2032,12 @@ function performDriveExtraction($driveLink, $meta = []) {
         ];
     }
 
-    // Tier 2: Scanned / Image-based PDF only (never upload non-PDF binaries as application/pdf)
+    // Tier 2: Scanned / Image-based PDF or Image-disguised-as-PDF (never upload raw video/binary as PDF)
     $apiKeys = getGeminiRawApiKeys();
-    if ($isPdfFile && !empty($apiKeys) && file_exists($tempPdf)) {
+    $geminiUploadMime = $isPdfFile ? 'application/pdf' : $isImageMime;
+    if ($geminiUploadMime !== null && !empty($apiKeys) && file_exists($tempPdf)) {
         $displayName = !empty($meta['file_name']) ? $meta['file_name'] : 'Scanned Course Document';
-        $upRes = uploadPdfToGeminiFileApi($tempPdf, $apiKeys[0], $displayName, $cacheKey);
+        $upRes = uploadPdfToGeminiFileApi($tempPdf, $apiKeys[0], $displayName, $cacheKey, $geminiUploadMime);
         @unlink($tempPdf);
 
         if ($upRes['success']) {
@@ -2043,7 +2064,7 @@ function performDriveExtraction($driveLink, $meta = []) {
     }
 
     @unlink($tempPdf);
-    $failMsg = (!$isPdfFile && !$isZipOffice)
+    $failMsg = (!$isPdfFile && !$isZipOffice && $isImageMime === null)
         ? 'صيغة الملف الثنائية غير مدعومة لاستخراج النصوص تلقائياً (يُفضّل تحويله إلى PDF أو PPTX).'
         : 'تعذر استخراج النص أو رفع الملف للمعالجة الذكية';
     return [
