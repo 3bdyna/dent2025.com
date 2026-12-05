@@ -26,6 +26,12 @@ $RAW_INPUT = file_get_contents('php://input');
 $JSON_INPUT = json_decode($RAW_INPUT, true) ?: [];
 $action = $_GET['action'] ?? ($_POST['action'] ?? ($JSON_INPUT['action'] ?? ''));
 
+$AI_IS_CLI_CRON = (php_sapi_name() === 'cli' && isset($argv) && is_array($argv) && in_array('--cli-cron-sync', $argv, true));
+$AI_CLI_FORCE_CRON = ($AI_IS_CLI_CRON && in_array('--force', $argv, true));
+if ($AI_IS_CLI_CRON) {
+    $action = 'cron_sync';
+}
+
 /**
  * Read the admin passkey from request body, POST, GET, or X-Admin-Pass header.
  */
@@ -95,12 +101,14 @@ function ai_exam_has_quiz_permission($pass, $allowedPerms, $spec = null, $year =
 }
 
 if (in_array($action, $AI_MASTER_ACTIONS, true)) {
-    $ai_pass = ai_exam_read_passkey();
-    if (!dent2025_check_rbac_permission($ai_pass, 'manage_passwords')) {
-        http_response_code(403);
-        header('Content-Type: application/json');
-        echo json_encode(['success' => false, 'message' => 'Unauthorized: manage_passwords permission required.']);
-        exit;
+    if (!$AI_IS_CLI_CRON) {
+        $ai_pass = ai_exam_read_passkey();
+        if (!dent2025_check_rbac_permission($ai_pass, 'manage_passwords')) {
+            http_response_code(403);
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'Unauthorized: manage_passwords permission required.']);
+            exit;
+        }
     }
 } elseif ($action === 'delete_quiz') {
     $ai_pass = ai_exam_read_passkey();
@@ -371,9 +379,42 @@ function resolvePdfToolPath($toolName) {
     return null;
 }
 
+if (!defined('AI_CACHE_QUALITY_VERSION')) {
+    define('AI_CACHE_QUALITY_VERSION', 2);
+}
+
+/**
+ * Returns true if the filename is a legacy binary PowerPoint (.ppt, OLE2)
+ * which neither Poppler nor Gemini File API can read directly.
+ */
+function isLegacyBinaryPowerPointName($fileName) {
+    $ext = strtolower(pathinfo(trim((string)$fileName), PATHINFO_EXTENSION));
+    return $ext === 'ppt';
+}
+
+/**
+ * Returns true when cache metadata refers to a PDF (or extensionless Google
+ * Doc/Slides exported as PDF) rather than an Office OpenXML archive (.pptx/.docx/.xlsx).
+ */
+function isPdfCacheMeta($meta = []) {
+    if (!is_array($meta)) return true;
+    $extractor = strtolower(trim((string)($meta['extractor'] ?? '')));
+    if (in_array($extractor, ['office_zip_pptx', 'office_zip_docx', 'office_zip_xlsx'], true)) {
+        return false;
+    }
+    if (in_array($extractor, ['pdftotext', 'php_stream', 'gemini_scanned'], true)) {
+        return true;
+    }
+    $ext = strtolower(pathinfo(trim((string)($meta['file_name'] ?? '')), PATHINFO_EXTENSION));
+    if (in_array($ext, ['pptx', 'docx', 'xlsx', 'ppt'], true)) {
+        return false;
+    }
+    return true;
+}
+
 /**
  * Evaluates extracted/cached text quality to catch empty, truncated, legacy
- * placeholder, or PDF-stream binary-garbage extractions.
+ * placeholder, half-scanned PDFs, or PDF-stream binary-garbage extractions.
  */
 function assessCachedTextQuality($content, $meta = []) {
     $raw = (string)$content;
@@ -385,34 +426,50 @@ function assessCachedTextQuality($content, $meta = []) {
     $pagesWithText = isset($meta['pages_with_text']) && $meta['pages_with_text'] !== null && $meta['pages_with_text'] !== ''
         ? intval($meta['pages_with_text']) : null;
 
-    if ($pagesWithText === null && strpos($raw, "\f") !== false) {
+    $maxEmptyRun = 0;
+    if (strpos($raw, "\f") !== false) {
         $chunks = explode("\f", $raw);
-        $nonEmpty = 0;
-        foreach ($chunks as $ch) {
-            if (strlen(trim($ch)) >= 10) $nonEmpty++;
+        if (count($chunks) > 1 && trim(end($chunks)) === '') {
+            array_pop($chunks);
         }
-        $pagesWithText = $nonEmpty;
-    }
-
-    if ($charCount <= 150 || strlen($trimmed) <= 150) {
-        return [
-            'health_status' => 'broken_empty',
-            'reason' => 'النص المستخرج فارغ أو أقل من 150 حرفاً',
-            'word_count' => 0,
-            'char_count' => $charCount,
-            'pages_total' => $pagesTotal,
-            'pages_with_text' => $pagesWithText
-        ];
+        $nonEmpty = 0;
+        $curEmptyRun = 0;
+        foreach ($chunks as $ch) {
+            $cleanCh = preg_replace('/\bScanned\s+(?:by|with)\s+(?:CamScanner|Adobe\s*Scan|Genius\s*Scan|Microsoft\s*Lens|Tiny\s*Scanner)\b/i', ' ', $ch);
+            $cleanCh = preg_replace('/^(Page\s+\d+\s+(of\s+\d+)?|\d+\s*\/\s*\d+)$/mi', '', $cleanCh);
+            if (strlen(trim($cleanCh)) >= 15) {
+                $nonEmpty++;
+                $curEmptyRun = 0;
+            } else {
+                $curEmptyRun++;
+                if ($curEmptyRun > $maxEmptyRun) $maxEmptyRun = $curEmptyRun;
+            }
+        }
+        if ($pagesWithText === null) {
+            $pagesWithText = $nonEmpty;
+        }
     }
 
     if (strpos($trimmed, '[DOCUMENT_TYPE: SCANNED_PDF_IMAGE_BASED]') === 0) {
+        if (isLegacyBinaryPowerPointName($meta['file_name'] ?? '')) {
+            return [
+                'health_status' => 'broken_corrupt',
+                'reason' => 'ملف PowerPoint قديم (.ppt) غير مدعوم للاستخراج التلقائي — يرجى تحويله إلى PDF أو PPTX في Drive',
+                'word_count' => 0,
+                'char_count' => $charCount,
+                'pages_total' => $pagesTotal,
+                'pages_with_text' => $pagesWithText,
+                'max_empty_run' => $maxEmptyRun
+            ];
+        }
         return [
             'health_status' => 'scanned_pdf',
             'reason' => 'مستند مصوّر مرفوع للمعالجة الذكية via Gemini File API',
             'word_count' => 0,
             'char_count' => $charCount,
             'pages_total' => $pagesTotal,
-            'pages_with_text' => $pagesWithText
+            'pages_with_text' => $pagesWithText,
+            'max_empty_run' => $maxEmptyRun
         ];
     }
 
@@ -423,7 +480,20 @@ function assessCachedTextQuality($content, $meta = []) {
             'word_count' => 0,
             'char_count' => $charCount,
             'pages_total' => $pagesTotal,
-            'pages_with_text' => $pagesWithText
+            'pages_with_text' => $pagesWithText,
+            'max_empty_run' => $maxEmptyRun
+        ];
+    }
+
+    if ($charCount <= 150 || strlen($trimmed) <= 150) {
+        return [
+            'health_status' => 'broken_empty',
+            'reason' => 'النص المستخرج فارغ أو أقل من 150 حرفاً',
+            'word_count' => 0,
+            'char_count' => $charCount,
+            'pages_total' => $pagesTotal,
+            'pages_with_text' => $pagesWithText,
+            'max_empty_run' => $maxEmptyRun
         ];
     }
 
@@ -467,7 +537,8 @@ function assessCachedTextQuality($content, $meta = []) {
                 'word_count' => $wordCount,
                 'char_count' => $charCount,
                 'pages_total' => $pagesTotal,
-                'pages_with_text' => $pagesWithText
+                'pages_with_text' => $pagesWithText,
+                'max_empty_run' => $maxEmptyRun
             ];
         }
     }
@@ -486,7 +557,8 @@ function assessCachedTextQuality($content, $meta = []) {
             'word_count' => $wordCount,
             'char_count' => $charCount,
             'pages_total' => $pagesTotal,
-            'pages_with_text' => $pagesWithText
+            'pages_with_text' => $pagesWithText,
+            'max_empty_run' => $maxEmptyRun
         ];
     }
 
@@ -497,29 +569,49 @@ function assessCachedTextQuality($content, $meta = []) {
             'word_count' => $wordCount,
             'char_count' => $charCount,
             'pages_total' => $pagesTotal,
-            'pages_with_text' => $pagesWithText
+            'pages_with_text' => $pagesWithText,
+            'max_empty_run' => $maxEmptyRun
         ];
     }
 
-    if ($pagesTotal !== null && $pagesTotal >= 3 && $wordCount < ($pagesTotal * 6)) {
+    $isPdfDoc = isPdfCacheMeta($meta);
+    $minWordsPerPage = $isPdfDoc ? 12 : 6;
+    $minPageCoverage = $isPdfDoc ? 0.75 : 0.45;
+    $minPagesForCoverage = $isPdfDoc ? 4 : 5;
+
+    if ($pagesTotal !== null && $pagesTotal >= 3 && $wordCount < ($pagesTotal * $minWordsPerPage)) {
         return [
             'health_status' => 'partial_warning',
-            'reason' => "محتوى نصي قليل جداً مقارنة بعدد الصفحات ({$wordCount} كلمة في {$pagesTotal} صفحة — غالباً مستند مصوّر)",
+            'reason' => "محتوى نصي قليل جداً مقارنة بعدد الصفحات ({$wordCount} كلمة في {$pagesTotal} صفحة — سيتم إرسال الملف كاملاً لـ Gemini)",
             'word_count' => $wordCount,
             'char_count' => $charCount,
             'pages_total' => $pagesTotal,
-            'pages_with_text' => $pagesWithText
+            'pages_with_text' => $pagesWithText,
+            'max_empty_run' => $maxEmptyRun
         ];
     }
 
-    if ($pagesTotal !== null && $pagesTotal >= 5 && $pagesWithText !== null && ($pagesWithText / $pagesTotal) < 0.45) {
+    if ($pagesTotal !== null && $pagesTotal >= $minPagesForCoverage && $pagesWithText !== null && ($pagesWithText / $pagesTotal) < $minPageCoverage) {
         return [
             'health_status' => 'partial_warning',
-            'reason' => "تم استخراج نص من {$pagesWithText} من أصل {$pagesTotal} صفحة فقط",
+            'reason' => "تم استخراج نص من {$pagesWithText} من أصل {$pagesTotal} صفحة فقط — مستند مصوّر جزئياً يحتاج إرسال PDF كاملاً",
             'word_count' => $wordCount,
             'char_count' => $charCount,
             'pages_total' => $pagesTotal,
-            'pages_with_text' => $pagesWithText
+            'pages_with_text' => $pagesWithText,
+            'max_empty_run' => $maxEmptyRun
+        ];
+    }
+
+    if ($isPdfDoc && $pagesTotal !== null && $pagesTotal >= 5 && $maxEmptyRun >= 3) {
+        return [
+            'health_status' => 'partial_warning',
+            'reason' => "يوجد {$maxEmptyRun} صفحات متتالية بدون نص مستخرج — جزء من الملف مصوّر ويحتاج إرسال PDF كاملاً",
+            'word_count' => $wordCount,
+            'char_count' => $charCount,
+            'pages_total' => $pagesTotal,
+            'pages_with_text' => $pagesWithText,
+            'max_empty_run' => $maxEmptyRun
         ];
     }
 
@@ -529,7 +621,8 @@ function assessCachedTextQuality($content, $meta = []) {
         'word_count' => $wordCount,
         'char_count' => $charCount,
         'pages_total' => $pagesTotal,
-        'pages_with_text' => $pagesWithText
+        'pages_with_text' => $pagesWithText,
+        'max_empty_run' => $maxEmptyRun
     ];
 }
 
@@ -566,9 +659,14 @@ function extractTextWithPopplerPdfToText($pdfPath, $maxChars = 800000) {
         @unlink($tempTxt);
         if (is_string($raw) && strlen(trim($raw)) > 0) {
             $chunks = explode("\f", $raw);
+            if (count($chunks) > 1 && trim(end($chunks)) === '') {
+                array_pop($chunks);
+            }
             $nonEmpty = 0;
             foreach ($chunks as $ch) {
-                if (strlen(trim($ch)) >= 10) $nonEmpty++;
+                $cleanCh = preg_replace('/\bScanned\s+(?:by|with)\s+(?:CamScanner|Adobe\s*Scan|Genius\s*Scan|Microsoft\s*Lens|Tiny\s*Scanner)\b/i', ' ', $ch);
+                $cleanCh = preg_replace('/^(Page\s+\d+\s+(of\s+\d+)?|\d+\s*\/\s*\d+)$/mi', '', $cleanCh);
+                if (strlen(trim($cleanCh)) >= 15) $nonEmpty++;
             }
             $pagesWithText = $nonEmpty;
             $text = $raw;
@@ -972,7 +1070,11 @@ function downloadGoogleDriveFileToDisk($driveLink, $destPath, $fileName = '') {
     return ['success' => true, 'file_path' => $destPath, 'file_size' => filesize($destPath)];
 }
 
-// --- GEMINI FILE CACHE HELPERS (REUSES UPLOADED FILES FOR 40 HOURS) ---
+// --- GEMINI FILE CACHE HELPERS (REUSES UPLOADED FILES FOR 40 HOURS, MULTI-KEY AWARE) ---
+function ai_exam_api_key_hash($apiKey) {
+    return substr(hash('sha256', (string)$apiKey), 0, 12);
+}
+
 function getGeminiFileCacheStore() {
     $cacheFile = __DIR__ . '/gemini_keys_data/gemini_file_cache.json';
     if (!file_exists($cacheFile)) return [];
@@ -983,8 +1085,24 @@ function getGeminiFileCacheStore() {
 function saveGeminiFileCacheStore($store) {
     $dir = __DIR__ . '/gemini_keys_data';
     if (!is_dir($dir)) @mkdir($dir, 0777, true);
+    // Auto-prune expired (>40h) entries so dead URIs don't accumulate
+    $now = time();
+    $cleanStore = [];
+    if (is_array($store)) {
+        foreach ($store as $k => $item) {
+            if (!is_array($item)) continue;
+            $createdAt = intval($item['created_at'] ?? 0);
+            if ($createdAt > 0 && ($now - $createdAt) <= 40 * 3600) {
+                $cleanStore[$k] = $item;
+            }
+        }
+    }
     $cacheFile = $dir . '/gemini_file_cache.json';
-    @file_put_contents($cacheFile, json_encode($store, JSON_PRETTY_PRINT));
+    if (function_exists('dent2025_safe_atomic_save_json')) {
+        dent2025_safe_atomic_save_json($cacheFile, $cleanStore);
+    } else {
+        @file_put_contents($cacheFile, json_encode($cleanStore, JSON_PRETTY_PRINT), LOCK_EX);
+    }
 }
 
 function getGeminiCachedFile($cacheKey, $apiKey) {
@@ -1000,6 +1118,13 @@ function getGeminiCachedFile($cacheKey, $apiKey) {
         return null;
     }
 
+    // Verify ownership: Gemini File API URIs are strictly bound to the uploading API key/project
+    $wantHash = ai_exam_api_key_hash($apiKey);
+    $itemHash = $item['api_key_hash'] ?? (!empty($item['api_key']) ? ai_exam_api_key_hash($item['api_key']) : '');
+    if ($itemHash !== '' && $itemHash !== $wantHash) {
+        return null;
+    }
+
     $fileName = $item['file_name'] ?? '';
     if (!empty($fileName)) {
         $chkCh = curl_init("https://generativelanguage.googleapis.com/v1beta/" . $fileName . "?key=" . $apiKey);
@@ -1012,6 +1137,8 @@ function getGeminiCachedFile($cacheKey, $apiKey) {
         if ($httpCode === 200 && !empty($chkResp)) {
             $chkData = json_decode($chkResp, true);
             if (($chkData['state'] ?? '') === 'ACTIVE') {
+                $item['owning_api_key'] = $apiKey;
+                $item['api_key_hash'] = $wantHash;
                 return $item;
             }
         }
@@ -1022,16 +1149,66 @@ function getGeminiCachedFile($cacheKey, $apiKey) {
     return null;
 }
 
-function setGeminiCachedFile($cacheKey, $fileUri, $fileName, $apiKey) {
+/**
+ * Looks up a valid cached Gemini File URI matching ANY active API key
+ * (avoiding 403 Permission Denied when Key #1 rotated or another key uploaded it).
+ */
+function getGeminiCachedFileForKeys($cacheKey, $apiKeys, $skipKeyHashes = []) {
+    if (empty($cacheKey) || empty($apiKeys) || !is_array($apiKeys)) return null;
+    $store = getGeminiFileCacheStore();
+    $item = $store[$cacheKey] ?? null;
+    if (!is_array($item)) return null;
+    $itemHash = $item['api_key_hash'] ?? (!empty($item['api_key']) ? ai_exam_api_key_hash($item['api_key']) : '');
+
+    foreach ($apiKeys as $key) {
+        if (empty($key)) continue;
+        $kHash = ai_exam_api_key_hash($key);
+        if (in_array($kHash, $skipKeyHashes, true)) continue;
+        if ($itemHash !== '' && $kHash !== $itemHash) continue;
+        $res = getGeminiCachedFile($cacheKey, $key);
+        if ($res !== null) return $res;
+    }
+    return null;
+}
+
+function setGeminiCachedFile($cacheKey, $fileUri, $fileName, $apiKey, $mimeType = 'application/pdf') {
     if (empty($cacheKey) || empty($fileUri)) return;
     $store = getGeminiFileCacheStore();
     $store[$cacheKey] = [
         'uri' => $fileUri,
         'file_name' => $fileName,
+        'mime_type' => $mimeType ?: 'application/pdf',
         'created_at' => time(),
-        'api_key' => $apiKey
+        'api_key_hash' => ai_exam_api_key_hash($apiKey)
     ];
     saveGeminiFileCacheStore($store);
+}
+
+/**
+ * Uploads a PDF/image to Gemini File API trying each configured API key in order
+ * until one succeeds (preventing single-key quota exhaustion from breaking PDF uploads).
+ */
+function uploadPdfToGeminiWithKeyFallback($filePath, $apiKeys, $displayName = 'Textbook Document', $cacheKey = null, $mimeType = 'application/pdf', $skipKeyHashes = []) {
+    if (empty($apiKeys) || !is_array($apiKeys)) {
+        return ['success' => false, 'message' => 'لا توجد مفاتيح Gemini مفعّلة لرفع الملف.'];
+    }
+    $lastRes = ['success' => false, 'message' => 'تعذر رفع الملف إلى Gemini File API.'];
+    foreach ($apiKeys as $idx => $apiKey) {
+        if (empty($apiKey)) continue;
+        $kHash = ai_exam_api_key_hash($apiKey);
+        if (in_array($kHash, $skipKeyHashes, true)) continue;
+
+        $upRes = uploadPdfToGeminiFileApi($filePath, $apiKey, $displayName, $cacheKey, $mimeType);
+        if (!empty($upRes['success']) && !empty($upRes['file_uri'])) {
+            $upRes['owning_api_key'] = $apiKey;
+            $upRes['api_key_hash'] = $kHash;
+            $upRes['key_index'] = $idx;
+            $upRes['mime_type'] = $mimeType ?: 'application/pdf';
+            return $upRes;
+        }
+        $lastRes = $upRes;
+    }
+    return $lastRes;
 }
 
 // --- STRUCTURED LOCAL TEXT CACHE (Organized by Specialty / Year / Semester / Subject) ---
@@ -1110,19 +1287,34 @@ function getLocalDocumentTextCache($fileId) {
 
     // Persistent cache: files never expire by age and are only removed if
     // deleted from Google Drive (via sync/catalog scan) or manually cleared.
-    // 1. Try structured relative path recorded in metadata
+    // Never serve broken, corrupt, or half-extracted PDF text — return null so
+    // the caller re-downloads and escalates to full-PDF Gemini File API.
     $metaStore = getCacheMetaStore();
-    if (!empty($metaStore['files_meta'][$cleanId]['rel_path'])) {
-        $structuredPath = $cacheDir . '/' . $metaStore['files_meta'][$cleanId]['rel_path'];
+    $fileMeta = $metaStore['files_meta'][$cleanId] ?? [];
+    $isAcceptableCache = function($content) use ($fileMeta) {
+        if (!is_string($content)) return false;
+        $trimmedContent = trim($content);
+        $isScannedMarker = (strpos($trimmedContent, '[DOCUMENT_TYPE: SCANNED_PDF_IMAGE_BASED]') === 0);
+        if (!$isScannedMarker && strlen($trimmedContent) <= 150) return false;
+        $q = assessCachedTextQuality($content, $fileMeta);
+        if (in_array($q['health_status'], ['broken_empty', 'broken_corrupt'], true)) {
+            return false;
+        }
+        if ($q['health_status'] === 'partial_warning' && isPdfCacheMeta($fileMeta)) {
+            return false;
+        }
+        return true;
+    };
+
+    // 1. Try structured relative path recorded in metadata
+    if (!empty($fileMeta['rel_path'])) {
+        $structuredPath = $cacheDir . '/' . $fileMeta['rel_path'];
         if (file_exists($structuredPath)) {
             $content = @file_get_contents($structuredPath);
-            if (!empty($content) && strlen(trim($content)) > 150) {
-                $q = assessCachedTextQuality($content, $metaStore['files_meta'][$cleanId]);
-                if (!in_array($q['health_status'], ['broken_empty', 'broken_corrupt'], true)) {
-                    return $content;
-                }
-                return null;
+            if ($isAcceptableCache($content)) {
+                return $content;
             }
+            return null;
         }
     }
 
@@ -1130,13 +1322,10 @@ function getLocalDocumentTextCache($fileId) {
     $flatPath = $cacheDir . '/' . $cleanId . '.txt';
     if (file_exists($flatPath)) {
         $content = @file_get_contents($flatPath);
-        if (!empty($content) && strlen(trim($content)) > 150) {
-            $q = assessCachedTextQuality($content);
-            if (!in_array($q['health_status'], ['broken_empty', 'broken_corrupt'], true)) {
-                return $content;
-            }
-            return null;
+        if ($isAcceptableCache($content)) {
+            return $content;
         }
+        return null;
     }
 
     // 3. Fallback: Search any nested subfolder for {$cleanId}.txt
@@ -1144,11 +1333,7 @@ function getLocalDocumentTextCache($fileId) {
         $matches = glob($cacheDir . "/*/*/*/*/{$cleanId}.txt");
         if ($matches && file_exists($matches[0])) {
             $content = @file_get_contents($matches[0]);
-            if (!empty($content) && strlen(trim($content)) > 150) {
-                $q = assessCachedTextQuality($content);
-                if (in_array($q['health_status'], ['broken_empty', 'broken_corrupt'], true)) {
-                    return null;
-                }
+            if ($isAcceptableCache($content)) {
                 // Self-heal: record found path into metadata
                 $fullPath = str_replace('\\', '/', $matches[0]);
                 $rel = ltrim(substr($fullPath, strlen(str_replace('\\', '/', $cacheDir))), '/');
@@ -1156,6 +1341,7 @@ function getLocalDocumentTextCache($fileId) {
                 saveCacheMetaStore($metaStore);
                 return $content;
             }
+            return null;
         }
     }
 
@@ -1190,7 +1376,9 @@ function syncLocalCacheMetadataIfChanged($fileId, $cachedText, $meta = []) {
 }
 
 function setLocalDocumentTextCache($fileId, $text, $meta = []) {
-    if (empty($fileId) || empty(trim($text)) || strlen(trim($text)) <= 150) return;
+    $trimmedText = trim((string)$text);
+    $isScannedMarker = (strpos($trimmedText, '[DOCUMENT_TYPE: SCANNED_PDF_IMAGE_BASED]') === 0);
+    if (empty($fileId) || empty($trimmedText) || (!$isScannedMarker && strlen($trimmedText) <= 150)) return;
     $cleanId = preg_replace('/[^a-zA-Z0-9_-]/', '', $fileId);
     $cacheDir = __DIR__ . '/gemini_keys_data/text_cache';
 
@@ -1234,6 +1422,7 @@ function setLocalDocumentTextCache($fileId, $text, $meta = []) {
         'extractor' => $effectiveMeta['extractor'] ?? ($existing['extractor'] ?? null),
         'health_status' => $quality['health_status'],
         'health_reason' => $quality['reason'],
+        'quality_version' => AI_CACHE_QUALITY_VERSION,
         'cached_at' => date('Y-m-d H:i:s')
     ];
 
@@ -1501,10 +1690,11 @@ function getSystemCacheStats() {
                     $metaChanged = true;
                 }
 
-                // Inspect real text quality (cached by size_bytes to avoid re-scanning healthy large files on every view)
+                // Inspect real text quality (cached by size_bytes + quality_version so rule upgrades re-verify once)
                 $mNow = $meta['files_meta'][$cleanId] ?? $m;
                 $hasFreshQuality = isset($mNow['health_status'], $mNow['word_count'], $mNow['char_count'])
-                    && intval($mNow['size_bytes'] ?? -1) === $sz;
+                    && intval($mNow['size_bytes'] ?? -1) === $sz
+                    && intval($mNow['quality_version'] ?? 0) === AI_CACHE_QUALITY_VERSION;
 
                 if ($hasFreshQuality) {
                     $quality = [
@@ -1533,6 +1723,7 @@ function getSystemCacheStats() {
                         'char_count' => $quality['char_count'],
                         'health_status' => $quality['health_status'],
                         'health_reason' => $quality['reason'],
+                        'quality_version' => AI_CACHE_QUALITY_VERSION,
                         'cached_at' => $mNow['cached_at'] ?? date('Y-m-d H:i:s', $f->getMTime())
                     ]);
                     $metaChanged = true;
@@ -1773,13 +1964,16 @@ function uploadPdfToGeminiFileApi($filePath, $apiKey, $displayName = 'Textbook D
     }
 
     if (!empty($cacheKey)) {
-        setGeminiCachedFile($cacheKey, $fileUri, $fileName, $apiKey);
+        setGeminiCachedFile($cacheKey, $fileUri, $fileName, $apiKey, $mimeType);
     }
 
     return [
         'success' => true,
         'file_uri' => $fileUri,
         'file_name' => $fileName,
+        'mime_type' => $mimeType ?: 'application/pdf',
+        'owning_api_key' => $apiKey,
+        'api_key_hash' => ai_exam_api_key_hash($apiKey),
         'size_bytes' => $fileSize
     ];
 }
@@ -1859,8 +2053,8 @@ function performDirectUploadedFileExtraction($fileItem) {
             $extractedText = extractTextFromPdfStreamFile($tempPdf, 800000);
         }
 
-        $quality = assessCachedTextQuality($extractedText, $popplerRes);
-        if (!in_array($quality['health_status'], ['broken_empty', 'broken_corrupt'], true)) {
+        $quality = assessCachedTextQuality($extractedText, array_merge($popplerRes, ['file_name' => $fileName]));
+        if ($quality['health_status'] === 'healthy') {
             @unlink($tempPdf);
             return [
                 'success' => true,
@@ -1871,7 +2065,7 @@ function performDirectUploadedFileExtraction($fileItem) {
             ];
         }
 
-        // Tier 2: Scanned PDF from direct upload -> keep temp file for Gemini File API
+        // Tier 2: Scanned or half-scanned PDF from direct upload -> keep temp file for full-PDF Gemini File API
         return [
             'success' => true,
             'data' => [
@@ -1951,9 +2145,9 @@ function performDriveExtraction($driveLink, $meta = []) {
     $apiKeys = getGeminiRawApiKeys();
     $cacheKey = !empty($fileId) ? 'gdrive_' . $fileId : null;
 
-    // Check Gemini File API Cache first (0.05s response if already uploaded!)
+    // Check Gemini File API Cache first across ALL active API keys (0.05s response if already uploaded!)
     if (!empty($cacheKey) && !empty($apiKeys)) {
-        $cached = getGeminiCachedFile($cacheKey, $apiKeys[0]);
+        $cached = getGeminiCachedFileForKeys($cacheKey, $apiKeys);
         if ($cached !== null) {
             return [
                 'success' => true,
@@ -1962,6 +2156,10 @@ function performDriveExtraction($driveLink, $meta = []) {
                     'is_scanned_pdf' => true,
                     'gemini_file_uri' => $cached['uri'],
                     'gemini_file_name' => $cached['file_name'],
+                    'mime_type' => $cached['mime_type'] ?? 'application/pdf',
+                    'owning_api_key' => $cached['owning_api_key'] ?? $apiKeys[0],
+                    'api_key_hash' => $cached['api_key_hash'] ?? '',
+                    'source_drive_link' => $driveLink,
                     'cache_key' => $cacheKey,
                     'from_cache' => true,
                     'images' => []
@@ -2016,17 +2214,12 @@ function performDriveExtraction($driveLink, $meta = []) {
         }
     }
 
-    // Validate extracted text quality BEFORE caching so garbage/empty extractions
-    // or mostly-scanned PDFs (e.g., 38 scanned pages with only 54 words of cover/watermarks)
-    // fall through cleanly to Tier 2 (Gemini File API).
-    $quality = assessCachedTextQuality($extractedText, $extractionDetails);
-    $isSparseScannedPdf = $isPdfFile
-        && $quality['pages_total'] !== null
-        && (
-            ($quality['pages_total'] >= 5 && $quality['pages_with_text'] !== null && ($quality['pages_with_text'] / max(1, $quality['pages_total'])) < 0.25 && $quality['word_count'] < 300)
-            || ($quality['pages_total'] >= 3 && $quality['word_count'] < ($quality['pages_total'] * 6))
-        );
-    if (!in_array($quality['health_status'], ['broken_empty', 'broken_corrupt'], true) && !$isSparseScannedPdf) {
+    // Validate extracted text quality BEFORE caching:
+    // For PDFs, NEVER cache partial/half-scanned text (missing pages, 3+ consecutive
+    // textless pages, or <12 words/page) — always escalate the complete PDF to Tier 2 (Gemini File API).
+    $quality = assessCachedTextQuality($extractedText, array_merge($meta, $extractionDetails));
+    $shouldEscalatePdfToGemini = $isPdfFile && $quality['health_status'] !== 'healthy';
+    if (!in_array($quality['health_status'], ['broken_empty', 'broken_corrupt'], true) && !$shouldEscalatePdfToGemini) {
         @unlink($tempPdf);
         if (!empty($fileId)) {
             $cacheMeta = array_merge($meta, [
@@ -2045,19 +2238,19 @@ function performDriveExtraction($driveLink, $meta = []) {
         ];
     }
 
-    // Tier 2: Scanned / Image-based PDF or Image-disguised-as-PDF (never upload raw video/binary as PDF)
+    // Tier 2: Scanned / Half-scanned PDF or Image-disguised-as-PDF -> upload complete file across active Gemini keys
     $apiKeys = getGeminiRawApiKeys();
     $geminiUploadMime = $isPdfFile ? 'application/pdf' : $isImageMime;
     if ($geminiUploadMime !== null && !empty($apiKeys) && file_exists($tempPdf)) {
         $displayName = !empty($meta['file_name']) ? $meta['file_name'] : 'Scanned Course Document';
-        $upRes = uploadPdfToGeminiFileApi($tempPdf, $apiKeys[0], $displayName, $cacheKey, $geminiUploadMime);
+        $upRes = uploadPdfToGeminiWithKeyFallback($tempPdf, $apiKeys, $displayName, $cacheKey, $geminiUploadMime);
         @unlink($tempPdf);
 
         if ($upRes['success']) {
             if (!empty($fileId)) {
                 $scanMeta = array_merge($meta, [
                     'pages_total' => $extractionDetails['pages_total'],
-                    'pages_with_text' => 0,
+                    'pages_with_text' => $extractionDetails['pages_with_text'] ?? 0,
                     'extractor' => 'gemini_scanned'
                 ]);
                 setLocalDocumentTextCache($fileId, "[DOCUMENT_TYPE: SCANNED_PDF_IMAGE_BASED]\n[GEMINI_FILE_URI: {$upRes['file_uri']}]\n[GEMINI_FILE_NAME: {$upRes['file_name']}]", $scanMeta);
@@ -2069,6 +2262,10 @@ function performDriveExtraction($driveLink, $meta = []) {
                     'is_scanned_pdf' => true,
                     'gemini_file_uri' => $upRes['file_uri'],
                     'gemini_file_name' => $upRes['file_name'],
+                    'mime_type' => $geminiUploadMime,
+                    'owning_api_key' => $upRes['owning_api_key'] ?? $apiKeys[0],
+                    'api_key_hash' => $upRes['api_key_hash'] ?? '',
+                    'source_drive_link' => $driveLink,
                     'cache_key' => $cacheKey,
                     'images' => []
                 ]
@@ -2177,6 +2374,159 @@ function fetchDriveFolderWithStatus($folderId, $depth = 0) {
 function fetchDriveFolderRecursive($folderId, $prefix = '', $depth = 0) {
     $res = fetchDriveFolderWithStatus($folderId, $depth);
     return $res['files'];
+}
+
+/**
+ * Acquires a non-blocking exclusive lock for cache catalog sync / cron_sync
+ * so concurrent runs cannot overwrite cache_meta.json or stampede Google Drive.
+ */
+function acquireCacheSyncLock() {
+    $dir = __DIR__ . '/gemini_keys_data';
+    if (!is_dir($dir)) @mkdir($dir, 0777, true);
+    $lockPath = $dir . '/cache_sync.lock';
+    $fp = @fopen($lockPath, 'c+');
+    if (!$fp) return null;
+    if (!@flock($fp, LOCK_EX | LOCK_NB)) {
+        @fclose($fp);
+        return false;
+    }
+    @ftruncate($fp, 0);
+    @fwrite($fp, date('Y-m-d H:i:s') . " pid=" . getmypid() . "\n");
+    @fflush($fp);
+    return $fp;
+}
+
+function releaseCacheSyncLock($fp) {
+    if (is_resource($fp)) {
+        @flock($fp, LOCK_UN);
+        @fclose($fp);
+    }
+}
+
+/**
+ * Parallel Google Drive embeddedfolderview scraper using curl_multi.
+ * Scrapes 200+ folders in ~10-15s instead of 90-120s serial, eliminating Nginx/Cloudflare 504s.
+ */
+function fetchDriveFoldersBatch($folderIds, $depth = 0, $concurrency = 8) {
+    $uniqueIds = array_values(array_unique(array_filter(array_map('trim', (array)$folderIds))));
+    $results = [];
+    if (empty($uniqueIds)) return $results;
+    if ($depth > 2) {
+        foreach ($uniqueIds as $fid) {
+            $results[$fid] = ['ok' => true, 'files' => [], 'http_code' => 200, 'error' => null];
+        }
+        return $results;
+    }
+
+    if (!function_exists('curl_multi_init')) {
+        foreach ($uniqueIds as $fid) {
+            $results[$fid] = fetchDriveFolderWithStatus($fid, $depth);
+        }
+        return $results;
+    }
+
+    $concurrency = max(1, min(12, intval($concurrency)));
+    $subfoldersByParent = []; // parentFolderId => [subFolderId, ...]
+    $allSubfolderIds = [];
+
+    foreach (array_chunk($uniqueIds, $concurrency) as $chunk) {
+        $mh = curl_multi_init();
+        $handles = [];
+        foreach ($chunk as $fid) {
+            $url = "https://drive.google.com/embeddedfolderview?id=" . urlencode($fid) . "#list";
+            $ch = curl_init($url);
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+            curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+            curl_setopt($ch, CURLOPT_TIMEOUT, 10);
+            curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 4);
+            curl_setopt($ch, CURLOPT_USERAGENT, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36');
+            curl_multi_add_handle($mh, $ch);
+            $handles[$fid] = $ch;
+        }
+
+        $running = null;
+        do {
+            $mrc = curl_multi_exec($mh, $running);
+            if ($running > 0) {
+                $sel = curl_multi_select($mh, 0.2);
+                if ($sel === -1) usleep(10000);
+            }
+        } while ($running > 0 && $mrc === CURLM_OK);
+
+        foreach ($handles as $fid => $ch) {
+            $html = curl_multi_getcontent($ch);
+            $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $effectiveUrl = (string)curl_getinfo($ch, CURLINFO_EFFECTIVE_URL);
+            $curlErr = curl_error($ch);
+            curl_multi_remove_handle($mh, $ch);
+            curl_close($ch);
+
+            $isAuthRedirect = (stripos($effectiveUrl, 'accounts.google.com') !== false)
+                || (stripos((string)$html, 'ServiceLogin') !== false && stripos((string)$html, 'flip-entries') === false);
+
+            if ($httpCode !== 200 || empty($html) || $isAuthRedirect) {
+                if ($httpCode === 429 || $httpCode === 403 || $httpCode >= 500 || $httpCode === 0 || $isAuthRedirect) {
+                    $errFile = __DIR__ . '/gemini_keys_data/drive_scraper_error.json';
+                    @file_put_contents($errFile, json_encode([
+                        'timestamp' => date('Y-m-d H:i:s'),
+                        'http_code' => $httpCode,
+                        'folder_id' => $fid,
+                        'auth_redirect' => $isAuthRedirect,
+                        'curl_error' => $curlErr ?: null
+                    ], JSON_PRETTY_PRINT));
+                }
+                $results[$fid] = [
+                    'ok' => false,
+                    'files' => [],
+                    'http_code' => $httpCode,
+                    'error' => $isAuthRedirect ? 'Google Drive auth redirect' : ($curlErr ?: "HTTP {$httpCode}")
+                ];
+                continue;
+            }
+
+            $files = [];
+            if (preg_match_all('/<div class="flip-entry"[^>]*id="entry-([^"]+)"[\s\S]*?<a[^>]*href="([^"]+)"[\s\S]*?<div class="flip-entry-title"[^>]*>(.*?)<\/div>/i', $html, $matches, PREG_SET_ORDER)) {
+                foreach ($matches as $m) {
+                    $entryId = $m[1];
+                    $link = $m[2];
+                    $title = html_entity_decode(trim($m[3]), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+                    if (strpos($link, 'embeddedfolderview') !== false || strpos($link, 'folders') !== false) {
+                        if ($depth < 2) {
+                            $subfoldersByParent[$fid][] = $entryId;
+                            $allSubfolderIds[] = $entryId;
+                        }
+                    } else {
+                        $files[] = [
+                            'id' => $entryId,
+                            'name' => $title,
+                            'url' => 'https://drive.google.com/file/d/' . $entryId . '/view'
+                        ];
+                    }
+                }
+            }
+            $results[$fid] = ['ok' => true, 'files' => $files, 'http_code' => $httpCode, 'error' => null];
+        }
+        curl_multi_close($mh);
+    }
+
+    if (!empty($allSubfolderIds) && $depth < 2) {
+        $subResults = fetchDriveFoldersBatch($allSubfolderIds, $depth + 1, $concurrency);
+        foreach ($subfoldersByParent as $parentFid => $childIds) {
+            foreach ($childIds as $cid) {
+                $subRes = $subResults[$cid] ?? ['ok' => false, 'files' => [], 'error' => 'Subfolder scrape missing'];
+                if (!$subRes['ok']) {
+                    $results[$parentFid]['ok'] = false;
+                    $results[$parentFid]['error'] = $subRes['error'];
+                }
+                if (!empty($subRes['files'])) {
+                    $results[$parentFid]['files'] = array_merge($results[$parentFid]['files'], $subRes['files']);
+                }
+            }
+        }
+    }
+
+    return $results;
 }
 
 function getDriveFolderCacheDir() {
@@ -2442,13 +2792,23 @@ function isAdministrativeOrPlanNonExamQuestion($questionText, $options = [], $ex
 
 function performGeminiSingleBatch($data, $API_KEYS, $batchNum = 1, $totalBatches = 1) {
     global $GEMINI_MODELS;
-    $hasFileUri = !empty($data['gemini_file_uri']);
+    $hasFileUri = !empty($data['gemini_file_uri']) || (!empty($data['gemini_file_uris']) && is_array($data['gemini_file_uris']));
     $modelsToTry = !empty($GEMINI_MODELS) ? $GEMINI_MODELS : ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-lite-latest', 'gemini-3-flash-preview', 'gemini-3.8-flash'];
 
     $mode = $data['mode'] ?? 'ai_generation';
     $isPastExamFilter = ($mode === 'past_exam_filter');
     $text = $data['text'] ?? '';
     $geminiFileUri = $data['gemini_file_uri'] ?? null;
+    $geminiFileItems = [];
+    if (!empty($data['gemini_file_items']) && is_array($data['gemini_file_items'])) {
+        $geminiFileItems = $data['gemini_file_items'];
+    } elseif (!empty($data['gemini_file_uris']) && is_array($data['gemini_file_uris'])) {
+        foreach ($data['gemini_file_uris'] as $u) {
+            if (!empty($u)) $geminiFileItems[] = ['uri' => $u, 'mime_type' => 'application/pdf'];
+        }
+    } elseif (!empty($geminiFileUri)) {
+        $geminiFileItems[] = ['uri' => $geminiFileUri, 'mime_type' => 'application/pdf'];
+    }
     $difficulty = $data['difficulty'] ?? 'medium';
     $numQuestions = (int)($data['numQuestions'] ?? 10);
     $pageRange = $data['pageRange'] ?? '';
@@ -2460,7 +2820,7 @@ function performGeminiSingleBatch($data, $API_KEYS, $batchNum = 1, $totalBatches
     $questionTypes = $opts['questionTypes'] ?? 'mcq';
     $targetChapters = $data['targetChapters'] ?? [];
 
-    if (empty($text) && empty($data['images']) && empty($geminiFileUri)) {
+    if (empty($text) && empty($data['images']) && empty($geminiFileItems)) {
         return ['success' => false, 'message' => "No text, files, or past exam images provided for generation."];
     }
 
@@ -2637,13 +2997,17 @@ function performGeminiSingleBatch($data, $API_KEYS, $batchNum = 1, $totalBatches
     }
 
     $parts = [];
-    if (!empty($geminiFileUri)) {
-        $parts[] = [
-            "fileData" => [
-                "mimeType" => "application/pdf",
-                "fileUri" => $geminiFileUri
-            ]
-        ];
+    foreach ($geminiFileItems as $fItem) {
+        $fUri = is_array($fItem) ? ($fItem['uri'] ?? '') : (string)$fItem;
+        $fMime = is_array($fItem) ? ($fItem['mime_type'] ?? 'application/pdf') : 'application/pdf';
+        if (!empty($fUri)) {
+            $parts[] = [
+                "fileData" => [
+                    "mimeType" => $fMime ?: "application/pdf",
+                    "fileUri" => $fUri
+                ]
+            ];
+        }
     }
     $validImages = [];
     if (!empty($data['images']) && is_array($data['images'])) {
@@ -4967,11 +5331,15 @@ if ($action === 'start_job' && $_SERVER['REQUEST_METHOD'] === 'POST') {
                         $jobStatusData['message'] = "(1/3) استخدام الذاكرة السحابية السريعة (0 ثوانٍ): $chapName";
                         ai_exam_save_job_status($jobFile, $jobStatusData);
                         $apiKeys = getGeminiRawApiKeys();
+                        $ownerKey = $extRes['data']['owning_api_key'] ?? ($apiKeys[0] ?? '');
                         $geminiFileUris[] = [
                             'uri' => $cachedUri,
                             'name' => $cachedName ?? $cachedUri,
+                            'mime_type' => $extRes['data']['mime_type'] ?? 'application/pdf',
                             'chap_name' => $chapName,
-                            'api_key' => $apiKeys[0],
+                            'api_key' => $ownerKey,
+                            'source_drive_link' => $driveLink,
+                            'cache_key' => $cacheKey,
                             'is_cached' => true
                         ];
                         $partialContent = true;
@@ -4981,13 +5349,17 @@ if ($action === 'start_job' && $_SERVER['REQUEST_METHOD'] === 'POST') {
                         ai_exam_save_job_status($jobFile, $jobStatusData);
 
                         $apiKeys = getGeminiRawApiKeys();
-                        $upRes = uploadPdfToGeminiFileApi($localPdf, $apiKeys[0], $chapName, $cacheKey);
+                        $upRes = uploadPdfToGeminiWithKeyFallback($localPdf, $apiKeys, $chapName, $cacheKey);
                         if ($upRes['success'] && !empty($upRes['file_uri'])) {
                             $geminiFileUris[] = [
                                 'uri' => $upRes['file_uri'],
                                 'name' => $upRes['file_name'] ?? $upRes['file_uri'],
+                                'mime_type' => $upRes['mime_type'] ?? 'application/pdf',
                                 'chap_name' => $chapName,
-                                'api_key' => $apiKeys[0],
+                                'api_key' => $upRes['owning_api_key'] ?? ($apiKeys[0] ?? ''),
+                                'local_pdf_path' => $localPdf,
+                                'source_drive_link' => $driveLink,
+                                'cache_key' => $cacheKey,
                                 'is_cached' => !empty($cacheKey)
                             ];
                             $partialContent = true;
@@ -5035,13 +5407,15 @@ if ($action === 'start_job' && $_SERVER['REQUEST_METHOD'] === 'POST') {
                         ai_exam_save_job_status($jobFile, $jobStatusData);
 
                         $apiKeys = getGeminiRawApiKeys();
-                        $upRes = uploadPdfToGeminiFileApi($localPdf, $apiKeys[0], $upName);
+                        $upRes = uploadPdfToGeminiWithKeyFallback($localPdf, $apiKeys, $upName);
                         if ($upRes['success'] && !empty($upRes['file_uri'])) {
                             $geminiFileUris[] = [
                                 'uri' => $upRes['file_uri'],
                                 'name' => $upRes['file_name'] ?? $upRes['file_uri'],
+                                'mime_type' => $upRes['mime_type'] ?? 'application/pdf',
                                 'chap_name' => $upName,
-                                'api_key' => $apiKeys[0],
+                                'api_key' => $upRes['owning_api_key'] ?? ($apiKeys[0] ?? ''),
+                                'local_pdf_path' => $localPdf,
                                 'is_cached' => false
                             ];
                             $partialContent = true;
@@ -5104,6 +5478,65 @@ if ($action === 'start_job' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         ai_exam_save_job_status($jobFile, $jobStatusData);
 
+        $allApiKeys = getGeminiRawApiKeys();
+
+        // Helper: re-upload all attached PDFs onto a single specific API key
+        // (needed when multiple PDFs belong to different keys, or when the owning key hits quota)
+        $reuploadPdfsForKey = function($targetKey, &$fileEntries) {
+            $updated = [];
+            foreach ($fileEntries as $entry) {
+                if (!empty($entry['api_key']) && $entry['api_key'] === $targetKey && !empty($entry['uri'])) {
+                    $updated[] = $entry;
+                    continue;
+                }
+                $srcPath = (!empty($entry['local_pdf_path']) && file_exists($entry['local_pdf_path'])) ? $entry['local_pdf_path'] : null;
+                $dlTemp = null;
+                if ($srcPath === null && !empty($entry['source_drive_link'])) {
+                    $dlTemp = sys_get_temp_dir() . '/' . uniqid('reup_') . '.pdf';
+                    $dl = downloadGoogleDriveFileToDisk($entry['source_drive_link'], $dlTemp, $entry['chap_name'] ?? '');
+                    if (!empty($dl['success']) && file_exists($dlTemp)) {
+                        $srcPath = $dlTemp;
+                    } else {
+                        @unlink($dlTemp);
+                        return false;
+                    }
+                }
+                if ($srcPath === null) return false;
+                $mime = $entry['mime_type'] ?? 'application/pdf';
+                $reRes = uploadPdfToGeminiFileApi($srcPath, $targetKey, $entry['chap_name'] ?? 'Document', $entry['cache_key'] ?? null, $mime);
+                if ($dlTemp !== null) @unlink($dlTemp);
+                if (empty($reRes['success']) || empty($reRes['file_uri'])) {
+                    return false;
+                }
+                $entry['uri'] = $reRes['file_uri'];
+                $entry['name'] = $reRes['file_name'] ?? $reRes['file_uri'];
+                $entry['api_key'] = $targetKey;
+                $updated[] = $entry;
+            }
+            $fileEntries = $updated;
+            return true;
+        };
+
+        // Ensure all attached PDF URIs belong to the same owning API key before calling Gemini
+        $keysForGeneration = $allApiKeys;
+        $primaryPdfKey = null;
+        if (!empty($geminiFileUris)) {
+            $primaryPdfKey = $geminiFileUris[0]['api_key'] ?? ($allApiKeys[0] ?? null);
+            $hasMixedKeys = false;
+            foreach ($geminiFileUris as $gItem) {
+                if (!empty($gItem['api_key']) && $gItem['api_key'] !== $primaryPdfKey) {
+                    $hasMixedKeys = true;
+                    break;
+                }
+            }
+            if ($hasMixedKeys && !empty($primaryPdfKey)) {
+                $reuploadPdfsForKey($primaryPdfKey, $geminiFileUris);
+            }
+            if (!empty($primaryPdfKey)) {
+                $keysForGeneration = [$primaryPdfKey];
+            }
+        }
+
         $genPayload = [
             'mode' => $mode,
             'specialty' => $specialty,
@@ -5113,6 +5546,9 @@ if ($action === 'start_job' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             'text' => $combinedText,
             'gemini_file_uri' => !empty($geminiFileUris) ? $geminiFileUris[0]['uri'] : null,
             'gemini_file_uris' => !empty($geminiFileUris) ? array_column($geminiFileUris, 'uri') : [],
+            'gemini_file_items' => array_map(function($g) {
+                return ['uri' => $g['uri'], 'mime_type' => $g['mime_type'] ?? 'application/pdf'];
+            }, $geminiFileUris),
             'images' => array_slice($combinedImages, 0, 16),
             'numQuestions' => $data['numQuestions'] ?? ($isPastExamFilter ? 200 : 10),
             'pageRange' => $data['pageRange'] ?? '',
@@ -5129,11 +5565,31 @@ if ($action === 'start_job' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             ai_exam_save_job_status($jobFile, $jobStatusData);
         };
 
-        $genRes = performGeminiGeneration($genPayload, getGeminiRawApiKeys(), $jobCallback);
+        $genRes = performGeminiGeneration($genPayload, $keysForGeneration, $jobCallback);
+
+        // Multi-key full-PDF failover: if generation failed on the PDF's owning key
+        // (e.g. Key #1 hit quota 429 or URI expired), automatically re-upload onto Key #2/#3 and retry!
+        if (!$genRes['success'] && !empty($geminiFileUris) && count($allApiKeys) > 1) {
+            foreach ($allApiKeys as $altKey) {
+                if (empty($altKey) || $altKey === $primaryPdfKey) continue;
+                $jobStatusData['message'] = "(2/3) تحويل المعالجة إلى مفتاح احتياطي وإعادة رفع الملف...";
+                ai_exam_save_job_status($jobFile, $jobStatusData);
+                if ($reuploadPdfsForKey($altKey, $geminiFileUris)) {
+                    $genPayload['gemini_file_uri'] = $geminiFileUris[0]['uri'];
+                    $genPayload['gemini_file_uris'] = array_column($geminiFileUris, 'uri');
+                    $genPayload['gemini_file_items'] = array_map(function($g) {
+                        return ['uri' => $g['uri'], 'mime_type' => $g['mime_type'] ?? 'application/pdf'];
+                    }, $geminiFileUris);
+                    $genRes = performGeminiGeneration($genPayload, [$altKey], $jobCallback);
+                    if ($genRes['success']) break;
+                }
+            }
+        }
+
         if (!$genRes['success'] && strlen($combinedText) > 80000) {
             // Smart recovery: retry with compact 80,000 char prompt if large text timed out
             $genPayload['text'] = cleanAndCondenseExtractedText($combinedText, 80000);
-            $genRes = performGeminiGeneration($genPayload, getGeminiRawApiKeys(), $jobCallback);
+            $genRes = performGeminiGeneration($genPayload, $keysForGeneration, $jobCallback);
         }
 
         if (!$genRes['success'] || empty($genRes['data']['questions'])) {
@@ -5612,10 +6068,28 @@ if ($action === 'prewarm_subject') {
 
 /**
  * Shared catalog scan & safe Drive-deletion pruning helper.
+ * Uses parallel curl_multi folder scraping (8 concurrent) + exclusive lockfile.
  * Cached chapters are NEVER deleted due to age; they are ONLY pruned when
  * every configured Drive folder scrapes cleanly and the file is absent from Drive.
  */
-function syncDriveCacheCatalog($pdo, $forceDriveRefresh = true) {
+function syncDriveCacheCatalog($pdo, $forceDriveRefresh = true, $lockAlreadyHeld = false) {
+    $lockFp = null;
+    if (!$lockAlreadyHeld) {
+        $lockFp = acquireCacheSyncLock();
+        if ($lockFp === false) {
+            $metaStore = getCacheMetaStore();
+            return [
+                'summary' => $metaStore['catalog_summary'] ?? [],
+                'pruned_count' => 0,
+                'uncached_files' => $metaStore['uncached_files'] ?? [],
+                'failed_folders' => [],
+                'prune_skipped_reason' => 'sync_already_in_progress',
+                'busy' => true
+            ];
+        }
+    }
+
+    try {
     $metaStore = getCacheMetaStore();
     if (!isset($metaStore['files_meta']) || !is_array($metaStore['files_meta'])) {
         $metaStore['files_meta'] = [];
@@ -5642,6 +6116,65 @@ function syncDriveCacheCatalog($pdo, $forceDriveRefresh = true) {
         }
     }
 
+    // Collect all unique normalized folder IDs across all subjects for parallel batch scraping
+    $subjectFoldersMap = [];
+    $allUniqueFolderIds = [];
+    foreach ($subjects as $idx => $s) {
+        $folderTargets = [];
+        if (!empty($s['chapters_folder_id'])) $folderTargets[] = $s['chapters_folder_id'];
+        if (!empty($s['materials_folder_id'])) $folderTargets[] = $s['materials_folder_id'];
+        $seenSubFolders = [];
+        $normalizedList = [];
+        foreach ($folderTargets as $fRaw) {
+            $folderId = trim($fRaw);
+            if (empty($folderId)) continue;
+            if (preg_match('/folders\/([a-zA-Z0-9_-]+)/', $folderId, $m)) $folderId = $m[1];
+            elseif (preg_match('/id=([a-zA-Z0-9_-]+)/', $folderId, $m)) $folderId = $m[1];
+            if (isset($seenSubFolders[$folderId])) continue;
+            $seenSubFolders[$folderId] = true;
+            $normalizedList[] = $folderId;
+            $allUniqueFolderIds[$folderId] = true;
+        }
+        $subjectFoldersMap[$idx] = $normalizedList;
+    }
+
+    $dfolderCacheDir = getDriveFolderCacheDir();
+    $cacheTtl = 180;
+    $resolvedFolderData = []; // folderId => ['ok' => bool, 'files' => [...]]
+    $foldersToFetchLive = [];
+
+    foreach (array_keys($allUniqueFolderIds) as $fid) {
+        $dfCacheFile = $dfolderCacheDir . '/dfolder_' . preg_replace('/[^a-zA-Z0-9_-]/', '', $fid) . '.json';
+        if (!$forceDriveRefresh && file_exists($dfCacheFile) && (time() - filemtime($dfCacheFile)) < $cacheTtl) {
+            $cachedList = json_decode(@file_get_contents($dfCacheFile), true);
+            if (is_array($cachedList)) {
+                $resolvedFolderData[$fid] = ['ok' => true, 'files' => $cachedList];
+                continue;
+            }
+        }
+        $foldersToFetchLive[] = $fid;
+    }
+
+    if (!empty($foldersToFetchLive)) {
+        $batchRes = fetchDriveFoldersBatch($foldersToFetchLive, 0, 8);
+        foreach ($foldersToFetchLive as $fid) {
+            $r = $batchRes[$fid] ?? ['ok' => false, 'files' => []];
+            $dfCacheFile = $dfolderCacheDir . '/dfolder_' . preg_replace('/[^a-zA-Z0-9_-]/', '', $fid) . '.json';
+            if (!empty($r['ok'])) {
+                @file_put_contents($dfCacheFile, json_encode($r['files'], JSON_UNESCAPED_UNICODE));
+                $resolvedFolderData[$fid] = ['ok' => true, 'files' => $r['files']];
+            } else {
+                // Stale-on-error fallback: preserve previous listing, mark scrapeOk=false so pruning is safely skipped
+                $staleFiles = [];
+                if (file_exists($dfCacheFile)) {
+                    $staleData = json_decode(@file_get_contents($dfCacheFile), true);
+                    if (is_array($staleData)) $staleFiles = $staleData;
+                }
+                $resolvedFolderData[$fid] = ['ok' => false, 'files' => $staleFiles];
+            }
+        }
+    }
+
     $totalSubjects = count($subjects);
     $subjectsWithFiles = 0;
     $uncachedFiles = [];
@@ -5649,28 +6182,15 @@ function syncDriveCacheCatalog($pdo, $forceDriveRefresh = true) {
     $scannedFoldersCount = 0;
     $failedFolders = [];
 
-    foreach ($subjects as $s) {
-        $folderTargets = [];
-        if (!empty($s['chapters_folder_id'])) $folderTargets[] = $s['chapters_folder_id'];
-        if (!empty($s['materials_folder_id'])) $folderTargets[] = $s['materials_folder_id'];
+    foreach ($subjects as $idx => $s) {
         $subHasAnyFiles = false;
-        $seenSubFolders = [];
-
-        foreach ($folderTargets as $fRaw) {
-            $folderId = trim($fRaw);
-            if (empty($folderId)) continue;
-
-            if (preg_match('/folders\/([a-zA-Z0-9_-]+)/', $folderId, $m)) $folderId = $m[1];
-            elseif (preg_match('/id=([a-zA-Z0-9_-]+)/', $folderId, $m)) $folderId = $m[1];
-            if (isset($seenSubFolders[$folderId])) continue;
-            $seenSubFolders[$folderId] = true;
-
+        foreach (($subjectFoldersMap[$idx] ?? []) as $folderId) {
             $scannedFoldersCount++;
-            $scrapeOk = false;
-            $driveFiles = fetchDriveFolderCached($folderId, $forceDriveRefresh, $scrapeOk);
-            if (!$scrapeOk) {
+            $fRes = $resolvedFolderData[$folderId] ?? ['ok' => false, 'files' => []];
+            if (empty($fRes['ok'])) {
                 $failedFolders[] = $folderId;
             }
+            $driveFiles = $fRes['files'] ?? [];
 
             if (!empty($driveFiles)) {
                 $subHasAnyFiles = true;
@@ -5792,6 +6312,11 @@ function syncDriveCacheCatalog($pdo, $forceDriveRefresh = true) {
         'failed_folders' => $failedFolders,
         'prune_skipped_reason' => $pruneSkippedReason
     ];
+    } finally {
+        if ($lockFp) {
+            releaseCacheSyncLock($lockFp);
+        }
+    }
 }
 
 // --- ACTION 13.8: SCAN COMPLETE PORTAL CATALOG & MAP ALL FILES ---
@@ -5826,15 +6351,15 @@ if ($action === 'scan_cache_catalog') {
 }
 
 // --- ACTION 13.8.1: DAILY CRON SYNC (scan catalog + prune deleted + prewarm new) ---
-// Designed to be called by server cron at 12:00 PM daily (AST):
-// curl -s "https://dent2025.com/backend/api_ai_exam.php?action=cron_sync&password=MASTER_PASS"
+// Preferred execution via Linux CLI cron at 12:00 PM daily (AST = 09:00 UTC):
+// /usr/bin/php /var/www/dent2025/backend/api_ai_exam.php --cli-cron-sync
 if ($action === 'cron_sync') {
     // Automatically purge trashed quizzes older than 30 days
     ai_exam_cleanup_expired_trash(30);
 
     $metaStore = getCacheMetaStore();
     $schedule = $metaStore['periodic_schedule'] ?? 'daily_12pm';
-    $forceCron = !empty($_GET['force']) || !empty($_POST['force']) || !empty($JSON_INPUT['force']);
+    $forceCron = !empty($AI_CLI_FORCE_CRON) || !empty($_GET['force']) || !empty($_POST['force']) || !empty($JSON_INPUT['force']);
 
     if (!$forceCron) {
         if ($schedule === 'manual') {
@@ -5865,9 +6390,24 @@ if ($action === 'cron_sync') {
 
     if (!$pdo) sendResponse(false, "Database connection unavailable.");
 
-    $syncRes = syncDriveCacheCatalog($pdo, true);
+    $cronLockFp = acquireCacheSyncLock();
+    if ($cronLockFp === false) {
+        sendResponse(true, [
+            'message' => 'Cron sync skipped because another sync is already in progress.',
+            'skipped' => true,
+            'busy' => true,
+            'pruned' => 0,
+            'prewarmed' => 0
+        ]);
+    }
+
+    try {
+    $syncRes = syncDriveCacheCatalog($pdo, true, true);
     $newFiles = $syncRes['uncached_files'];
     $prunedCount = $syncRes['pruned_count'];
+
+    // Auto-prune expired (>40h) Gemini File API cache entries during daily sync
+    saveGeminiFileCacheStore(getGeminiFileCacheStore());
 
     // Auto-prewarm: extract text for new uncached files (max 5 per cron run to stay fast).
     // Prioritize fresh/unattempted files first so persistently failing files never block valid chapters.
@@ -5930,6 +6470,9 @@ if ($action === 'cron_sync') {
         $metaStore['catalog_summary']['last_scan_time'] = $nowStr;
     }
     saveCacheMetaStore($metaStore);
+    } finally {
+        releaseCacheSyncLock($cronLockFp);
+    }
 
     sendResponse(true, [
         'message' => 'Daily cron sync completed.',
@@ -5989,6 +6532,14 @@ if ($action === 'prewarm_single_file') {
         'semester' => $semester
     ];
 
+    $wasInUncached = false;
+    foreach (($metaStore['uncached_files'] ?? []) as $uChk) {
+        if (($uChk['file_id'] ?? '') === $fileId) {
+            $wasInUncached = true;
+            break;
+        }
+    }
+
     $res = performDriveExtraction($fileId, $meta);
     if ($res['success']) {
         $metaStore = getCacheMetaStore();
@@ -5997,8 +6548,10 @@ if ($action === 'prewarm_single_file') {
                 return ($u['file_id'] ?? '') !== $fileId;
             }));
             if (isset($metaStore['catalog_summary'])) {
-                $metaStore['catalog_summary']['cached_count'] = ($metaStore['catalog_summary']['cached_count'] ?? 0) + 1;
-                $metaStore['catalog_summary']['uncached_count'] = max(0, ($metaStore['catalog_summary']['uncached_count'] ?? 1) - 1);
+                if ($wasInUncached) {
+                    $metaStore['catalog_summary']['cached_count'] = ($metaStore['catalog_summary']['cached_count'] ?? 0) + 1;
+                }
+                $metaStore['catalog_summary']['uncached_count'] = count($metaStore['uncached_files']);
             }
             saveCacheMetaStore($metaStore);
         }

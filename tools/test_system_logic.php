@@ -757,6 +757,42 @@ $camScannerText = str_repeat("Scanned by CamScanner\n\n\f", 25);
 $camQ = assessCachedTextQuality($camScannerText, ['pages_total' => 25, 'pages_with_text' => 25]);
 assert_test("assessCachedTextQuality strips CamScanner watermark and flags as broken_corrupt", $camQ['health_status'] === 'broken_corrupt' && $camQ['word_count'] === 0);
 
+// 13.9 Smart half-scanned PDF detection, legacy .ppt flagging, multi-PDF & parallel CLI cron invariants
+$halfPdfText = str_repeat("Digital dental radiography sensor principles and x-ray attenuation physics details. ", 30);
+$halfPdfQ = assessCachedTextQuality($halfPdfText, ['pages_total' => 29, 'pages_with_text' => 14, 'extractor' => 'pdftotext', 'file_name' => 'Digital Receptors.pdf']);
+assert_test("Half-scanned PDF (14/29 pages) is flagged partial_warning instead of healthy", $halfPdfQ['health_status'] === 'partial_warning');
+
+$consecBlankText = str_repeat("Normal pathology lecture slide text about cellular injury and necrosis.\f", 8) . "\f\f\f\f" . str_repeat("More lecture content about inflammation and healing.\f", 4);
+$consecQ = assessCachedTextQuality($consecBlankText, ['pages_total' => 16, 'pages_with_text' => 12, 'extractor' => 'pdftotext', 'file_name' => 'Pathology.pdf']);
+assert_test("PDF with 3+ consecutive blank/scanned pages is flagged partial_warning", $consecQ['health_status'] === 'partial_warning' && ($consecQ['max_empty_run'] ?? 0) >= 3);
+
+$sparseWordsPdf = str_repeat("Midterm exam question header text only here. ", 8);
+$sparseQ = assessCachedTextQuality($sparseWordsPdf, ['pages_total' => 5, 'pages_with_text' => 5, 'extractor' => 'pdftotext', 'file_name' => 'Exam.pdf']);
+assert_test("PDF with <12 words/page average is flagged partial_warning for Gemini escalation", $sparseQ['health_status'] === 'partial_warning');
+
+$legacyPptMarker = "[DOCUMENT_TYPE: SCANNED_PDF_IMAGE_BASED]\n[GEMINI_FILE_URI: https://example.com/files/abc]\n[GEMINI_FILE_NAME: files/abc]\n" . str_repeat(" ", 40);
+$legacyPptQ = assessCachedTextQuality($legacyPptMarker, ['file_name' => '7. paralleling tech.ppt']);
+assert_test("Legacy binary .ppt with scanned marker is flagged broken_corrupt instead of healthy scanned_pdf", $legacyPptQ['health_status'] === 'broken_corrupt');
+
+$partialCacheFile = __DIR__ . '/../backend/gemini_keys_data/text_cache/partial_pdf_test_id.txt';
+$partialBody = str_repeat("Slide text on page one with valid clinical terms.\f", 5) . "\f\f\f\f" . str_repeat("Slide text on page ten with valid clinical terms.\f", 2);
+file_put_contents($partialCacheFile, $partialBody);
+$metaBackup = getCacheMetaStore();
+$metaTmp = $metaBackup;
+$metaTmp['files_meta']['partial_pdf_test_id'] = ['file_name' => 'HalfScanned.pdf', 'extractor' => 'pdftotext', 'pages_total' => 11, 'pages_with_text' => 7];
+saveCacheMetaStore($metaTmp);
+assert_test("getLocalDocumentTextCache rejects half-scanned PDF so it escalates to full PDF Gemini", getLocalDocumentTextCache('partial_pdf_test_id') === null);
+saveCacheMetaStore($metaBackup);
+@unlink($partialCacheFile);
+
+assert_test("api_ai_exam.php supports parallel curl_multi Drive scanning, lockfile, CLI cron, and multi-PDF URIs",
+    strpos($aiExamSrc, 'function fetchDriveFoldersBatch(') !== false
+    && strpos($aiExamSrc, 'function acquireCacheSyncLock(') !== false
+    && strpos($aiExamSrc, '--cli-cron-sync') !== false
+    && strpos($aiExamSrc, 'function uploadPdfToGeminiWithKeyFallback(') !== false
+    && strpos($aiExamSrc, 'foreach ($geminiFileItems as $fItem)') !== false
+);
+
 // -----------------------------------------------------------------------------
 // SUMMARY REPORT
 // -----------------------------------------------------------------------------

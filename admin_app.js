@@ -9011,17 +9011,19 @@ window.AdminApp = {
                     </div>
                 `);
             }
-            if (brokenCached.length > 0) {
+            const partialPdfCached = partialCached.filter(f => !String(f.extractor || '').startsWith('office_zip_'));
+            if (brokenCached.length > 0 || partialPdfCached.length > 0) {
+                const totalFixable = brokenCached.length + partialPdfCached.length;
                 alertCards.push(`
                     <div class="p-3 rounded-xl bg-amber-500/[0.06] border border-amber-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
                         <div class="flex items-start gap-2.5 text-gray-200">
                             <svg class="w-4 h-4 text-amber-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
                             <div>
-                                <strong class="text-white block">تم رصد ${brokenCached.length} ملف كاش تالف أو يحتوي نصوصاً مشوّهة</strong>
-                                <span class="text-[11px] text-gray-400">هذه الملفات مخزنة على القرص لكنها فارغة أو تحتوي رموز PDF ثنائية غير صالحة للاختبارات وتحتاج إعادة استخراج.</span>
+                                <strong class="text-white block">تم رصد ${totalFixable} ملف كاش تالف أو ناقص الاستخراج (نصف مصوّر)</strong>
+                                <span class="text-[11px] text-gray-400">هذه الملفات إما تالفة أو استُخرج جزء فقط من صفحاتها. إعادة الاستخراج ستحوّل ملفات PDF المصوّرة جزئياً إلى معالجة PDF كاملة عبر Gemini.</span>
                             </div>
                         </div>
-                        <button onclick="AdminApp.reextractBrokenFiles()" class="btn btn-secondary text-xs py-1 px-2.5 shrink-0">إعادة استخراج التالفة</button>
+                        <button onclick="AdminApp.reextractBrokenFiles()" class="btn btn-secondary text-xs py-1 px-2.5 shrink-0">إعادة استخراج الكل (${totalFixable})</button>
                     </div>
                 `);
             }
@@ -9135,6 +9137,9 @@ window.AdminApp = {
                 extraAction = `<button onclick="AdminApp.reextractBrokenByIndex(${idx})" class="text-amber-300 hover:bg-amber-500/10 border border-amber-500/20 px-2 py-1 rounded-lg text-xs transition" title="إعادة استخراج الملف">إصلاح</button>`;
             } else if (f.health_status === 'partial_warning') {
                 statusBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-lg text-[10px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/25" title="${reasonTitle}">جزئي</span>`;
+                if (!String(f.extractor || '').startsWith('office_zip_')) {
+                    extraAction = `<button onclick="AdminApp.reextractBrokenByIndex(${idx})" class="text-amber-300 hover:bg-amber-500/10 border border-amber-500/20 px-2 py-1 rounded-lg text-xs transition" title="إعادة استخراج وتحويله إلى PDF كامل لـ Gemini">إصلاح</button>`;
+                }
             } else if (f.health_status === 'scanned_pdf') {
                 statusBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-lg text-[10px] font-medium bg-white/[0.06] text-gray-300 border border-white/15" title="${reasonTitle}">PDF مصوّر</span>`;
             }
@@ -9410,12 +9415,16 @@ window.AdminApp = {
         if (this.focusMode && this.focusMode.enabled) {
             cached = cached.filter(f => this.matchesFocusTrack(f));
         }
-        const broken = cached.filter(f => f.health_status === 'broken_empty' || f.health_status === 'broken_corrupt');
+        const broken = cached.filter(f =>
+            f.health_status === 'broken_empty'
+            || f.health_status === 'broken_corrupt'
+            || (f.health_status === 'partial_warning' && !String(f.extractor || '').startsWith('office_zip_'))
+        );
         if (broken.length === 0) {
-            this.showToast('لا توجد ملفات تالفة في الكاش');
+            this.showToast('لا توجد ملفات تالفة أو ناقصة في الكاش');
             return;
         }
-        await this.prewarmFileBatch(broken, 'إعادة استخراج الملفات التالفة');
+        await this.prewarmFileBatch(broken, 'إعادة استخراج الملفات التالفة والجزئية');
     },
 
     saveCacheSettings() {
@@ -9670,6 +9679,8 @@ window.AdminApp = {
                 for (const targetFolderId of folderTargets) {
                     let offset = 0;
                     let hasMore = true;
+                    let folderTotalFiles = 0;
+                    let consecutiveFolderErrors = 0;
 
                     while (hasMore) {
                         try {
@@ -9679,7 +9690,7 @@ window.AdminApp = {
                                     'Content-Type': 'application/json',
                                     'X-Admin-Pass': this.pass || ''
                                 },
-                                signal: (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) ? AbortSignal.timeout(45000) : undefined,
+                                signal: (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) ? AbortSignal.timeout(90000) : undefined,
                                 body: JSON.stringify({
                                     password: this.pass,
                                     subject_id: sub.id,
@@ -9695,8 +9706,12 @@ window.AdminApp = {
 
                             const itemData = await itemRes.json();
                             if (itemData.success && itemData.data) {
+                                consecutiveFolderErrors = 0;
                                 const d = itemData.data;
-                                subTotalFiles += (offset === 0 ? (d.total_files || 0) : 0);
+                                if (offset === 0) {
+                                    folderTotalFiles = d.total_files || 0;
+                                    subTotalFiles += folderTotalFiles;
+                                }
                                 subNewlyCached += (d.newly_cached || 0);
                                 subAlreadyCached += (d.already_cached || 0);
                                 hasMore = (d.has_more === true);
@@ -9715,18 +9730,22 @@ window.AdminApp = {
                                     }
                                 }
                             } else {
-                                hasMore = false;
+                                consecutiveFolderErrors++;
                                 errorsCount++;
+                                offset++;
+                                hasMore = (folderTotalFiles > 0 && offset < folderTotalFiles && consecutiveFolderErrors < 3);
                                 if (consoleEl) {
                                     consoleEl.innerHTML += `<div class="text-red-400">[${new Date().toLocaleTimeString()}] تنبيه (${sNum}/${total}) ${safeSubName}: ${this.escapeHtml(itemData.message || 'خطأ')}</div>`;
                                     consoleEl.scrollTop = consoleEl.scrollHeight;
                                 }
                             }
                         } catch (subErr) {
-                            hasMore = false;
+                            consecutiveFolderErrors++;
                             errorsCount++;
+                            offset++;
+                            hasMore = (folderTotalFiles > 0 && offset < folderTotalFiles && consecutiveFolderErrors < 3);
                             if (consoleEl) {
-                                consoleEl.innerHTML += `<div class="text-red-400">[${new Date().toLocaleTimeString()}] تنبيه (${sNum}/${total}) ${safeSubName}: تعذر الاتصال بالملفات</div>`;
+                                consoleEl.innerHTML += `<div class="text-red-400">[${new Date().toLocaleTimeString()}] تنبيه (${sNum}/${total}) ${safeSubName}: تعذر الاتصال بالملف (تخطّي للملف التالي)</div>`;
                                 consoleEl.scrollTop = consoleEl.scrollHeight;
                             }
                         }
