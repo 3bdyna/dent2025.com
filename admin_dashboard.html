@@ -71,6 +71,112 @@
  #mobile-pill-bar::-webkit-scrollbar { display: none; }
  #mobile-pill-bar { -ms-overflow-style: none; scrollbar-width: none; }
 
+ /* Refined Admin Sidebar (Expanded & Slim Icon Rail) */
+ #desktop-sidebar {
+   width: 15rem;
+   background: var(--dent-bg-modal, #181818);
+   border-left: 1px solid var(--dent-border-card, rgba(255, 255, 255, 0.06));
+   transition: width 0.2s ease;
+ }
+ #mobile-drawer {
+   background: var(--dent-bg-modal, #181818);
+   border-left: 1px solid var(--dent-border-card, rgba(255, 255, 255, 0.08));
+ }
+ #desktop-sidebar.sidebar-collapsed {
+   width: 4.25rem;
+ }
+ #desktop-sidebar.sidebar-collapsed .sidebar-label,
+ #desktop-sidebar.sidebar-collapsed .sidebar-brand-text,
+ #desktop-sidebar.sidebar-collapsed .sidebar-group-header,
+ #desktop-sidebar.sidebar-collapsed .sidebar-footer-meta {
+   display: none !important;
+ }
+ #desktop-sidebar.sidebar-collapsed .sidebar-header-inner {
+   justify-content: center;
+   padding-left: 0.5rem;
+   padding-right: 0.5rem;
+ }
+ #desktop-sidebar.sidebar-collapsed .sidebar-brand-logo {
+   display: none;
+ }
+ #desktop-sidebar.sidebar-collapsed #sidebar-nav {
+   padding-left: 0.5rem;
+   padding-right: 0.5rem;
+ }
+ #desktop-sidebar.sidebar-collapsed .sidebar-group-divider {
+   display: block;
+   height: 1px;
+   background: var(--dent-border-subtle, rgba(255, 255, 255, 0.06));
+   margin: 0.5rem 0.25rem;
+ }
+ #desktop-sidebar.sidebar-collapsed .sidebar-group-items {
+   display: flex !important;
+ }
+ #desktop-sidebar.sidebar-collapsed .tab-btn {
+   justify-content: center;
+   padding-left: 0;
+   padding-right: 0;
+ }
+ #desktop-sidebar.sidebar-collapsed .tab-btn.is-active::before {
+   right: 2px;
+ }
+ #desktop-sidebar.sidebar-collapsed #sidebar-collapse-icon {
+   transform: rotate(180deg);
+ }
+ #desktop-sidebar.sidebar-collapsed #sidebar-logout-btn {
+   padding-left: 0;
+   padding-right: 0;
+ }
+ .sidebar-group-divider { display: none; }
+ .sidebar-nav-item {
+   position: relative;
+   border-radius: 8px;
+   border: 1px solid transparent;
+   color: var(--dent-text-secondary, #a1a1aa);
+   transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+ }
+ .sidebar-nav-item:hover {
+   background: var(--dent-bg-card-hover, rgba(255, 255, 255, 0.05));
+   color: var(--dent-text-primary, #f4f4f5);
+ }
+ .sidebar-nav-item.is-active {
+   background: var(--dent-bg-pill-hover, rgba(255, 255, 255, 0.09));
+   border-color: rgba(255, 255, 255, 0.12);
+   color: var(--dent-text-light, #ffffff);
+   font-weight: 600;
+ }
+ .sidebar-nav-item.is-active::before {
+   content: '';
+   position: absolute;
+   right: 0;
+   top: 50%;
+   transform: translateY(-50%);
+   width: 2.5px;
+   height: 16px;
+   border-radius: 2px;
+   background: var(--dent-accent-primary, #e4e4e7);
+ }
+ .sidebar-nav-item svg {
+   flex-shrink: 0;
+   opacity: 0.72;
+   transition: opacity 0.16s ease;
+ }
+ .sidebar-nav-item:hover svg,
+ .sidebar-nav-item.is-active svg {
+   opacity: 1;
+ }
+ .sidebar-group-chevron {
+   transition: transform 0.18s ease;
+ }
+ .sidebar-group-header.is-collapsed .sidebar-group-chevron {
+   transform: rotate(90deg);
+ }
+ #desktop-sidebar.sidebar-collapsed .sidebar-backup-dot {
+   position: absolute;
+   top: 6px;
+   left: 10px;
+ }
+
  /* Muted admin palette: preserve status meaning without saturated accents. */
  :root {
  --muted-lilac: #aaa6b6;
@@ -311,7 +417,7 @@
       </button>
       
       <!-- Compact Mobile Track Picker Pill -->
-      <button type="button" onclick="AdminApp.openMobileTrackSheet()" id="mobile-header-track-btn" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/5 border border-white/10 hover:bg-white/10 text-xs text-gray-200 transition truncate max-w-[190px]" title="تغيير المسار والترم">
+      <button type="button" onclick="AdminApp.openMobileTrackSheet()" id="mobile-header-track-btn" class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 text-xs text-gray-200 transition truncate max-w-[190px]" title="تغيير المسار والترم">
         <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0"></span>
         <span id="mobile-header-track-text" class="truncate font-medium">طب الأسنان - س3 - ت1</span>
         <svg class="w-3 h-3 text-gray-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -321,7 +427,7 @@
     </div>
 
     <div class="flex items-center gap-1.5 shrink-0">
-      <button type="button" id="portal-mode-mobile-toggle" onclick="AdminApp.togglePortalModeFromTop()" class="px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/15 border border-white/20 text-gray-200 text-xs font-medium transition flex items-center gap-1.5 select-none" title="تغيير وضع تعدد التخصصات للموقع" aria-label="تغيير وضع تعدد التخصصات للموقع">
+      <button type="button" id="portal-mode-mobile-toggle" onclick="AdminApp.togglePortalModeFromTop()" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 border border-white/20 text-gray-200 text-xs font-medium transition flex items-center gap-1.5 select-none" title="تغيير وضع تعدد التخصصات للموقع" aria-label="تغيير وضع تعدد التخصصات للموقع">
         <span id="portal-mode-mobile-dot" class="w-2 h-2 rounded-full bg-gray-400 shrink-0"></span>
         <span id="portal-mode-mobile-label" class="whitespace-nowrap font-medium text-[11px]">جاري التحميل</span>
       </button>
@@ -376,133 +482,225 @@
 
   <!-- Mobile Horizontal Tab Pills Bar (Hidden on mobile; navigation is via Bottom Nav Bar) -->
   <div class="hidden md:hidden overflow-x-auto bg-darker/95 backdrop-blur-md border-b border-white/10 px-2.5 py-2 gap-1.5 shrink-0 select-none shadow-md" id="mobile-pill-bar">
-    <button onclick="AdminApp.switchTab('subjects')" class="pill-tab-btn whitespace-nowrap text-xs px-3 py-1.5 rounded-full bg-white/10 text-white font-medium border border-white/10" data-tab="subjects">المواد والروابط</button>
-    <button onclick="AdminApp.switchTab('classes')" class="pill-tab-btn whitespace-nowrap text-xs px-3 py-1.5 rounded-full bg-white/5 text-gray-400 hover:text-white border border-white/5" data-tab="classes">الجداول</button>
-    <button onclick="AdminApp.switchTab('events')" class="pill-tab-btn whitespace-nowrap text-xs px-3 py-1.5 rounded-full bg-white/5 text-gray-400 hover:text-white border border-white/5" data-tab="events">التقويم</button>
-    <button onclick="AdminApp.switchTab('announcements')" class="pill-tab-btn whitespace-nowrap text-xs px-3 py-1.5 rounded-full bg-white/5 text-gray-400 hover:text-white border border-white/5" data-tab="announcements">الإعلانات</button>
-    <button onclick="AdminApp.switchTab('quizzes')" class="pill-tab-btn whitespace-nowrap text-xs px-3 py-1.5 rounded-full bg-white/5 text-gray-400 hover:text-white border border-white/5" data-tab="quizzes">بنك الاختبارات</button>
-    <button onclick="AdminApp.switchTab('cache')" class="pill-tab-btn whitespace-nowrap text-xs px-3 py-1.5 rounded-full bg-white/5 text-gray-400 hover:text-white border border-white/5" data-tab="cache">الكاش</button>
-    <button onclick="AdminApp.switchTab('gemini')" class="pill-tab-btn whitespace-nowrap text-xs px-3 py-1.5 rounded-full bg-white/5 text-gray-400 hover:text-white border border-white/5" data-tab="gemini">المعالجة الذكية</button>
-    <button onclick="AdminApp.switchTab('passwords')" class="pill-tab-btn whitespace-nowrap text-xs px-3 py-1.5 rounded-full bg-white/5 text-gray-400 hover:text-white border border-white/5" data-tab="passwords">الصلاحيات</button>
-    <button onclick="AdminApp.switchTab('history')" class="pill-tab-btn whitespace-nowrap text-xs px-3 py-1.5 rounded-full bg-white/5 text-gray-400 hover:text-white border border-white/5" data-tab="history">سجل التغييرات</button>
-    <button onclick="AdminApp.switchTab('backups')" class="pill-tab-btn whitespace-nowrap text-xs px-3 py-1.5 rounded-full bg-white/5 text-gray-400 hover:text-white border border-white/5" data-tab="backups">النسخ الاحتياطي</button>
-    <button onclick="AdminApp.switchTab('analytics')" class="pill-tab-btn whitespace-nowrap text-xs px-3 py-1.5 rounded-full bg-white/5 text-gray-400 hover:text-white border border-white/5" data-tab="analytics">تحليلات الزوار</button>
+    <button onclick="AdminApp.switchTab('subjects')" class="pill-tab-btn whitespace-nowrap text-xs px-3 py-1.5 rounded-lg bg-white/10 text-white font-medium border border-white/10" data-tab="subjects">المواد والروابط</button>
+    <button onclick="AdminApp.switchTab('classes')" class="pill-tab-btn whitespace-nowrap text-xs px-3 py-1.5 rounded-lg bg-white/5 text-gray-400 hover:text-white border border-white/5" data-tab="classes">الجداول</button>
+    <button onclick="AdminApp.switchTab('events')" class="pill-tab-btn whitespace-nowrap text-xs px-3 py-1.5 rounded-lg bg-white/5 text-gray-400 hover:text-white border border-white/5" data-tab="events">التقويم</button>
+    <button onclick="AdminApp.switchTab('announcements')" class="pill-tab-btn whitespace-nowrap text-xs px-3 py-1.5 rounded-lg bg-white/5 text-gray-400 hover:text-white border border-white/5" data-tab="announcements">الإعلانات</button>
+    <button onclick="AdminApp.switchTab('quizzes')" class="pill-tab-btn whitespace-nowrap text-xs px-3 py-1.5 rounded-lg bg-white/5 text-gray-400 hover:text-white border border-white/5" data-tab="quizzes">بنك الاختبارات</button>
+    <button onclick="AdminApp.switchTab('cache')" class="pill-tab-btn whitespace-nowrap text-xs px-3 py-1.5 rounded-lg bg-white/5 text-gray-400 hover:text-white border border-white/5" data-tab="cache">الكاش</button>
+    <button onclick="AdminApp.switchTab('gemini')" class="pill-tab-btn whitespace-nowrap text-xs px-3 py-1.5 rounded-lg bg-white/5 text-gray-400 hover:text-white border border-white/5" data-tab="gemini">المعالجة الذكية</button>
+    <button onclick="AdminApp.switchTab('passwords')" class="pill-tab-btn whitespace-nowrap text-xs px-3 py-1.5 rounded-lg bg-white/5 text-gray-400 hover:text-white border border-white/5" data-tab="passwords">الصلاحيات</button>
+    <button onclick="AdminApp.switchTab('history')" class="pill-tab-btn whitespace-nowrap text-xs px-3 py-1.5 rounded-lg bg-white/5 text-gray-400 hover:text-white border border-white/5" data-tab="history">سجل التغييرات</button>
+    <button onclick="AdminApp.switchTab('backups')" class="pill-tab-btn whitespace-nowrap text-xs px-3 py-1.5 rounded-lg bg-white/5 text-gray-400 hover:text-white border border-white/5" data-tab="backups">النسخ الاحتياطي</button>
+    <button onclick="AdminApp.switchTab('analytics')" class="pill-tab-btn whitespace-nowrap text-xs px-3 py-1.5 rounded-lg bg-white/5 text-gray-400 hover:text-white border border-white/5" data-tab="analytics">تحليلات الزوار</button>
   </div>
 
  <!-- Mobile Drawer Overlay -->
  <div id="mobile-drawer-overlay" onclick="AdminApp.closeMobileDrawer()" class="fixed inset-0 z-40 bg-black/70 backdrop-blur-sm hidden md:hidden transition-opacity duration-300 opacity-0"></div>
 
  <!-- Mobile Navigation Drawer -->
- <div id="mobile-drawer" class="fixed inset-y-0 right-0 z-50 w-72 max-w-[85vw] bg-[#161616] border-l border-white/10 flex flex-col justify-between transform translate-x-full md:hidden transition-transform duration-300 ease-in-out shadow-2xl">
+ <div id="mobile-drawer" class="fixed inset-y-0 right-0 z-50 w-72 max-w-[85vw] flex flex-col justify-between transform translate-x-full md:hidden transition-transform duration-300 ease-in-out shadow-2xl">
  <div class="overflow-y-auto custom-scrollbar flex-1">
- <div class="p-5 border-b border-white/10 flex items-center justify-between">
- <div>
- <h2 class="text-xl font-bold text-white tracking-wide">Dent2025 Admin</h2>
- <p class="text-xs text-gray-400 mt-0.5">لوحة التحكم والإدارة الأكاديمية</p>
+ <div class="px-4 py-3.5 border-b border-white/10 flex items-center justify-between">
+ <div class="flex items-center gap-2.5 min-w-0">
+ <img src="/logos/dentistry-sm.webp" alt="Dent2025" class="w-7 h-7 rounded-lg object-cover border border-white/10 shrink-0">
+ <div class="min-w-0">
+ <h2 class="text-sm font-bold text-white tracking-wide leading-tight">Dent2025</h2>
+ <p class="text-[11px] text-zinc-400 truncate">لوحة الإدارة الأكاديمية</p>
  </div>
- <button onclick="AdminApp.closeMobileDrawer()" class="p-2 rounded-lg text-gray-400 hover:text-white hover:bg-white/10" aria-label="إغلاق">
+ </div>
+ <button onclick="AdminApp.closeMobileDrawer()" class="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-white/10" aria-label="إغلاق">
  <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
  </svg>
  </button>
  </div>
- <div class="px-4 pt-3 pb-1 text-[11px] font-bold text-gray-400 uppercase tracking-wider">الأقسام الأكاديمية</div>
- <nav class="px-3 space-y-1" id="mobile-sidebar-nav">
- <button onclick="AdminApp.switchTab('subjects')" class="mobile-tab-btn w-full text-right p-3 rounded-xl transition flex items-center gap-3 bg-white/10 text-white font-semibold" data-tab="subjects">
- المواد والروابط
+ <nav class="p-3 space-y-4" id="mobile-sidebar-nav">
+ <!-- Group 1: Academic -->
+ <div class="space-y-1">
+ <div class="px-2.5 pb-1 text-[10px] font-semibold text-zinc-500 tracking-wider">الأكاديمية</div>
+ <button onclick="AdminApp.switchTab('subjects')" class="mobile-tab-btn sidebar-nav-item is-active w-full text-right px-2.5 py-2 text-[13px] flex items-center gap-2.5" data-tab="subjects">
+ <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg>
+ <span>المواد والروابط</span>
  </button>
- <button onclick="AdminApp.switchTab('classes')" class="mobile-tab-btn w-full text-right p-3 rounded-xl transition flex items-center gap-3 text-gray-400 hover:bg-white/5" data-tab="classes">
- الجداول الدراسية
+ <button onclick="AdminApp.switchTab('classes')" class="mobile-tab-btn sidebar-nav-item w-full text-right px-2.5 py-2 text-[13px] flex items-center gap-2.5" data-tab="classes">
+ <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 10h18M3 14h18M8 6v12m8-12v12M5 4h14a2 2 0 012 2v12a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2z"></path></svg>
+ <span>الجداول الدراسية</span>
  </button>
- <button onclick="AdminApp.switchTab('events')" class="mobile-tab-btn w-full text-right p-3 rounded-xl transition flex items-center gap-3 text-gray-400 hover:bg-white/5" data-tab="events">
- التقويم والأحداث
+ <button onclick="AdminApp.switchTab('events')" class="mobile-tab-btn sidebar-nav-item w-full text-right px-2.5 py-2 text-[13px] flex items-center gap-2.5" data-tab="events">
+ <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+ <span>التقويم والأحداث</span>
  </button>
- <button onclick="AdminApp.switchTab('announcements')" class="mobile-tab-btn w-full text-right p-3 rounded-xl transition flex items-center gap-3 text-gray-400 hover:bg-white/5" data-tab="announcements">
- الإعلانات
+ <button onclick="AdminApp.switchTab('announcements')" class="mobile-tab-btn sidebar-nav-item w-full text-right px-2.5 py-2 text-[13px] flex items-center gap-2.5" data-tab="announcements">
+ <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z"></path></svg>
+ <span>الإعلانات</span>
  </button>
- <button onclick="AdminApp.switchTab('quizzes')" class="mobile-tab-btn w-full text-right p-3 rounded-xl transition flex items-center gap-3 text-gray-400 hover:bg-white/5" data-tab="quizzes">
- بنك الاختبارات الذكية
+ <button onclick="AdminApp.switchTab('quizzes')" class="mobile-tab-btn sidebar-nav-item w-full text-right px-2.5 py-2 text-[13px] flex items-center gap-2.5" data-tab="quizzes">
+ <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path></svg>
+ <span>بنك الاختبارات</span>
  </button>
- 
- <div class="pt-4 px-1 pb-1 text-[11px] font-bold text-gray-400 uppercase tracking-wider">النظام والأدوات</div>
- <button onclick="AdminApp.switchTab('cache')" class="mobile-tab-btn w-full text-right p-3 rounded-xl transition flex items-center gap-3 text-gray-400 hover:bg-white/5" data-tab="cache">
- ذاكرة الكاش والتجهيز
+ </div>
+
+ <!-- Group 2: Monitoring & Backups -->
+ <div class="space-y-1 pt-2 border-t border-white/5" data-master-only="true">
+ <div class="px-2.5 pb-1 text-[10px] font-semibold text-zinc-500 tracking-wider">المتابعة والنسخ</div>
+ <button onclick="AdminApp.switchTab('analytics')" class="mobile-tab-btn sidebar-nav-item w-full text-right px-2.5 py-2 text-[13px] flex items-center gap-2.5" data-tab="analytics">
+ <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
+ <span>تحليلات الزوار</span>
  </button>
- <button onclick="AdminApp.switchTab('gemini')" class="mobile-tab-btn w-full text-right p-3 rounded-xl transition flex items-center gap-3 text-gray-400 hover:bg-white/5" data-tab="gemini">
- مراقبة مفاتيح المعالجة الذكية
+ <button onclick="AdminApp.switchTab('backups')" class="mobile-tab-btn sidebar-nav-item w-full text-right px-2.5 py-2 text-[13px] flex items-center justify-between gap-2" data-tab="backups">
+ <span class="flex items-center gap-2.5 min-w-0">
+ <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"></path></svg>
+ <span>النسخ الاحتياطي</span>
+ </span>
+ <span class="sidebar-backup-dot w-2 h-2 rounded-full bg-zinc-600 shrink-0" title="حالة النسخ الاحتياطي"></span>
  </button>
- <button onclick="AdminApp.switchTab('passwords')" class="mobile-tab-btn w-full text-right p-3 rounded-xl transition flex items-center gap-3 text-gray-400 hover:bg-white/5" data-tab="passwords">
- كلمات المرور والصلاحيات
+ <button onclick="AdminApp.switchTab('history')" class="mobile-tab-btn sidebar-nav-item w-full text-right px-2.5 py-2 text-[13px] flex items-center gap-2.5" data-tab="history">
+ <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+ <span>سجل التغييرات</span>
  </button>
- <button onclick="AdminApp.switchTab('history')" class="mobile-tab-btn w-full text-right p-3 rounded-xl transition flex items-center gap-3 text-gray-400 hover:bg-white/5" data-tab="history">
- سجل التغييرات والاستعادة
+ </div>
+
+ <!-- Group 3: System & Tools -->
+ <div class="space-y-1 pt-2 border-t border-white/5" data-master-only="true">
+ <div class="px-2.5 pb-1 text-[10px] font-semibold text-zinc-500 tracking-wider">إعدادات النظام</div>
+ <button onclick="AdminApp.switchTab('cache')" class="mobile-tab-btn sidebar-nav-item w-full text-right px-2.5 py-2 text-[13px] flex items-center gap-2.5" data-tab="cache">
+ <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+ <span>الكاش والأداء</span>
  </button>
- <button onclick="AdminApp.switchTab('backups')" class="mobile-tab-btn w-full text-right p-3 rounded-xl transition flex items-center gap-3 text-gray-400 hover:bg-white/5" data-tab="backups">
- النسخ الاحتياطي
+ <button onclick="AdminApp.switchTab('gemini')" class="mobile-tab-btn sidebar-nav-item w-full text-right px-2.5 py-2 text-[13px] flex items-center gap-2.5" data-tab="gemini">
+ <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z"></path></svg>
+ <span>مفاتيح الذكاء</span>
  </button>
- <button onclick="AdminApp.switchTab('analytics')" class="mobile-tab-btn w-full text-right p-3 rounded-xl transition flex items-center gap-3 text-gray-400 hover:bg-white/5" data-tab="analytics">
- تحليلات الحضور والزوار
+ <button onclick="AdminApp.switchTab('passwords')" class="mobile-tab-btn sidebar-nav-item w-full text-right px-2.5 py-2 text-[13px] flex items-center gap-2.5" data-tab="passwords">
+ <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"></path></svg>
+ <span>الصلاحيات</span>
  </button>
+ </div>
  </nav>
  </div>
- <div class="p-4 border-t border-white/10 shrink-0">
- <button onclick="AdminApp.logout()" class="btn btn-danger w-full py-2.5 flex items-center justify-center gap-2">
- تسجيل الخروج
+ <div class="p-3 border-t border-white/10 shrink-0 space-y-2">
+ <div id="mobile-user-role" class="text-[11px] text-zinc-400 px-1 truncate hidden"></div>
+ <button onclick="AdminApp.logout()" class="btn btn-danger w-full py-2 text-xs flex items-center justify-center gap-2">
+ <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
+ <span>تسجيل الخروج</span>
  </button>
  </div>
  </div>
 
  <!-- Desktop Sidebar -->
- <aside class="w-64 flex-shrink-0 glass border-l border-white/5 flex flex-col justify-between hidden md:flex z-10">
- <div class="overflow-y-auto custom-scrollbar flex-1">
- <div class="p-6 border-b border-white/5">
- <h1 class="text-2xl font-bold text-white tracking-wide">Dent2025 Admin</h1>
+ <aside id="desktop-sidebar" class="flex-shrink-0 flex-col justify-between hidden md:flex z-10 select-none">
+ <div class="overflow-y-auto custom-scrollbar flex-1 flex flex-col">
+ <!-- Brand + Collapse Toggle -->
+ <div class="sidebar-header-inner px-4 py-3.5 border-b border-white/5 flex items-center justify-between gap-2 shrink-0">
+ <div class="flex items-center gap-2.5 min-w-0">
+ <img src="/logos/dentistry-sm.webp" alt="Dent2025" class="sidebar-brand-logo w-7 h-7 rounded-lg object-cover border border-white/10 shrink-0">
+ <div class="sidebar-brand-text min-w-0">
+ <h1 class="text-sm font-bold text-white tracking-wide leading-tight">Dent2025</h1>
+ <p class="text-[10px] text-zinc-500 leading-tight mt-0.5">لوحة الإدارة</p>
  </div>
- <nav class="p-4 space-y-2" id="sidebar-nav">
- <button onclick="AdminApp.switchTab('subjects')" class="tab-btn w-full text-right p-3 rounded-xl transition flex items-center gap-3 bg-white/5 text-white font-semibold" data-tab="subjects">
- المواد والروابط
+ </div>
+ <button type="button" onclick="AdminApp.toggleSidebarCollapse()" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/5 border border-transparent hover:border-white/10 transition shrink-0" title="طي / توسيع القائمة الجانبية" aria-label="طي أو توسيع القائمة الجانبية">
+ <svg id="sidebar-collapse-icon" class="w-4 h-4 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+ <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M13 5l7 7-7 7M5 5l7 7-7 7"></path>
+ </svg>
  </button>
- <button onclick="AdminApp.switchTab('classes')" class="tab-btn w-full text-right p-3 rounded-xl transition flex items-center gap-3 text-gray-400 hover:bg-white/5" data-tab="classes">
- الجداول الدراسية
+ </div>
+
+ <!-- Grouped Navigation -->
+ <nav class="p-2.5 space-y-3 flex-1" id="sidebar-nav">
+ <!-- Group 1: Academic -->
+ <div class="space-y-0.5">
+ <div class="sidebar-group-header px-2.5 pt-1 pb-1 text-[10px] font-semibold text-zinc-500 tracking-wider">الأكاديمية</div>
+ <div class="sidebar-group-items flex flex-col gap-0.5">
+ <button onclick="AdminApp.switchTab('subjects')" class="tab-btn sidebar-nav-item is-active w-full text-right px-2.5 py-2 text-[13px] flex items-center gap-2.5" data-tab="subjects" title="المواد والروابط">
+ <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg>
+ <span class="sidebar-label truncate">المواد والروابط</span>
  </button>
- <button onclick="AdminApp.switchTab('events')" class="tab-btn w-full text-right p-3 rounded-xl transition flex items-center gap-3 text-gray-400 hover:bg-white/5" data-tab="events">
- التقويم والأحداث
+ <button onclick="AdminApp.switchTab('classes')" class="tab-btn sidebar-nav-item w-full text-right px-2.5 py-2 text-[13px] flex items-center gap-2.5" data-tab="classes" title="الجداول الدراسية">
+ <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 10h18M3 14h18M8 6v12m8-12v12M5 4h14a2 2 0 012 2v12a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2z"></path></svg>
+ <span class="sidebar-label truncate">الجداول الدراسية</span>
  </button>
- <button onclick="AdminApp.switchTab('announcements')" class="tab-btn w-full text-right p-3 rounded-xl transition flex items-center gap-3 text-gray-400 hover:bg-white/5" data-tab="announcements">
- الإعلانات
+ <button onclick="AdminApp.switchTab('events')" class="tab-btn sidebar-nav-item w-full text-right px-2.5 py-2 text-[13px] flex items-center gap-2.5" data-tab="events" title="التقويم والأحداث">
+ <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+ <span class="sidebar-label truncate">التقويم والأحداث</span>
  </button>
- <button onclick="AdminApp.switchTab('quizzes')" class="tab-btn w-full text-right p-3 rounded-xl transition flex items-center gap-3 text-gray-400 hover:bg-white/5" data-tab="quizzes">
- بنك الاختبارات الذكية
+ <button onclick="AdminApp.switchTab('announcements')" class="tab-btn sidebar-nav-item w-full text-right px-2.5 py-2 text-[13px] flex items-center gap-2.5" data-tab="announcements" title="الإعلانات">
+ <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z"></path></svg>
+ <span class="sidebar-label truncate">الإعلانات</span>
  </button>
- <button onclick="AdminApp.switchTab('cache')" class="tab-btn w-full text-right p-3 rounded-xl transition flex items-center gap-3 text-gray-400 hover:bg-white/5" data-tab="cache" title="إدارة الذاكرة السريعة والتجهيز المسبق">
- ذاكرة الكاش والتجهيز
+ <button onclick="AdminApp.switchTab('quizzes')" class="tab-btn sidebar-nav-item w-full text-right px-2.5 py-2 text-[13px] flex items-center gap-2.5" data-tab="quizzes" title="بنك الاختبارات والاستطلاعات">
+ <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path></svg>
+ <span class="sidebar-label truncate">بنك الاختبارات</span>
  </button>
- <button onclick="AdminApp.switchTab('gemini')" class="tab-btn w-full text-right p-3 rounded-xl transition flex items-center gap-3 text-gray-400 hover:bg-white/5" data-tab="gemini">
- مراقبة مفاتيح المعالجة الذكية
+ </div>
+ </div>
+
+ <!-- Group 2: Monitoring & Backups (Master Only) -->
+ <div class="space-y-0.5" data-master-only="true" data-sidebar-group="monitoring">
+ <div class="sidebar-group-divider"></div>
+ <button type="button" onclick="AdminApp.toggleSidebarGroup('monitoring')" class="sidebar-group-header w-full px-2.5 pt-2 pb-1 text-[10px] font-semibold text-zinc-500 hover:text-zinc-300 tracking-wider flex items-center justify-between transition" data-group-toggle="monitoring">
+ <span>المتابعة والنسخ</span>
+ <svg class="sidebar-group-chevron w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
  </button>
- <button onclick="AdminApp.switchTab('passwords')" class="tab-btn w-full text-right p-3 rounded-xl transition flex items-center gap-3 text-gray-400 hover:bg-white/5" data-tab="passwords">
- كلمات المرور والصلاحيات
+ <div class="sidebar-group-items flex flex-col gap-0.5" data-group-body="monitoring">
+ <button onclick="AdminApp.switchTab('analytics')" class="tab-btn sidebar-nav-item w-full text-right px-2.5 py-2 text-[13px] flex items-center gap-2.5" data-tab="analytics" title="تحليلات الحضور والزوار">
+ <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
+ <span class="sidebar-label truncate">تحليلات الزوار</span>
  </button>
- <button onclick="AdminApp.switchTab('history')" class="tab-btn w-full text-right p-3 rounded-xl transition flex items-center gap-3 text-gray-400 hover:bg-white/5" data-tab="history">
- سجل التغييرات والاستعادة
+ <button onclick="AdminApp.switchTab('backups')" class="tab-btn sidebar-nav-item w-full text-right px-2.5 py-2 text-[13px] flex items-center justify-between gap-2" data-tab="backups" title="النسخ الاحتياطي للموقع والملفات">
+ <span class="flex items-center gap-2.5 min-w-0">
+ <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"></path></svg>
+ <span class="sidebar-label truncate">النسخ الاحتياطي</span>
+ </span>
+ <span class="sidebar-backup-dot w-2 h-2 rounded-full bg-zinc-600 shrink-0" title="حالة النسخ الاحتياطي"></span>
  </button>
- <button onclick="AdminApp.switchTab('backups')" class="tab-btn w-full text-right p-3 rounded-xl transition flex items-center gap-3 text-gray-400 hover:bg-white/5" data-tab="backups" title="متابعة جميع النسخ الاحتياطية للموقع">
- النسخ الاحتياطي
+ <button onclick="AdminApp.switchTab('history')" class="tab-btn sidebar-nav-item w-full text-right px-2.5 py-2 text-[13px] flex items-center gap-2.5" data-tab="history" title="سجل التغييرات والاستعادة">
+ <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+ <span class="sidebar-label truncate">سجل التغييرات</span>
  </button>
- <button onclick="AdminApp.switchTab('analytics')" class="tab-btn w-full text-right p-3 rounded-xl transition flex items-center gap-3 text-gray-400 hover:bg-white/5" data-tab="analytics" title="تحليلات الحضور والتفاعل اليومي للطلاب">
- تحليلات الحضور والزوار
+ </div>
+ </div>
+
+ <!-- Group 3: System & Tools (Master Only) -->
+ <div class="space-y-0.5" data-master-only="true" data-sidebar-group="system">
+ <div class="sidebar-group-divider"></div>
+ <button type="button" onclick="AdminApp.toggleSidebarGroup('system')" class="sidebar-group-header w-full px-2.5 pt-2 pb-1 text-[10px] font-semibold text-zinc-500 hover:text-zinc-300 tracking-wider flex items-center justify-between transition" data-group-toggle="system">
+ <span>إعدادات النظام</span>
+ <svg class="sidebar-group-chevron w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
  </button>
+ <div class="sidebar-group-items flex flex-col gap-0.5" data-group-body="system">
+ <button onclick="AdminApp.switchTab('cache')" class="tab-btn sidebar-nav-item w-full text-right px-2.5 py-2 text-[13px] flex items-center gap-2.5" data-tab="cache" title="ذاكرة الكاش والتجهيز المسبق">
+ <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+ <span class="sidebar-label truncate">الكاش والأداء</span>
+ </button>
+ <button onclick="AdminApp.switchTab('gemini')" class="tab-btn sidebar-nav-item w-full text-right px-2.5 py-2 text-[13px] flex items-center gap-2.5" data-tab="gemini" title="مراقبة مفاتيح المعالجة الذكية">
+ <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z"></path></svg>
+ <span class="sidebar-label truncate">مفاتيح الذكاء</span>
+ </button>
+ <button onclick="AdminApp.switchTab('passwords')" class="tab-btn sidebar-nav-item w-full text-right px-2.5 py-2 text-[13px] flex items-center gap-2.5" data-tab="passwords" title="كلمات المرور والصلاحيات">
+ <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"></path></svg>
+ <span class="sidebar-label truncate">الصلاحيات</span>
+ </button>
+ </div>
+ </div>
  </nav>
  </div>
- <div class="p-4 border-t border-white/5 shrink-0">
- <button onclick="AdminApp.logout()" class="btn btn-danger w-full">تسجيل الخروج</button>
+
+ <!-- Compact Footer -->
+ <div class="p-2.5 border-t border-white/5 shrink-0 space-y-2">
+ <div id="sidebar-user-role" class="sidebar-footer-meta px-2 py-1 rounded-lg bg-white/[0.03] border border-white/5 text-[11px] text-zinc-400 truncate hidden"></div>
+ <button id="sidebar-logout-btn" onclick="AdminApp.logout()" class="btn btn-danger w-full py-2 text-xs flex items-center justify-center gap-2" title="تسجيل الخروج">
+ <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
+ <span class="sidebar-label">تسجيل الخروج</span>
+ </button>
  </div>
  </aside>
 
  <!-- Main Content -->
  <main class="flex-1 md:overflow-y-auto bg-dark p-3 sm:p-5 md:p-7 relative min-h-0 md:custom-scrollbar pb-20 md:pb-7 max-w-full overflow-x-hidden">
  <!-- Toast Notification -->
- <div id="toast" class="fixed top-4 sm:top-5 left-1/2 transform -translate-x-1/2 glass px-4 sm:px-6 py-2.5 sm:py-3 rounded-full text-white shadow-lg transition-all duration-300 opacity-0 pointer-events-none z-50 flex items-center gap-2 max-w-[90vw] text-xs sm:text-sm">
+ <div id="toast" class="fixed top-4 sm:top-5 left-1/2 transform -translate-x-1/2 glass px-4 sm:px-6 py-2.5 sm:py-3 rounded-lg text-white shadow-lg transition-all duration-300 opacity-0 pointer-events-none z-50 flex items-center gap-2 max-w-[90vw] text-xs sm:text-sm">
  <span id="toast-icon"></span>
  <span id="toast-msg">تم بنجاح</span>
  </div>
@@ -675,68 +873,64 @@
  </template>
 
  <template id="tpl-backups">
- <div class="space-y-3 sm:space-y-4">
+ <div class="space-y-4">
  <!-- Header -->
  <div class="flex justify-between items-center gap-2 shrink-0">
  <div>
- <h2 class="text-base sm:text-2xl font-bold text-white leading-tight">النسخ الاحتياطي للموقع</h2>
- <p class="text-gray-400 text-xs hidden sm:block mt-0.5">ملخص بسيط لحالة جميع نسخ الموقع والبيانات والملفات</p>
+ <h2 class="text-base sm:text-xl font-bold text-white leading-tight">النسخ الاحتياطي</h2>
+ <p class="text-zinc-400 text-xs mt-0.5">حالة ملفات المواد، قاعدة البيانات، بيانات السيرفر، والكود</p>
  </div>
  <button onclick="AdminApp.loadBackupsDashboard(true)" class="btn btn-primary text-xs py-1.5 px-3 flex items-center gap-1.5 whitespace-nowrap shrink-0">
  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
- <span>تحديث</span>
+ <span>تحديث الفحص</span>
  </button>
  </div>
 
- <!-- Top 4 Summary Cards -->
- <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3 shrink-0">
- <div class="glass p-3 sm:p-4 rounded-xl border border-white/10 text-center">
- <span class="text-[11px] sm:text-xs text-gray-400 block mb-1">الحالة العامة</span>
- <span id="bk-kpi-health" class="text-sm sm:text-lg font-bold text-white">--</span>
+ <!-- Overall Health Banner -->
+ <div id="bk-overall-banner" class="glass p-3.5 sm:p-4 rounded-xl border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+ <div class="flex items-center gap-2.5 min-w-0">
+ <span id="bk-overall-dot" class="w-2.5 h-2.5 rounded-full bg-zinc-500 shrink-0"></span>
+ <div class="min-w-0">
+ <div id="bk-overall-title" class="text-sm font-semibold text-white">جاري فحص أنظمة النسخ الاحتياطي...</div>
+ <div id="bk-overall-sub" class="text-[11px] text-zinc-400 mt-0.5">فحص مباشر للسيرفر، Google Drive، وجهازك الشخصي</div>
  </div>
- <div class="glass p-3 sm:p-4 rounded-xl border border-white/10 text-center">
- <span class="text-[11px] sm:text-xs text-gray-400 block mb-1">آخر نسخة للموقع</span>
- <span id="bk-kpi-last-vps" class="text-sm sm:text-lg font-bold text-slate-200 font-mono">--</span>
  </div>
- <div class="glass p-3 sm:p-4 rounded-xl border border-white/10 text-center">
- <span class="text-[11px] sm:text-xs text-gray-400 block mb-1">إجمالي النسخ</span>
- <span id="bk-kpi-total-count" class="text-sm sm:text-lg font-bold text-slate-200 font-mono">--</span>
+ <div id="bk-overall-meta" class="flex items-center flex-wrap gap-2 text-[11px] text-zinc-400 font-mono shrink-0"></div>
  </div>
- <div class="glass p-3 sm:p-4 rounded-xl border border-white/10 text-center">
- <span class="text-[11px] sm:text-xs text-gray-400 block mb-1">المساحة المستخدمة</span>
- <span id="bk-kpi-total-size" class="text-sm sm:text-lg font-bold text-slate-200 font-mono">--</span>
+
+ <!-- Categorized Backups Sections -->
+ <div id="bk-categories-root" class="space-y-4">
+ <div class="glass p-6 rounded-xl border border-white/10 text-center text-zinc-400 text-xs">
+ جاري تحميل تفاصيل النسخ الاحتياطي...
  </div>
  </div>
 
- <!-- 6 Backup Systems Grid -->
- <div id="bk-systems-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
- <div class="glass p-6 rounded-xl border border-white/10 text-center text-gray-400 text-xs lg:col-span-2">
- جاري فحص النسخ الاحتياطية...
- </div>
- </div>
-
- <!-- Latest VPS Archives Table -->
+ <!-- Latest Server Archives Table -->
  <div class="glass rounded-xl border border-white/10 overflow-hidden shrink-0">
- <div class="p-3 border-b border-white/5 flex justify-between items-center bg-white/[0.02] gap-2 flex-wrap">
+ <div class="p-3 sm:px-4 border-b border-white/5 flex justify-between items-center bg-white/[0.02] gap-2 flex-wrap">
  <div>
- <h3 class="font-semibold text-white text-xs sm:text-sm">أحدث النسخ اليومية على السيرفر</h3>
- <p class="text-[11px] text-gray-400">سجل آخر النسخ المحفوظة تلقائياً للموقع</p>
+ <h3 class="font-semibold text-white text-xs sm:text-sm">سجل النسخ اليومية على السيرفر</h3>
+ <p class="text-[11px] text-zinc-400">قاعدة البيانات + ملفات السيرفر المحفوظة تلقائياً (آخر 14 يوم)</p>
  </div>
- <span id="bk-archives-summary" class="text-[11px] text-gray-400 font-mono">--</span>
+ <div class="flex items-center gap-2">
+ <span id="bk-archives-summary" class="text-[11px] text-zinc-400 font-mono">--</span>
+ <button type="button" id="bk-archives-toggle-btn" onclick="AdminApp.toggleBackupsArchivesList()" class="hidden text-[11px] px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-200 transition">عرض الكل</button>
+ </div>
  </div>
  <div class="overflow-x-auto custom-scrollbar">
- <table class="w-full text-right text-xs min-w-[480px]">
- <thead class="bg-white/5 text-gray-400 border-b border-white/10">
+ <table class="w-full text-right text-xs min-w-[500px]">
+ <thead class="bg-white/[0.03] text-zinc-400 border-b border-white/10">
  <tr>
- <th class="p-3 font-semibold">التاريخ والوقت</th>
- <th class="p-3 font-semibold text-center">قاعدة البيانات</th>
- <th class="p-3 font-semibold text-center">ملفات الموقع</th>
- <th class="p-3 font-semibold text-center">الإجمالي</th>
+ <th class="p-2.5 sm:px-4 font-semibold">التاريخ والوقت</th>
+ <th class="p-2.5 font-semibold text-center">قاعدة البيانات (SQL)</th>
+ <th class="p-2.5 font-semibold text-center">ملفات السيرفر</th>
+ <th class="p-2.5 font-semibold text-center">الإجمالي</th>
+ <th class="p-2.5 sm:px-4 font-semibold text-center">الحالة</th>
  </tr>
  </thead>
  <tbody id="bk-archives-tbody" class="divide-y divide-white/5 font-mono">
  <tr>
- <td colspan="4" class="p-6 text-center text-gray-500 font-sans">جاري تحميل قائمة النسخ...</td>
+ <td colspan="5" class="p-6 text-center text-zinc-500 font-sans">جاري تحميل قائمة النسخ...</td>
  </tr>
  </tbody>
  </table>
@@ -974,37 +1168,20 @@
  <!-- 6. HISTORY & ROLLBACK TAB -->
  <template id="tpl-history">
  <div class="space-y-3 sm:space-y-4">
- <!-- Live Backup Status Card -->
- <div id="backup-status-card" class="glass p-3 sm:p-4 rounded-xl border border-white/10 space-y-3 shrink-0">
- <div class="flex items-center justify-between gap-2 flex-wrap">
- <div class="flex items-center gap-2">
- <h3 class="font-semibold text-white text-xs sm:text-sm">حالة النسخ الاحتياطي للموقع</h3>
- <span id="backup-health-badge" class="inline-flex items-center px-2 py-0.5 rounded-lg text-[10px] font-medium bg-white/5 text-gray-400 border border-white/10">جاري الفحص...</span>
+ <!-- Compact Backup Status Strip -->
+ <div id="backup-status-card" class="glass px-3.5 py-2.5 rounded-xl border border-white/10 flex items-center justify-between gap-3 flex-wrap shrink-0">
+ <div class="flex items-center gap-2.5 flex-wrap text-xs">
+ <span class="font-semibold text-white">النسخ الاحتياطي التلقائي</span>
+ <span id="backup-health-badge" class="inline-flex items-center px-2 py-0.5 rounded-lg text-[11px] font-medium bg-white/5 text-zinc-400 border border-white/10">جاري الفحص...</span>
+ <span class="text-zinc-500 hidden sm:inline">·</span>
+ <span class="text-zinc-400">آخر نسخة: <strong id="backup-last-time" class="font-mono text-zinc-200 font-medium">--</strong></span>
+ <span class="text-zinc-500 hidden md:inline">·</span>
+ <span id="backup-total-size" class="font-mono text-zinc-300 hidden md:inline">--</span>
+ <span class="text-zinc-500 hidden lg:inline">·</span>
+ <span class="text-zinc-400 hidden lg:inline">Drive: <span id="backup-gdrive-status" class="text-zinc-200">--</span></span>
+ <span id="backup-archive-count" class="hidden"></span>
  </div>
- <div class="flex items-center gap-1.5">
- <button onclick="AdminApp.switchTab('backups')" class="text-xs text-sky-300 hover:text-white px-2.5 py-1 rounded-lg bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/20 transition">كل الأنظمة</button>
- <button onclick="AdminApp.loadBackupStatus()" class="text-xs text-gray-300 hover:text-white px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 transition">تحديث</button>
- </div>
- </div>
- <div class="grid grid-cols-2 lg:grid-cols-4 gap-2 text-xs">
- <div class="p-2.5 rounded-lg bg-white/[0.03] border border-white/5">
- <div class="text-[10px] text-gray-400 mb-0.5">آخر نسخة احتياطية</div>
- <div id="backup-last-time" class="font-mono text-white text-xs">--</div>
- </div>
- <div class="p-2.5 rounded-lg bg-white/[0.03] border border-white/5">
- <div class="text-[10px] text-gray-400 mb-0.5">حجم النسخة الكاملة</div>
- <div id="backup-total-size" class="font-mono text-white text-xs">--</div>
- </div>
- <div class="p-2.5 rounded-lg bg-white/[0.03] border border-white/5">
- <div class="text-[10px] text-gray-400 mb-0.5">النسخ المحفوظة بالخادم</div>
- <div id="backup-archive-count" class="font-mono text-white text-xs">--</div>
- </div>
- <div class="p-2.5 rounded-lg bg-white/[0.03] border border-white/5">
- <div class="text-[10px] text-gray-400 mb-0.5">نسخة Google Drive</div>
- <div id="backup-gdrive-status" class="text-white text-xs">--</div>
- </div>
- </div>
- <div id="backup-included-summary" class="text-[11px] text-gray-400">يشمل: قاعدة البيانات والمواد، الاختبارات، التقويم، الإعلانات، الاستطلاعات، الإحصائيات، مؤقت الدراسة، والصلاحيات.</div>
+ <button onclick="AdminApp.switchTab('backups')" class="text-xs text-zinc-200 hover:text-white px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 transition shrink-0">تفاصيل النسخ الاحتياطي</button>
  </div>
 
  <!-- Top row: Save Checkpoint + Undo button -->

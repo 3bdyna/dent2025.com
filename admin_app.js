@@ -27,6 +27,7 @@ window.AdminApp = {
     geminiData: null,
     cacheStatsData: null,
     backupsOverviewData: null,
+    _backupsShowAllRuns: false,
     _classesCohort: null,
     _quillLoadingPromise: null,
     _prefetchScheduled: false,
@@ -85,6 +86,7 @@ window.AdminApp = {
         });
 
         this.initFocusMode();
+        this.initSidebar();
 
         if (this.pass) {
             const overlay = document.getElementById('login-overlay');
@@ -294,17 +296,84 @@ window.AdminApp = {
         }
     },
 
+    initSidebar() {
+        const aside = document.getElementById('desktop-sidebar');
+        if (aside) {
+            let collapsed = false;
+            try { collapsed = localStorage.getItem('dent2025_sidebar_collapsed') === '1'; } catch(e) {}
+            aside.classList.toggle('sidebar-collapsed', collapsed);
+        }
+
+        let groupState = {};
+        try {
+            const raw = localStorage.getItem('dent2025_sidebar_groups');
+            if (raw) groupState = JSON.parse(raw) || {};
+        } catch(e) { groupState = {}; }
+
+        ['monitoring', 'system'].forEach(groupId => {
+            this._applySidebarGroupState(groupId, !!groupState[groupId]);
+        });
+    },
+
+    toggleSidebarCollapse() {
+        const aside = document.getElementById('desktop-sidebar');
+        if (!aside) return;
+        const next = !aside.classList.contains('sidebar-collapsed');
+        aside.classList.toggle('sidebar-collapsed', next);
+        try { localStorage.setItem('dent2025_sidebar_collapsed', next ? '1' : '0'); } catch(e) {}
+    },
+
+    _applySidebarGroupState(groupId, isCollapsed) {
+        const header = document.querySelector(`[data-group-toggle="${groupId}"]`);
+        const body = document.querySelector(`[data-group-body="${groupId}"]`);
+        if (header) header.classList.toggle('is-collapsed', isCollapsed);
+        if (body) body.classList.toggle('hidden', isCollapsed);
+    },
+
+    toggleSidebarGroup(groupId) {
+        const body = document.querySelector(`[data-group-body="${groupId}"]`);
+        if (!body) return;
+        const nextCollapsed = !body.classList.contains('hidden');
+        this._applySidebarGroupState(groupId, nextCollapsed);
+        try {
+            const raw = localStorage.getItem('dent2025_sidebar_groups');
+            const st = raw ? (JSON.parse(raw) || {}) : {};
+            st[groupId] = nextCollapsed;
+            localStorage.setItem('dent2025_sidebar_groups', JSON.stringify(st));
+        } catch(e) {}
+    },
+
+    expandSidebarGroupForTab(tabId) {
+        const btn = document.querySelector(`#sidebar-nav .tab-btn[data-tab="${tabId}"]`);
+        const groupWrap = btn ? btn.closest('[data-sidebar-group]') : null;
+        if (!groupWrap) return;
+        const groupId = groupWrap.dataset.sidebarGroup;
+        const body = document.querySelector(`[data-group-body="${groupId}"]`);
+        if (body && body.classList.contains('hidden')) {
+            this._applySidebarGroupState(groupId, false);
+        }
+    },
+
     applyPermissionsUI() {
         const canManageMaster = !!(this.permissions && this.permissions.manage_passwords);
         const masterOnlyTabs = ['passwords', 'gemini', 'cache', 'history', 'backups', 'analytics'];
         masterOnlyTabs.forEach(tabName => {
             document.querySelectorAll(`[data-tab="${tabName}"]`).forEach(el => {
-                if (canManageMaster) {
-                    el.classList.remove('hidden');
-                } else {
-                    el.classList.add('hidden');
-                }
+                el.classList.toggle('hidden', !canManageMaster);
             });
+        });
+        document.querySelectorAll('[data-master-only="true"]').forEach(el => {
+            el.classList.toggle('hidden', !canManageMaster);
+        });
+        const roleLabel = (this.passkeyInfo && (this.passkeyInfo.label || this.passkeyInfo.name))
+            ? `${this.passkeyInfo.label || this.passkeyInfo.name}${canManageMaster ? ' · Master' : ''}`
+            : (canManageMaster ? 'صلاحية Master' : 'مشرف أكاديمي');
+        ['sidebar-user-role', 'mobile-user-role'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) {
+                el.textContent = roleLabel;
+                el.classList.toggle('hidden', !this.pass);
+            }
         });
         const topPortalControl = document.getElementById('portal-mode-top-control');
         if (topPortalControl) {
@@ -503,40 +572,29 @@ window.AdminApp = {
             'classes': 'الجداول الدراسية',
             'events': 'التقويم والأحداث',
             'announcements': 'الإعلانات',
-            'quizzes': 'بنك الاختبارات الذكية',
-            'cache': 'ذاكرة الكاش والتجهيز',
-            'gemini': 'مراقبة مفاتيح المعالجة الذكية',
-            'passwords': 'الصلاحيات والمفاتيح',
-            'history': 'سجل التغييرات والاستعادة',
+            'quizzes': 'بنك الاختبارات',
+            'cache': 'الكاش والأداء',
+            'gemini': 'مفاتيح الذكاء',
+            'passwords': 'الصلاحيات',
+            'history': 'سجل التغييرات',
             'backups': 'النسخ الاحتياطي',
-            'analytics': 'تحليلات الحضور والزوار'
+            'analytics': 'تحليلات الزوار'
         };
 
         const badge = document.getElementById('mobile-active-tab-badge');
         if (badge && tabNames[tabId]) {
             badge.innerText = tabNames[tabId];
         }
-        
+
         // Desktop sidebar tabs
         document.querySelectorAll('.tab-btn').forEach(btn => {
-            if (btn.dataset.tab === tabId) {
-                btn.classList.add('bg-white/10', 'text-white', 'font-semibold');
-                btn.classList.remove('text-gray-400');
-            } else {
-                btn.classList.remove('bg-white/10', 'text-white', 'font-semibold');
-                btn.classList.add('text-gray-400');
-            }
+            btn.classList.toggle('is-active', btn.dataset.tab === tabId);
         });
+        this.expandSidebarGroupForTab(tabId);
 
         // Mobile drawer tabs
         document.querySelectorAll('.mobile-tab-btn').forEach(btn => {
-            if (btn.dataset.tab === tabId) {
-                btn.classList.add('bg-white/10', 'text-white', 'font-semibold');
-                btn.classList.remove('text-gray-400');
-            } else {
-                btn.classList.remove('bg-white/10', 'text-white', 'font-semibold');
-                btn.classList.add('text-gray-400');
-            }
+            btn.classList.toggle('is-active', btn.dataset.tab === tabId);
         });
 
         // Mobile pills tabs
@@ -3298,38 +3356,45 @@ window.AdminApp = {
             .then(res => {
                 if (res && res.success) {
                     this.backupsOverviewData = res;
+                    this.updateSidebarBackupDot(res);
                 }
                 const d = res && res.success ? res.data : null;
                 if (!d || !d.last_backup_unix) {
                     badge.textContent = 'لا توجد بيانات بعد';
-                    badge.className = 'inline-flex items-center px-2 py-0.5 rounded-lg text-[10px] font-medium bg-white/5 text-gray-400 border border-white/10';
+                    badge.className = 'inline-flex items-center px-2 py-0.5 rounded-lg text-[11px] font-medium bg-white/5 text-zinc-400 border border-white/10';
                     return;
                 }
 
                 const ageHours = Math.max(0, (Date.now() / 1000 - d.last_backup_unix) / 3600);
                 if (ageHours <= 26) {
                     badge.textContent = 'محدّث وسليم';
-                    badge.className = 'inline-flex items-center px-2 py-0.5 rounded-lg text-[10px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+                    badge.className = 'inline-flex items-center px-2 py-0.5 rounded-lg text-[11px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
                 } else {
                     badge.textContent = `متأخر (${Math.round(ageHours)} ساعة)`;
-                    badge.className = 'inline-flex items-center px-2 py-0.5 rounded-lg text-[10px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30';
+                    badge.className = 'inline-flex items-center px-2 py-0.5 rounded-lg text-[11px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30';
                 }
 
                 const dt = new Date(d.last_backup_unix * 1000);
                 timeEl.textContent = dt.toLocaleString('ar-SA', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 
-                const totalMB = (((d.db_size_bytes || 0) + (d.data_size_bytes || 0)) / (1024 * 1024)).toFixed(2);
-                const dbKB = Math.round((d.db_size_bytes || 0) / 1024);
-                sizeEl.textContent = `${totalMB} MB (DB ${dbKB} KB)`;
+                if (sizeEl) {
+                    const totalMB = (((d.db_size_bytes || 0) + (d.data_size_bytes || 0)) / (1024 * 1024)).toFixed(2);
+                    const dbKB = Math.round((d.db_size_bytes || 0) / 1024);
+                    sizeEl.textContent = `${totalMB} MB (DB ${dbKB} KB)`;
+                }
 
-                countEl.textContent = `${d.total_archives || 0} ملف (${d.retention_days || 14} يوم)`;
+                if (countEl) {
+                    countEl.textContent = `${d.total_archives || 0} ملف (${d.retention_days || 14} يوم)`;
+                }
 
-                if (d.gdrive_status === 'synced') {
-                    gdriveEl.innerHTML = '<span class="text-emerald-300 font-medium">متصل ومزامن</span>';
-                } else if (d.gdrive_status === 'failed') {
-                    gdriveEl.innerHTML = '<span class="text-red-400 font-medium">فشل آخر رفع</span>';
-                } else {
-                    gdriveEl.innerHTML = '<span class="text-amber-300 font-medium">بانتظار الربط</span>';
+                if (gdriveEl) {
+                    if (d.gdrive_status === 'synced') {
+                        gdriveEl.innerHTML = '<span class="text-emerald-300 font-medium">متصل ومزامن</span>';
+                    } else if (d.gdrive_status === 'failed') {
+                        gdriveEl.innerHTML = '<span class="text-red-400 font-medium">فشل آخر رفع</span>';
+                    } else {
+                        gdriveEl.innerHTML = '<span class="text-amber-300 font-medium">بانتظار الربط</span>';
+                    }
                 }
             })
             .catch(() => {
@@ -3338,7 +3403,10 @@ window.AdminApp = {
     },
 
     prefetchBackupsOverview() {
-        if (this.backupsOverviewData) return;
+        if (this.backupsOverviewData) {
+            this.updateSidebarBackupDot(this.backupsOverviewData);
+            return;
+        }
         fetch(`${API_BASE}/history_api.php?action=backup_status&_t=${Date.now()}`, {
             headers: { 'X-Admin-Pass': this.pass || '' }
         })
@@ -3346,14 +3414,179 @@ window.AdminApp = {
             .then(res => {
                 if (res && res.success) {
                     this.backupsOverviewData = res;
+                    this.updateSidebarBackupDot(res);
                 }
             })
             .catch(() => {});
     },
 
+    _evaluateBackupsHealth(res) {
+        const d = (res && res.data) || {};
+        const ov = (res && res.overview) || {};
+        const vps = ov.vps_archives || {};
+        const infra = ov.infra || {};
+        const tel = ov.telemetry || {};
+        const pcSync = tel.local_pc_sync || null;
+        const pdfsBak = tel.pdfs_backup || null;
+
+        const nowSec = Date.now() / 1000;
+        const issues = [];
+
+        // 1. PDFs / Chapters (Drive)
+        const pdfUnix = pdfsBak && pdfsBak.reported_unix ? Number(pdfsBak.reported_unix) : null;
+        const pdfAgeH = pdfUnix ? Math.max(0, (nowSec - pdfUnix) / 3600) : null;
+        const pdfHasItems = !!(pdfsBak && ((pdfsBak.files_count || 0) > 0 || (pdfsBak.folders_count || 0) > 0));
+        let pdfTone = 'info', pdfStatus = 'بانتظار التقرير';
+        if (pdfsBak && pdfsBak.status && pdfsBak.status !== 'ok') {
+            pdfTone = 'err';
+            pdfStatus = 'فشل آخر تشغيل';
+            issues.push({ label: 'ملفات المواد (PDFs)', tone: 'err', detail: 'فشل آخر نسخ' });
+        } else if (pdfAgeH !== null) {
+            if (pdfAgeH <= 26 && pdfHasItems) {
+                pdfTone = 'ok';
+                pdfStatus = 'محدّث وسليم';
+            } else if (!pdfHasItems) {
+                pdfTone = 'warn';
+                pdfStatus = 'لا توجد ملفات';
+                issues.push({ label: 'ملفات المواد (PDFs)', tone: 'warn', detail: '0 ملف في آخر نسخة' });
+            } else {
+                pdfTone = 'warn';
+                pdfStatus = `متأخر (${Math.round(pdfAgeH)} س)`;
+                issues.push({ label: 'ملفات المواد (PDFs)', tone: 'warn', detail: `متأخر منذ ${Math.round(pdfAgeH)} س` });
+            }
+        } else {
+            issues.push({ label: 'ملفات المواد (PDFs)', tone: 'warn', detail: 'لم يصل تقرير بعد' });
+        }
+
+        // 2. Database (SQL archive)
+        const latestDb = vps.latest_db || (d.db_file ? { file: d.db_file, size_bytes: d.db_size_bytes || 0, mtime_unix: d.last_backup_unix || null } : null);
+        const dbUnix = (latestDb && latestDb.mtime_unix) || d.last_backup_unix || null;
+        const dbSize = latestDb ? (Number(latestDb.size_bytes) || 0) : (Number(d.db_size_bytes) || 0);
+        const dbAgeH = dbUnix ? Math.max(0, (nowSec - dbUnix) / 3600) : null;
+        let dbTone = 'neutral', dbStatus = 'لا توجد بيانات';
+        if (dbUnix) {
+            if (dbSize <= 0) {
+                dbTone = 'err';
+                dbStatus = 'ملف فارغ';
+                issues.push({ label: 'قاعدة البيانات', tone: 'err', detail: 'حجم الملف 0' });
+            } else if (dbAgeH <= 26) {
+                dbTone = 'ok';
+                dbStatus = 'محدّث وسليم';
+            } else {
+                dbTone = 'warn';
+                dbStatus = `متأخر (${Math.round(dbAgeH)} س)`;
+                issues.push({ label: 'قاعدة البيانات', tone: 'warn', detail: `متأخر منذ ${Math.round(dbAgeH)} س` });
+            }
+        } else {
+            issues.push({ label: 'قاعدة البيانات', tone: 'err', detail: 'لا توجد نسخة' });
+        }
+
+        // 3. Server Files & Runtime Data (TAR archive)
+        const latestData = vps.latest_data || (d.data_file ? { file: d.data_file, size_bytes: d.data_size_bytes || 0, mtime_unix: d.last_backup_unix || null } : null);
+        const dataUnix = (latestData && latestData.mtime_unix) || d.last_backup_unix || null;
+        const dataSize = latestData ? (Number(latestData.size_bytes) || 0) : (Number(d.data_size_bytes) || 0);
+        const dataAgeH = dataUnix ? Math.max(0, (nowSec - dataUnix) / 3600) : null;
+        let dataTone = 'neutral', dataStatus = 'لا توجد بيانات';
+        if (dataUnix) {
+            if (dataSize <= 0) {
+                dataTone = 'err';
+                dataStatus = 'ملف فارغ';
+                issues.push({ label: 'ملفات السيرفر', tone: 'err', detail: 'حجم الملف 0' });
+            } else if (dataAgeH <= 26) {
+                dataTone = 'ok';
+                dataStatus = 'محدّث وسليم';
+            } else {
+                dataTone = 'warn';
+                dataStatus = `متأخر (${Math.round(dataAgeH)} س)`;
+                issues.push({ label: 'ملفات السيرفر', tone: 'warn', detail: `متأخر منذ ${Math.round(dataAgeH)} س` });
+            }
+        } else {
+            issues.push({ label: 'ملفات السيرفر', tone: 'err', detail: 'لا توجد نسخة' });
+        }
+
+        // 4. Mirrors for DB + Server Data (VPS, Google Drive, Local PC)
+        const vpsUnix = d.last_backup_unix || vps.newest_unix || null;
+        const vpsAgeH = vpsUnix ? Math.max(0, (nowSec - vpsUnix) / 3600) : null;
+        const vpsTone = vpsUnix ? (vpsAgeH <= 26 ? 'ok' : 'warn') : 'err';
+        const vpsStatus = vpsUnix ? (vpsAgeH <= 26 ? 'محدّث' : `متأخر (${Math.round(vpsAgeH)} س)`) : 'غير متوفر';
+
+        const gdStatusRaw = d.gdrive_status || 'not_configured';
+        const gdUnix = d.gdrive_last_sync_iso ? Math.floor(Date.parse(d.gdrive_last_sync_iso) / 1000) : null;
+        const gdAgeH = gdUnix ? Math.max(0, (nowSec - gdUnix) / 3600) : null;
+        let gdTone = 'warn', gdStatus = 'غير مربوط';
+        if (gdStatusRaw === 'synced') {
+            if (gdAgeH !== null && gdAgeH > 26) {
+                gdTone = 'warn';
+                gdStatus = `متأخر (${Math.round(gdAgeH)} س)`;
+                issues.push({ label: 'نسخة Drive للسيرفر', tone: 'warn', detail: `متأخرة منذ ${Math.round(gdAgeH)} س` });
+            } else {
+                gdTone = 'ok';
+                gdStatus = 'مرفوع ومزامن';
+            }
+        } else if (gdStatusRaw === 'failed') {
+            gdTone = 'err';
+            gdStatus = 'فشل آخر رفع';
+            issues.push({ label: 'نسخة Drive للسيرفر', tone: 'err', detail: 'فشل آخر رفع' });
+        } else {
+            issues.push({ label: 'نسخة Drive للسيرفر', tone: 'warn', detail: 'غير مربوط' });
+        }
+
+        const pcUnix = pcSync && pcSync.reported_unix ? Number(pcSync.reported_unix) : null;
+        const pcAgeH = pcUnix ? Math.max(0, (nowSec - pcUnix) / 3600) : null;
+        let pcTone = 'neutral', pcStatus = 'بانتظار المزامنة';
+        if (pcSync) {
+            if (pcSync.status !== 'ok') {
+                pcTone = 'warn';
+                pcStatus = 'تعذر الاتصال';
+                issues.push({ label: 'نسخة الجهاز الشخصي', tone: 'warn', detail: 'تعذر آخر مزامنة' });
+            } else if (pcAgeH !== null && pcAgeH <= 48) {
+                pcTone = 'ok';
+                pcStatus = 'محدّث';
+            } else {
+                pcTone = 'warn';
+                pcStatus = pcAgeH !== null ? `منذ ${Math.round(pcAgeH)} س` : 'غير معروف';
+                issues.push({ label: 'نسخة الجهاز الشخصي', tone: 'warn', detail: pcAgeH !== null ? `متأخرة (${Math.round(pcAgeH)} س)` : 'توقيت غير معروف' });
+            }
+        }
+
+        const safeRmOk = !!infra.safe_rm_active;
+        if (!safeRmOk) {
+            issues.push({ label: 'حماية الحذف safe-rm', tone: 'warn', detail: 'غير مفعّلة' });
+        }
+
+        const hasErr = issues.some(i => i.tone === 'err');
+        const overallTone = hasErr ? 'err' : (issues.length > 0 ? 'warn' : 'ok');
+
+        return {
+            overallTone, issues,
+            pdf: { unix: pdfUnix, ageH: pdfAgeH, tone: pdfTone, status: pdfStatus, raw: pdfsBak },
+            db: { unix: dbUnix, ageH: dbAgeH, size: dbSize, file: latestDb && latestDb.file, tone: dbTone, status: dbStatus },
+            data: { unix: dataUnix, ageH: dataAgeH, size: dataSize, file: latestData && latestData.file, tone: dataTone, status: dataStatus },
+            vps: { unix: vpsUnix, ageH: vpsAgeH, tone: vpsTone, status: vpsStatus },
+            gdrive: { unix: gdUnix, ageH: gdAgeH, tone: gdTone, status: gdStatus },
+            pc: { unix: pcUnix, ageH: pcAgeH, tone: pcTone, status: pcStatus, raw: pcSync },
+            safeRmOk
+        };
+    },
+
+    updateSidebarBackupDot(res) {
+        if (!res || !res.success) return;
+        const h = this._evaluateBackupsHealth(res);
+        const dotColor = h.overallTone === 'ok'
+            ? 'bg-emerald-400'
+            : (h.overallTone === 'err' ? 'bg-rose-400' : 'bg-amber-400');
+        const tip = h.overallTone === 'ok'
+            ? 'جميع النسخ الاحتياطية سليمة'
+            : `يحتاج متابعة: ${h.issues.map(i => i.label).join('، ')}`;
+        document.querySelectorAll('.sidebar-backup-dot').forEach(dot => {
+            dot.className = `sidebar-backup-dot w-2 h-2 rounded-full ${dotColor} shrink-0`;
+            dot.title = tip;
+        });
+    },
+
     loadBackupsDashboard(force = false) {
-        const grid = document.getElementById('bk-systems-grid');
-        if (!grid) return;
+        const root = document.getElementById('bk-categories-root');
+        if (!root) return;
 
         if (!force && this.backupsOverviewData) {
             this.renderBackupsDashboard(this.backupsOverviewData);
@@ -3366,33 +3599,104 @@ window.AdminApp = {
             .then(res => {
                 if (res && res.success) {
                     this.backupsOverviewData = res;
+                    this.updateSidebarBackupDot(res);
                     this.renderBackupsDashboard(res);
                 } else if (!this.backupsOverviewData) {
-                    grid.innerHTML = '<div class="glass p-6 rounded-xl border border-white/10 text-center text-rose-400 text-xs md:col-span-2 xl:col-span-3">تعذر تحميل بيانات النسخ الاحتياطي</div>';
+                    root.innerHTML = '<div class="glass p-6 rounded-xl border border-white/10 text-center text-rose-400 text-xs">تعذر تحميل بيانات النسخ الاحتياطي</div>';
                 }
             })
             .catch(() => {
                 if (!this.backupsOverviewData) {
-                    grid.innerHTML = '<div class="glass p-6 rounded-xl border border-white/10 text-center text-rose-400 text-xs md:col-span-2 xl:col-span-3">خطأ في الاتصال بالخادم</div>';
+                    root.innerHTML = '<div class="glass p-6 rounded-xl border border-white/10 text-center text-rose-400 text-xs">خطأ في الاتصال بالخادم</div>';
                 }
             });
     },
 
-    renderBackupsDashboard(res) {
-        const grid = document.getElementById('bk-systems-grid');
+    toggleBackupsArchivesList() {
+        this._backupsShowAllRuns = !this._backupsShowAllRuns;
+        if (this.backupsOverviewData) {
+            this._renderBackupsArchivesTable(this.backupsOverviewData);
+        }
+    },
+
+    _renderBackupsArchivesTable(res) {
         const tbody = document.getElementById('bk-archives-tbody');
-        if (!grid) return;
+        if (!tbody) return;
+
+        const ov = (res && res.overview) || {};
+        const vps = ov.vps_archives || {};
+        const runs = Array.isArray(vps.runs) ? vps.runs : [];
+
+        const fmtBytes = (bytes) => {
+            const b = Number(bytes) || 0;
+            if (b <= 0) return '0 B';
+            if (b >= 1024 * 1024 * 1024) return `${(b / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+            if (b >= 1024 * 1024) return `${(b / (1024 * 1024)).toFixed(2)} MB`;
+            return `${Math.round(b / 1024)} KB`;
+        };
+        const fmtDate = (unixSec) => {
+            if (!unixSec) return '--';
+            return new Date(unixSec * 1000).toLocaleString('ar-SA', {
+                month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+            });
+        };
+
+        const summaryEl = document.getElementById('bk-archives-summary');
+        const toggleBtn = document.getElementById('bk-archives-toggle-btn');
+        const totalRuns = vps.runs_count || runs.length;
+        if (summaryEl) {
+            summaryEl.textContent = vps.readable
+                ? `${totalRuns} نسخة يومية (${fmtBytes(vps.total_bytes)})`
+                : 'تعذر قراءة مجلد النسخ';
+        }
+
+        if (runs.length === 0) {
+            if (toggleBtn) toggleBtn.classList.add('hidden');
+            tbody.innerHTML = '<tr><td colspan="5" class="p-6 text-center text-zinc-500 font-sans">لا توجد أرشيفات متاحة للعرض حالياً</td></tr>';
+            return;
+        }
+
+        const visibleRuns = this._backupsShowAllRuns ? runs : runs.slice(0, 5);
+        if (toggleBtn) {
+            if (runs.length > 5) {
+                toggleBtn.classList.remove('hidden');
+                toggleBtn.textContent = this._backupsShowAllRuns ? 'عرض أقل' : `عرض الكل (${runs.length})`;
+            } else {
+                toggleBtn.classList.add('hidden');
+            }
+        }
+
+        tbody.innerHTML = visibleRuns.map(r => {
+            const complete = !!(r.db_file && (r.db_size_bytes || 0) > 0 && r.data_file && (r.data_size_bytes || 0) > 0);
+            const statusPill = complete
+                ? '<span class="inline-flex items-center px-2 py-0.5 rounded-lg text-[10px] font-sans font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">مكتمل</span>'
+                : '<span class="inline-flex items-center px-2 py-0.5 rounded-lg text-[10px] font-sans font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30">ناقص</span>';
+            return `
+                <tr class="hover:bg-white/[0.02] transition">
+                    <td class="p-2.5 sm:px-4 text-zinc-200">
+                        <div class="font-sans text-xs">${this.escapeHtml(fmtDate(r.mtime_unix))}</div>
+                        <div class="text-[10px] text-zinc-500">${this.escapeHtml(r.timestamp_key || '')}</div>
+                    </td>
+                    <td class="p-2.5 text-center text-zinc-300">${r.db_file ? fmtBytes(r.db_size_bytes) : '--'}</td>
+                    <td class="p-2.5 text-center text-zinc-300">${r.data_file ? fmtBytes(r.data_size_bytes) : '--'}</td>
+                    <td class="p-2.5 text-center text-white font-semibold">${fmtBytes(r.total_bytes)}</td>
+                    <td class="p-2.5 sm:px-4 text-center">${statusPill}</td>
+                </tr>
+            `;
+        }).join('');
+    },
+
+    renderBackupsDashboard(res) {
+        const root = document.getElementById('bk-categories-root');
+        if (!root) return;
 
         const d = (res && res.data) || {};
         const ov = (res && res.overview) || {};
         const vps = ov.vps_archives || {};
         const snaps = ov.in_app_snapshots || {};
-        const annBak = ov.announcements_backup || {};
-        const infra = ov.infra || {};
         const tel = ov.telemetry || {};
-        const pcSync = tel.local_pc_sync || null;
-        const pdfsBak = tel.pdfs_backup || null;
         const codeDep = tel.code_deploy || null;
+        const h = this._evaluateBackupsHealth(res);
 
         const fmtBytes = (bytes) => {
             const b = Number(bytes) || 0;
@@ -3412,219 +3716,292 @@ window.AdminApp = {
         const fmtAge = (unixSec) => {
             if (!unixSec) return '';
             const mins = Math.max(1, Math.round((Date.now() / 1000 - unixSec) / 60));
-            if (mins < 60) return `منذ ${mins} دقيقة`;
+            if (mins < 60) return `منذ ${mins} د`;
             const hrs = Math.round(mins / 60);
-            if (hrs < 48) return `منذ ${hrs} ساعة`;
+            if (hrs < 48) return `منذ ${hrs} س`;
             return `منذ ${Math.round(hrs / 24)} يوم`;
         };
 
-        const badge = (text, tone) => {
+        const fmtDuration = (sec) => {
+            const s = Number(sec) || 0;
+            if (s <= 0) return '';
+            if (s < 60) return `${Math.round(s)} ث`;
+            return `${(s / 60).toFixed(1)} دقيقة`;
+        };
+
+        const statusBadge = (text, tone) => {
             const map = {
                 ok: { pill: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30', dot: 'bg-emerald-400' },
                 warn: { pill: 'bg-amber-500/15 text-amber-300 border-amber-500/30', dot: 'bg-amber-400' },
                 err: { pill: 'bg-rose-500/15 text-rose-400 border-rose-500/30', dot: 'bg-rose-400' },
                 info: { pill: 'bg-sky-500/15 text-sky-300 border-sky-500/30', dot: 'bg-sky-400' },
-                neutral: { pill: 'bg-white/5 text-gray-300 border-white/10', dot: 'bg-gray-400' }
+                neutral: { pill: 'bg-white/5 text-zinc-300 border-white/10', dot: 'bg-zinc-400' }
             };
             const st = map[tone] || map.neutral;
-            return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border whitespace-nowrap ${st.pill}"><span class="w-1.5 h-1.5 rounded-full ${st.dot}"></span>${this.escapeHtml(text)}</span>`;
+            return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium border whitespace-nowrap ${st.pill}"><span class="w-1.5 h-1.5 rounded-full ${st.dot}"></span>${this.escapeHtml(text)}</span>`;
         };
 
-        const renderCard = ({ title, where, saves, statusText, statusTone, rows, footerHtml = '' }) => {
-            const rowsHtml = rows.map(([k, v], idx) => `
-                <div class="flex items-center justify-between gap-3 py-2 ${idx < rows.length - 1 ? 'border-b border-white/5' : ''}">
-                    <span class="text-xs text-gray-400 shrink-0">${this.escapeHtml(k)}</span>
-                    <span class="text-xs text-white font-medium text-left">${this.escapeHtml(String(v))}</span>
-                </div>
-            `).join('');
-            return `
-                <div class="glass p-4 sm:p-5 rounded-2xl border border-white/10 flex flex-col justify-between gap-3.5">
-                    <div class="flex items-start justify-between gap-3">
-                        <div class="min-w-0">
-                            <h3 class="font-bold text-white text-sm sm:text-base leading-snug">${this.escapeHtml(title)}</h3>
-                            <p class="text-xs text-gray-400 mt-0.5">${this.escapeHtml(where)}</p>
-                        </div>
-                        ${badge(statusText, statusTone)}
-                    </div>
+        const chipList = (items) => items.map(label =>
+            `<span class="inline-flex items-center px-2 py-0.5 rounded-lg text-[11px] bg-white/[0.04] text-zinc-300 border border-white/[0.07]">${this.escapeHtml(label)}</span>`
+        ).join('');
 
-                    <div class="p-3 rounded-xl bg-white/[0.03] border border-white/5">
-                        <div class="text-[11px] font-semibold text-gray-400 mb-1">ماذا يحفظ؟</div>
-                        <p class="text-xs text-gray-200 leading-relaxed">${this.escapeHtml(saves)}</p>
-                    </div>
+        // Update Overall Health Banner
+        const bannerDot = document.getElementById('bk-overall-dot');
+        const bannerTitle = document.getElementById('bk-overall-title');
+        const bannerSub = document.getElementById('bk-overall-sub');
+        const bannerMeta = document.getElementById('bk-overall-meta');
 
-                    <div class="px-1">${rowsHtml}</div>
-
-                    ${footerHtml ? `<div class="pt-2.5 border-t border-white/5 text-xs text-gray-400 flex items-center justify-between gap-2 flex-wrap">${footerHtml}</div>` : ''}
-                </div>
+        if (bannerDot) {
+            const dotCls = h.overallTone === 'ok' ? 'bg-emerald-400' : (h.overallTone === 'err' ? 'bg-rose-400' : 'bg-amber-400');
+            bannerDot.className = `w-2.5 h-2.5 rounded-full ${dotCls} shrink-0`;
+        }
+        if (bannerTitle) {
+            if (h.overallTone === 'ok') {
+                bannerTitle.textContent = 'جميع النسخ الاحتياطية تعمل بشكل سليم';
+                bannerTitle.className = 'text-sm font-semibold text-emerald-300';
+            } else if (h.overallTone === 'err') {
+                bannerTitle.textContent = `تنبيه: ${h.issues.map(i => i.label).join(' · ')}`;
+                bannerTitle.className = 'text-sm font-semibold text-rose-400';
+            } else {
+                bannerTitle.textContent = `يحتاج متابعة: ${h.issues.map(i => i.label).join(' · ')}`;
+                bannerTitle.className = 'text-sm font-semibold text-amber-300';
+            }
+        }
+        if (bannerSub) {
+            bannerSub.textContent = h.overallTone === 'ok'
+                ? 'ملفات المواد (PDFs)، قاعدة البيانات، السيرفر، وجميع النسخ الخارجية محدّثة وسليمة'
+                : h.issues.map(i => `${i.label}: ${i.detail}`).join(' · ');
+        }
+        if (bannerMeta) {
+            const totalRuns = vps.runs_count || (Array.isArray(vps.runs) ? vps.runs.length : 0);
+            const totalStorage = (vps.total_bytes || 0) + (snaps.total_bytes || 0);
+            bannerMeta.innerHTML = `
+                <span class="px-2.5 py-1 rounded-lg bg-white/[0.04] border border-white/10">${totalRuns} نسخة يومية</span>
+                <span class="px-2.5 py-1 rounded-lg bg-white/[0.04] border border-white/10">${fmtBytes(totalStorage)} بالسيرفر</span>
             `;
-        };
+        }
 
-        // 1. Server Daily Backup
-        const vpsUnix = d.last_backup_unix || vps.newest_unix || null;
-        const vpsAgeH = vpsUnix ? (Date.now() / 1000 - vpsUnix) / 3600 : null;
-        const vpsTone = vpsAgeH === null ? 'neutral' : (vpsAgeH <= 26 ? 'ok' : 'warn');
-        const vpsStatus = vpsAgeH === null ? 'لا توجد بيانات' : (vpsAgeH <= 26 ? 'يعمل ومحدّث' : `متأخر (${Math.round(vpsAgeH)} س)`);
-        const latestVpsSize = ((d.db_size_bytes || 0) + (d.data_size_bytes || 0));
-        const vpsCount = vps.readable ? vps.count : (d.total_archives || 0);
-        const vpsTotalSize = vps.readable ? vps.total_bytes : latestVpsSize;
+        // Category 1: PDFs & Chapters (Google Drive)
+        const pdfRaw = h.pdf.raw || null;
+        const pdfDuration = pdfRaw && pdfRaw.elapsed_sec ? fmtDuration(pdfRaw.elapsed_sec) : '';
+        const pdfActionHtml = pdfRaw && pdfRaw.snapshot_url
+            ? `<a href="${this.sanitizeUrl(pdfRaw.snapshot_url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs text-white font-medium transition">
+                <span>فتح مجلد النسخة في Drive</span>
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
+               </a>`
+            : `<span class="text-[11px] text-zinc-500">ينشط الرابط بعد وصول تقرير Google Apps Script</span>`;
 
-        // 2. Google Drive Website Backup
-        const gdStatusRaw = d.gdrive_status || 'not_configured';
-        const gdUnix = d.gdrive_last_sync_iso ? Math.floor(Date.parse(d.gdrive_last_sync_iso) / 1000) : null;
-        const gdTone = gdStatusRaw === 'synced' ? 'ok' : (gdStatusRaw === 'failed' ? 'err' : 'warn');
-        const gdStatus = gdStatusRaw === 'synced' ? 'يعمل ومرفوع' : (gdStatusRaw === 'failed' ? 'فشل آخر رفع' : 'غير مربوط');
+        const pdfsSectionHtml = `
+            <section class="glass rounded-xl border border-white/10 overflow-hidden">
+                <div class="p-4 flex items-start justify-between gap-3 flex-wrap border-b border-white/5 bg-white/[0.015]">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <div class="w-8 h-8 rounded-lg bg-white/[0.05] border border-white/10 flex items-center justify-center text-zinc-200 shrink-0">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"></path></svg>
+                        </div>
+                        <div class="min-w-0">
+                            <h3 class="text-sm sm:text-base font-bold text-white leading-snug">1. ملفات المواد والشابترات (PDFs)</h3>
+                            <p class="text-[11px] text-zinc-400 mt-0.5">Google Drive · dent2025 backups / subjects pdfs</p>
+                        </div>
+                    </div>
+                    ${statusBadge(h.pdf.status, h.pdf.tone)}
+                </div>
+                <div class="p-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div class="p-3 rounded-lg bg-white/[0.025] border border-white/5">
+                        <div class="text-[11px] text-zinc-400">آخر نسخة مكتملة</div>
+                        <div class="text-xs sm:text-sm font-semibold text-white mt-1">${h.pdf.unix ? this.escapeHtml(fmtDate(h.pdf.unix)) : '--'}</div>
+                        <div class="text-[11px] text-zinc-500 mt-0.5">${h.pdf.unix ? this.escapeHtml(fmtAge(h.pdf.unix)) : 'بانتظار أول تقرير'}${pdfDuration ? ` · المدة ${this.escapeHtml(pdfDuration)}` : ''}</div>
+                    </div>
+                    <div class="p-3 rounded-lg bg-white/[0.025] border border-white/5">
+                        <div class="text-[11px] text-zinc-400">المحتوى المحفوظ</div>
+                        <div class="text-xs sm:text-sm font-semibold text-white mt-1 font-mono">${pdfRaw ? `${pdfRaw.files_count || 0} ملف · ${pdfRaw.folders_count || 0} مجلد` : '--'}</div>
+                        <div class="text-[11px] text-zinc-500 mt-0.5 truncate">${pdfRaw && pdfRaw.snapshot_name ? this.escapeHtml(pdfRaw.snapshot_name) : 'مجلد المحاضرات بالكامل'}</div>
+                    </div>
+                    <div class="p-3 rounded-lg bg-white/[0.025] border border-white/5">
+                        <div class="text-[11px] text-zinc-400">الجدول ومدة الحفظ</div>
+                        <div class="text-xs sm:text-sm font-semibold text-white mt-1">يومياً 04:15 صباحاً</div>
+                        <div class="text-[11px] text-zinc-500 mt-0.5">يحفظ آخر 4 أسابيع تلقائياً</div>
+                    </div>
+                </div>
+                <div class="px-4 py-2.5 border-t border-white/5 flex items-center justify-between gap-2 flex-wrap bg-white/[0.01]">
+                    <span class="text-[11px] text-zinc-400">محاضرات وشابترات الطلاب على Drive (منفصلة عن السيرفر)</span>
+                    ${pdfActionHtml}
+                </div>
+            </section>
+        `;
 
-        // 3. Google Drive Subjects PDFs Backup
-        const pdfUnix = pdfsBak && pdfsBak.reported_unix ? pdfsBak.reported_unix : null;
-        const pdfAgeH = pdfUnix ? (Date.now() / 1000 - pdfUnix) / 3600 : null;
-        const pdfTone = pdfAgeH === null ? 'info' : (pdfAgeH <= 26 ? 'ok' : 'warn');
-        const pdfStatus = pdfAgeH === null ? 'بانتظار ربط التقرير' : (pdfAgeH <= 26 ? 'يعمل ومكتمل' : `متأخر (${Math.round(pdfAgeH)} س)`);
+        // Category 2: Database + Server Data + 3-Copy Mirror Strip
+        const dbRunsCount = vps.db_count || (h.db.unix ? 1 : 0);
+        const dataRunsCount = vps.data_count || (h.data.unix ? 1 : 0);
+        const dbTotalBytes = vps.db_total_bytes || h.db.size || 0;
+        const dataTotalBytes = vps.data_total_bytes || h.data.size || 0;
+        const pcRaw = h.pc.raw || null;
 
-        // 4. Windows PC Mirror
-        const pcUnix = pcSync && pcSync.reported_unix ? pcSync.reported_unix : null;
-        const pcAgeH = pcUnix ? (Date.now() / 1000 - pcUnix) / 3600 : null;
-        const pcTone = !pcSync ? 'neutral' : (pcSync.status !== 'ok' ? 'warn' : (pcAgeH <= 36 ? 'ok' : 'warn'));
-        const pcStatus = !pcSync ? 'بانتظار أول مزامنة' : (pcSync.status !== 'ok' ? 'تعذر الاتصال' : (pcAgeH <= 36 ? 'يعمل ومحدّث' : `منذ ${Math.round(pcAgeH)} س`));
+        const mirrorTile = ({ name, sub, statusText, statusTone, detail }) => `
+            <div class="p-3 rounded-lg bg-white/[0.025] border border-white/5 flex flex-col justify-between gap-2">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <div class="text-xs font-semibold text-white truncate">${this.escapeHtml(name)}</div>
+                        <div class="text-[10px] text-zinc-500 truncate">${this.escapeHtml(sub)}</div>
+                    </div>
+                    ${statusBadge(statusText, statusTone)}
+                </div>
+                <div class="text-[11px] text-zinc-400 font-mono truncate">${this.escapeHtml(detail)}</div>
+            </div>
+        `;
 
-        // 5. In-App Undo Snapshots
+        const serverAndDbSectionHtml = `
+            <section class="glass rounded-xl border border-white/10 overflow-hidden">
+                <div class="p-4 flex items-center justify-between gap-3 flex-wrap border-b border-white/5 bg-white/[0.015]">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <div class="w-8 h-8 rounded-lg bg-white/[0.05] border border-white/10 flex items-center justify-center text-zinc-200 shrink-0">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2"></path></svg>
+                        </div>
+                        <div class="min-w-0">
+                            <h3 class="text-sm sm:text-base font-bold text-white leading-snug">2. قاعدة البيانات والسيرفر</h3>
+                            <p class="text-[11px] text-zinc-400 mt-0.5">تُحفظ تلقائياً كل يوم 06:30 صباحاً في 3 أماكن مستقلة</p>
+                        </div>
+                    </div>
+                    <span class="text-[11px] text-zinc-400 font-mono">3-2-1 Backup</span>
+                </div>
+
+                <!-- Split Cards: Database vs Server Data -->
+                <div class="p-4 grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+                    <!-- Database Card -->
+                    <div class="p-3.5 rounded-xl bg-white/[0.025] border border-white/8 flex flex-col justify-between gap-3">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <div class="text-sm font-bold text-white">قاعدة البيانات (Database)</div>
+                                <div class="text-[11px] text-zinc-400 mt-0.5">MariaDB · WordPress SQL Dump</div>
+                            </div>
+                            ${statusBadge(h.db.status, h.db.tone)}
+                        </div>
+                        <div class="flex flex-wrap gap-1.5">
+                            ${chipList(['المواد والروابط', 'صفحات WordPress', 'إعدادات الموقع'])}
+                        </div>
+                        <div class="grid grid-cols-2 gap-2 pt-2 border-t border-white/5 text-xs">
+                            <div>
+                                <div class="text-[10px] text-zinc-500">آخر نسخة</div>
+                                <div class="text-zinc-200 font-medium mt-0.5">${h.db.unix ? `${this.escapeHtml(fmtDate(h.db.unix))} (${this.escapeHtml(fmtAge(h.db.unix))})` : '--'}</div>
+                            </div>
+                            <div>
+                                <div class="text-[10px] text-zinc-500">الحجم والأرشيف</div>
+                                <div class="text-zinc-200 font-mono mt-0.5">${fmtBytes(h.db.size)} · ${dbRunsCount} نسخة (${fmtBytes(dbTotalBytes)})</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Server Runtime Data Card -->
+                    <div class="p-3.5 rounded-xl bg-white/[0.025] border border-white/8 flex flex-col justify-between gap-3">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <div class="text-sm font-bold text-white">ملفات وبيانات السيرفر (Server Data)</div>
+                                <div class="text-[11px] text-zinc-400 mt-0.5">أرشيف كامل لملفات البيانات والإعدادات (.tar.gz)</div>
+                            </div>
+                            ${statusBadge(h.data.status, h.data.tone)}
+                        </div>
+                        <div class="flex flex-wrap gap-1.5">
+                            ${chipList(['الجداول', 'التقويم', 'الاختبارات', 'الإعلانات', 'الاستطلاعات', 'الإحصائيات', 'الصلاحيات', 'مفاتيح الذكاء'])}
+                        </div>
+                        <div class="grid grid-cols-2 gap-2 pt-2 border-t border-white/5 text-xs">
+                            <div>
+                                <div class="text-[10px] text-zinc-500">آخر نسخة</div>
+                                <div class="text-zinc-200 font-medium mt-0.5">${h.data.unix ? `${this.escapeHtml(fmtDate(h.data.unix))} (${this.escapeHtml(fmtAge(h.data.unix))})` : '--'}</div>
+                            </div>
+                            <div>
+                                <div class="text-[10px] text-zinc-500">الحجم والأرشيف</div>
+                                <div class="text-zinc-200 font-mono mt-0.5">${fmtBytes(h.data.size)} · ${dataRunsCount} نسخة (${fmtBytes(dataTotalBytes)})</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3-Copy Mirror Bar -->
+                <div class="px-4 pb-4">
+                    <div class="text-[11px] font-semibold text-zinc-400 mb-2">أماكن حفظ نسخ قاعدة البيانات والسيرفر (3 نسخ)</div>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                        ${mirrorTile({
+                            name: 'السيرفر (Azure VPS)',
+                            sub: `حفظ ${d.retention_days || 14} يوم · 06:30 ص`,
+                            statusText: h.vps.status,
+                            statusTone: h.vps.tone,
+                            detail: `${vps.runs_count || 0} نسخة (${fmtBytes(vps.total_bytes || 0)})`
+                        })}
+                        ${mirrorTile({
+                            name: 'سحابة Google Drive',
+                            sub: 'حفظ 15 يوم · website server backups',
+                            statusText: h.gdrive.status,
+                            statusTone: h.gdrive.tone,
+                            detail: h.gdrive.unix ? `${fmtDate(h.gdrive.unix)} (${fmtAge(h.gdrive.unix)})` : 'لم يتم الرفع بعد'
+                        })}
+                        ${mirrorTile({
+                            name: 'جهازك الشخصي (PC)',
+                            sub: `حفظ ${pcRaw ? (pcRaw.retention_days || 14) : 14} يوم · 07:00 ص${pcRaw && pcRaw.host ? ` · ${pcRaw.host}` : ''}`,
+                            statusText: h.pc.status,
+                            statusTone: h.pc.tone,
+                            detail: pcRaw ? `${pcRaw.archive_count || 0} ملف (${fmtBytes(pcRaw.total_bytes)}) · ${fmtAge(h.pc.unix)}` : 'بانتظار أول مزامنة'
+                        })}
+                    </div>
+                </div>
+            </section>
+        `;
+
+        // Category 3: Code & Quick Undo
         const snapCount = snaps.snapshots_count || 0;
         const snapTone = snapCount > 0 ? 'ok' : 'neutral';
-        const snapStatus = snapCount > 0 ? 'يعمل وجاهز' : 'لا توجد نقاط';
+        const depUnix = codeDep && codeDep.reported_unix ? Number(codeDep.reported_unix) : null;
+        const codeTone = h.safeRmOk ? 'ok' : 'warn';
 
-        // 6. Code & Server Protection
-        const safeRmOk = !!infra.safe_rm_active;
-        const depUnix = codeDep && codeDep.reported_unix ? codeDep.reported_unix : null;
-        const infraTone = safeRmOk ? 'ok' : 'warn';
-        const infraStatus = safeRmOk ? 'نشط ومحمي' : 'يحتاج مراجعة';
+        const codeAndUndoSectionHtml = `
+            <section class="glass rounded-xl border border-white/10 overflow-hidden">
+                <div class="p-4 flex items-center justify-between gap-3 flex-wrap border-b border-white/5 bg-white/[0.015]">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <div class="w-8 h-8 rounded-lg bg-white/[0.05] border border-white/10 flex items-center justify-center text-zinc-200 shrink-0">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
+                        </div>
+                        <div class="min-w-0">
+                            <h3 class="text-sm sm:text-base font-bold text-white leading-snug">3. الكود والاستعادة السريعة</h3>
+                            <p class="text-[11px] text-zinc-400 mt-0.5">التراجع الفوري عن التعديلات + حفظ الكود على GitHub وحماية السيرفر</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="p-4 grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+                    <!-- Quick Undo Snapshots -->
+                    <div class="p-3.5 rounded-xl bg-white/[0.025] border border-white/8 flex flex-col justify-between gap-3">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <div class="text-sm font-bold text-white">نقاط التراجع الفوري</div>
+                                <div class="text-[11px] text-zinc-400 mt-0.5">لقطة تلقائية قبل أي تعديل في لوحة التحكم</div>
+                            </div>
+                            ${statusBadge(snapCount > 0 ? 'جاهز' : 'فارغ', snapTone)}
+                        </div>
+                        <div class="flex items-center justify-between gap-2 pt-2 border-t border-white/5 text-xs flex-wrap">
+                            <span class="text-zinc-300 font-mono">${snapCount} نقطة (${fmtBytes(snaps.total_bytes || 0)})${snaps.manual_count ? ` · ${snaps.manual_count} يدوية` : ''}</span>
+                            <button type="button" onclick="AdminApp.switchTab('history')" class="text-xs px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-white transition">فتح الاستعادة</button>
+                        </div>
+                    </div>
 
-        // Top 4 KPIs
-        const liveHealthy = [vpsTone, gdTone, pdfTone, pcTone, snapTone, infraTone].filter(t => t === 'ok').length;
-        const kpiHealth = document.getElementById('bk-kpi-health');
-        const kpiLastVps = document.getElementById('bk-kpi-last-vps');
-        const kpiCount = document.getElementById('bk-kpi-total-count');
-        const kpiSize = document.getElementById('bk-kpi-total-size');
+                    <!-- Code + Server Protection -->
+                    <div class="p-3.5 rounded-xl bg-white/[0.025] border border-white/8 flex flex-col justify-between gap-3">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <div class="text-sm font-bold text-white">كود الموقع وحماية السيرفر</div>
+                                <div class="text-[11px] text-zinc-400 mt-0.5">GitHub SafeDeploy · حماية الحذف safe-rm · Azure Baseline</div>
+                            </div>
+                            ${statusBadge(h.safeRmOk ? 'محمي ونشط' : 'يحتاج مراجعة', codeTone)}
+                        </div>
+                        <div class="flex items-center justify-between gap-2 pt-2 border-t border-white/5 text-xs flex-wrap">
+                            <span class="text-zinc-300 truncate">${depUnix ? `آخر رفع #${this.escapeHtml(codeDep.commit_hash || '')} (${this.escapeHtml(fmtAge(depUnix))})` : 'GitHub متصل'}</span>
+                            <span class="text-[11px] ${h.safeRmOk ? 'text-emerald-300' : 'text-amber-300'}">${h.safeRmOk ? 'safe-rm مفعّل' : 'safe-rm غير مفعّل'}</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        `;
 
-        if (kpiHealth) {
-            kpiHealth.textContent = `${liveHealthy} من 6 تعمل مباشرة`;
-            kpiHealth.className = `text-sm sm:text-lg font-bold ${liveHealthy >= 5 ? 'text-emerald-300' : 'text-amber-300'}`;
-        }
-        if (kpiLastVps) kpiLastVps.textContent = vpsUnix ? fmtDate(vpsUnix) : '--';
-        if (kpiCount) kpiCount.textContent = `${vpsCount} ملف + ${snapCount} نقطة`;
-        if (kpiSize) kpiSize.textContent = fmtBytes((vpsTotalSize || 0) + (snaps.total_bytes || 0));
+        root.innerHTML = pdfsSectionHtml + serverAndDbSectionHtml + codeAndUndoSectionHtml;
 
-        const pdfFooterLink = pdfsBak && pdfsBak.snapshot_url
-            ? `<a href="${this.sanitizeUrl(pdfsBak.snapshot_url)}" target="_blank" rel="noopener noreferrer" class="text-sky-300 hover:text-white underline">فتح مجلد النسخة في Drive</a>`
-            : '<span>يحتاج تفعيل إشعار الحالة من Google Apps Script</span>';
-
-        grid.innerHTML = [
-            renderCard({
-                title: 'نسخة السيرفر اليومية',
-                where: 'محفوظة داخل سيرفر الموقع نفسه',
-                saves: 'كل بيانات الموقع بالكامل: قاعدة البيانات، المواد والروابط، الاختبارات، الجداول، التقويم، الإعلانات، الاستطلاعات، الإحصائيات، وكلمات المرور.',
-                statusText: vpsStatus,
-                statusTone: vpsTone,
-                rows: [
-                    ['آخر نسخة', vpsUnix ? `${fmtDate(vpsUnix)} (${fmtAge(vpsUnix)})` : '--'],
-                    ['المحفوظ حالياً', `${vpsCount} ملف (${fmtBytes(vpsTotalSize)}) · آخر نسخة ${fmtBytes(latestVpsSize)}`],
-                    ['التكرار ومدة الحفظ', `يومياً 06:30 صباحاً · يحفظ آخر ${d.retention_days || 14} يوم`]
-                ],
-                footerHtml: '<span>فحص مباشر من مجلد السيرفر</span>'
-            }),
-            renderCard({
-                title: 'نسخة Google Drive للموقع',
-                where: 'محفوظة في سحابة Google Drive',
-                saves: 'نسخة خارجية من نفس بيانات الموقع الكاملة (قاعدة البيانات + جميع ملفات البيانات) للرجوع لها لو تعطل السيرفر.',
-                statusText: gdStatus,
-                statusTone: gdTone,
-                rows: [
-                    ['آخر رفع', gdUnix ? `${fmtDate(gdUnix)} (${fmtAge(gdUnix)})` : '--'],
-                    ['المجلد في Drive', 'dent2025 backups / website server backups'],
-                    ['التكرار ومدة الحفظ', 'تلقائياً كل صباح · يحفظ آخر 15 يوم']
-                ],
-                footerHtml: '<span>حالة مباشرة من نتيجة آخر رفع</span>'
-            }),
-            renderCard({
-                title: 'نسخة ملفات المواد (PDF)',
-                where: 'محفوظة داخل Google Drive',
-                saves: 'جميع ملفات ومجلدات المحاضرات والـ PDF الدراسية الخاصة بالطلاب (الموجودة في Drive وليست على السيرفر).',
-                statusText: pdfStatus,
-                statusTone: pdfTone,
-                rows: [
-                    ['آخر تشغيل', pdfUnix ? `${fmtDate(pdfUnix)} (${fmtAge(pdfUnix)})` : 'بانتظار أول تقرير مباشر'],
-                    ['المحفوظ في آخر نسخة', pdfsBak ? `${pdfsBak.files_count || 0} ملف و ${pdfsBak.folders_count || 0} مجلد (${pdfsBak.elapsed_sec || 0} ث)` : 'مجلد المحاضرات بالكامل'],
-                    ['التكرار ومدة الحفظ', 'يومياً 01:15 صباحاً · يحفظ 4 أسابيع']
-                ],
-                footerHtml: pdfFooterLink
-            }),
-            renderCard({
-                title: 'نسخة جهازك الشخصي',
-                where: 'محفوظة على كمبيوترك الخاص',
-                saves: 'نسخة كاملة من قاعدة البيانات وملفات الموقع تُحمَّل تلقائياً على جهازك لتكون معك حتى بدون إنترنت.',
-                statusText: pcStatus,
-                statusTone: pcTone,
-                rows: [
-                    ['آخر مزامنة', pcUnix ? `${fmtDate(pcUnix)} (${fmtAge(pcUnix)})` : 'لم تصل إشارة بعد'],
-                    ['المحفوظ بجهازك', pcSync ? `${pcSync.archive_count || 0} ملف (${fmtBytes(pcSync.total_bytes)})` : '--'],
-                    ['التكرار ومدة الحفظ', `يومياً 07:00 صباحاً (أو عند فتح الجهاز) · ${pcSync ? (pcSync.retention_days || 14) : 14} يوم`]
-                ],
-                footerHtml: `<span>تقرير مباشر من جهازك</span>${pcSync && pcSync.host ? `<span class="font-mono">${this.escapeHtml(pcSync.host)}</span>` : ''}`
-            }),
-            renderCard({
-                title: 'نقاط التراجع السريع',
-                where: 'داخل لوحة التحكم نفسها',
-                saves: 'لقطة سريعة قبل أي تعديل على المواد أو الجداول أو الإعلانات أو الصلاحيات، للتراجع عن أي خطأ بضغطة زر.',
-                statusText: snapStatus,
-                statusTone: snapTone,
-                rows: [
-                    ['آخر نقطة محفوظة', snaps.newest_unix ? `${fmtDate(snaps.newest_unix)} (${fmtAge(snaps.newest_unix)})` : '--'],
-                    ['المحفوظ حالياً', `${snapCount} نقطة (${fmtBytes(snaps.total_bytes)}) · ${snaps.manual_count || 0} يدوية`],
-                    ['احتياطي الإعلانات', annBak.exists ? `متوفر (${fmtBytes(annBak.size_bytes)})` : 'يُنشأ عند أول تعديل']
-                ],
-                footerHtml: `<span>فحص مباشر من السيرفر</span><button type="button" onclick="AdminApp.switchTab('history')" class="text-sky-300 hover:text-white underline">فتح الاستعادة</button>`
-            }),
-            renderCard({
-                title: 'حفظ الكود وحماية السيرفر',
-                where: 'GitHub + حماية السيرفر + Azure',
-                saves: 'يحفظ كود الموقع وتحديثاته على GitHub (مع تراجع فوري)، ويمنع الحذف الخاطئ لملفات السيرفر.',
-                statusText: infraStatus,
-                statusTone: infraTone,
-                rows: [
-                    ['آخر حفظ للكود (GitHub)', depUnix ? `${fmtDate(depUnix)} (${fmtAge(depUnix)}) · #${codeDep.commit_hash || ''}` : 'يتحدث مع أول رفع جديد'],
-                    ['حماية منع الحذف', safeRmOk ? 'مفعّلة ومفحوصة مباشرة على السيرفر' : 'غير مفعّلة'],
-                    ['نسخة نظام السيرفر', 'نسخة Azure أساسية محفوظة']
-                ],
-                footerHtml: depUnix && codeDep.note
-                    ? `<span>آخر تحديث: ${this.escapeHtml(codeDep.note)}</span>`
-                    : '<span>فحص مباشر لحماية السيرفر + تقارير التحديث</span>'
-            })
-        ].join('');
-
-        // Populate Latest VPS Archives Table
-        if (!tbody) return;
-        const runs = Array.isArray(vps.runs) ? vps.runs : [];
-        const summaryEl = document.getElementById('bk-archives-summary');
-        if (summaryEl) {
-            summaryEl.textContent = vps.readable
-                ? `آخر ${runs.length} نسخ من أصل ${vps.count || 0} ملف (${fmtBytes(vps.total_bytes)})`
-                : 'تعذر قراءة مجلد النسخ';
-        }
-
-        if (runs.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="4" class="p-6 text-center text-gray-500 font-sans">لا توجد أرشيفات متاحة للعرض حالياً</td></tr>';
-            return;
-        }
-
-        tbody.innerHTML = runs.map(r => `
-            <tr class="hover:bg-white/[0.02] transition">
-                <td class="p-3 text-gray-200">
-                    <div>${this.escapeHtml(fmtDate(r.mtime_unix))}</div>
-                    <div class="text-[10px] text-gray-500">${this.escapeHtml(r.timestamp_key || '')}</div>
-                </td>
-                <td class="p-3 text-center text-gray-300">${r.db_file ? fmtBytes(r.db_size_bytes) : '--'}</td>
-                <td class="p-3 text-center text-gray-300">${r.data_file ? fmtBytes(r.data_size_bytes) : '--'}</td>
-                <td class="p-3 text-center text-white font-semibold">${fmtBytes(r.total_bytes)}</td>
-            </tr>
-        `).join('');
+        // Populate Latest Server Archives Table
+        this._renderBackupsArchivesTable(res);
     },
 
     loadHistory() {

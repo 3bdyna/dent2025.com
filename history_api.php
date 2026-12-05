@@ -173,11 +173,16 @@ function dent2025_collect_backups_overview($history_dir, $snapshots_dir) {
     $vps_archives = [
         'readable' => false,
         'count' => 0,
+        'runs_count' => 0,
         'db_count' => 0,
         'data_count' => 0,
+        'db_total_bytes' => 0,
+        'data_total_bytes' => 0,
         'total_bytes' => 0,
         'newest_unix' => null,
         'oldest_unix' => null,
+        'latest_db' => null,
+        'latest_data' => null,
         'runs' => []
     ];
 
@@ -202,8 +207,27 @@ function dent2025_collect_backups_overview($history_dir, $snapshots_dir) {
 
                 $is_db = strpos($fname, 'db_wordpress_') === 0;
                 $is_data = strpos($fname, 'data_') === 0;
-                if ($is_db) $vps_archives['db_count']++;
-                elseif ($is_data) $vps_archives['data_count']++;
+                if ($is_db) {
+                    $vps_archives['db_count']++;
+                    $vps_archives['db_total_bytes'] += $sz;
+                    if ($vps_archives['latest_db'] === null || $mt > $vps_archives['latest_db']['mtime_unix']) {
+                        $vps_archives['latest_db'] = [
+                            'file' => $fname,
+                            'size_bytes' => $sz,
+                            'mtime_unix' => $mt
+                        ];
+                    }
+                } elseif ($is_data) {
+                    $vps_archives['data_count']++;
+                    $vps_archives['data_total_bytes'] += $sz;
+                    if ($vps_archives['latest_data'] === null || $mt > $vps_archives['latest_data']['mtime_unix']) {
+                        $vps_archives['latest_data'] = [
+                            'file' => $fname,
+                            'size_bytes' => $sz,
+                            'mtime_unix' => $mt
+                        ];
+                    }
+                }
 
                 if (preg_match('/(\d{8}_\d{6})/', $fname, $m)) {
                     $key = $m[1];
@@ -234,7 +258,8 @@ function dent2025_collect_backups_overview($history_dir, $snapshots_dir) {
                 $runs_map[$key]['total_bytes'] += $sz;
             }
             uksort($runs_map, function($a, $b) { return strcmp($b, $a); });
-            $vps_archives['runs'] = array_slice(array_values($runs_map), 0, 12);
+            $vps_archives['runs_count'] = count($runs_map);
+            $vps_archives['runs'] = array_slice(array_values($runs_map), 0, 14);
         }
     }
 
