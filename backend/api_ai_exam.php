@@ -42,7 +42,8 @@ $AI_MASTER_ACTIONS = [
     'test_keys', 'gemini_status', 'add_gemini_key', 'edit_gemini_key', 'delete_gemini_key', 
     'get_gemini_keys', 'save_cache_settings', 'clear_cache', 'get_cache_stats',
     'prewarm_cache', 'check_prewarm_job', 'get_prewarm_subjects', 'prewarm_subject', 
-    'scan_cache_catalog', 'prewarm_single_file', 'cron_sync', 'migrate_cache_structure'
+    'scan_cache_catalog', 'prewarm_single_file', 'cron_sync', 'migrate_cache_structure',
+    'preview_cache_file'
 ];
 
 function ai_exam_caller_has_any_quiz_perm($pass, $allowedPerms) {
@@ -298,8 +299,9 @@ $API_KEYS = getGeminiRawApiKeys();
 function cleanAndCondenseExtractedText($rawText, $maxChars = 800000) {
     if (empty($rawText)) return '';
 
-    // Normalize line breaks
+    // Normalize line breaks and page-feed markers
     $text = str_replace(["\r\n", "\r"], "\n", $rawText);
+    $text = str_replace("\f", "\n\n", $text);
 
     // Remove common PDF/slide footer/header noise (e.g., "Page 1 of 50", slide copyright lines)
     $text = preg_replace('/^(Page\s+\d+\s+(of\s+\d+)?|\d+\s*\/\s*\d+|Copyright\s+.*|All\s+rights\s+reserved.*)$/mi', '', $text);
@@ -323,10 +325,344 @@ function cleanAndCondenseExtractedText($rawText, $maxChars = 800000) {
 }
 
 /**
- * Fast streaming PDF stream extractor.
- * Reads PDF binary in 1MB chunks, decompresses /FlateDecode text streams on the fly,
- * and terminates as soon as $maxChars is reached without exhausting RAM or CPU.
- * Handles files from 100KB to 200MB+ safely in < 2 seconds.
+ * Returns false for video/audio/archive/image binaries that must never be
+ * text-extracted or uploaded to Gemini File API as PDFs.
+ */
+function isCacheableDocumentFile($fileName) {
+    $name = strtolower(trim((string)$fileName));
+    if ($name === '') return true;
+    $ext = pathinfo($name, PATHINFO_EXTENSION);
+    if ($ext === '') return true; // Native Google Docs / Slides / Sheets have no extension
+    static $nonDocExts = [
+        'mp4', 'mov', 'avi', 'mkv', 'webm', 'm4v', 'flv', 'wmv', '3gp', 'mpeg', 'mpg',
+        'mp3', 'wav', 'm4a', 'aac', 'ogg', 'flac', 'wma',
+        'zip', 'rar', '7z', 'tar', 'gz', 'tgz',
+        'exe', 'dmg', 'iso', 'apk', 'msi', 'bin'
+    ];
+    return !in_array($ext, $nonDocExts, true);
+}
+
+/**
+ * Resolves a system or bundled PDF CLI binary (pdftotext, pdfinfo).
+ */
+function resolvePdfToolPath($toolName) {
+    static $cache = [];
+    if (array_key_exists($toolName, $cache)) return $cache[$toolName];
+    $clean = preg_replace('/[^a-zA-Z0-9_-]/', '', $toolName);
+    $candidates = [
+        __DIR__ . '/bin/' . $clean,
+        '/usr/bin/' . $clean,
+        '/usr/local/bin/' . $clean
+    ];
+    foreach ($candidates as $cand) {
+        if (file_exists($cand) && @is_executable($cand)) {
+            $cache[$toolName] = $cand;
+            return $cand;
+        }
+    }
+    if (function_exists('shell_exec')) {
+        $which = trim((string)@shell_exec('command -v ' . escapeshellarg($clean) . ' 2>/dev/null'));
+        if ($which !== '' && file_exists($which) && @is_executable($which)) {
+            $cache[$toolName] = $which;
+            return $which;
+        }
+    }
+    $cache[$toolName] = null;
+    return null;
+}
+
+/**
+ * Evaluates extracted/cached text quality to catch empty, truncated, legacy
+ * placeholder, or PDF-stream binary-garbage extractions.
+ */
+function assessCachedTextQuality($content, $meta = []) {
+    $raw = (string)$content;
+    $trimmed = trim($raw);
+    $charCount = function_exists('mb_strlen') ? mb_strlen($trimmed, 'UTF-8') : strlen($trimmed);
+
+    $pagesTotal = isset($meta['pages_total']) && $meta['pages_total'] !== null && $meta['pages_total'] !== ''
+        ? intval($meta['pages_total']) : null;
+    $pagesWithText = isset($meta['pages_with_text']) && $meta['pages_with_text'] !== null && $meta['pages_with_text'] !== ''
+        ? intval($meta['pages_with_text']) : null;
+
+    if ($pagesWithText === null && strpos($raw, "\f") !== false) {
+        $chunks = explode("\f", $raw);
+        $nonEmpty = 0;
+        foreach ($chunks as $ch) {
+            if (strlen(trim($ch)) >= 10) $nonEmpty++;
+        }
+        $pagesWithText = $nonEmpty;
+    }
+
+    if ($charCount <= 150 || strlen($trimmed) <= 150) {
+        return [
+            'health_status' => 'broken_empty',
+            'reason' => 'النص المستخرج فارغ أو أقل من 150 حرفاً',
+            'word_count' => 0,
+            'char_count' => $charCount,
+            'pages_total' => $pagesTotal,
+            'pages_with_text' => $pagesWithText
+        ];
+    }
+
+    if (strpos($trimmed, '[DOCUMENT_TYPE: SCANNED_PDF_IMAGE_BASED]') === 0) {
+        return [
+            'health_status' => 'scanned_pdf',
+            'reason' => 'مستند مصوّر مرفوع للمعالجة الذكية via Gemini File API',
+            'word_count' => 0,
+            'char_count' => $charCount,
+            'pages_total' => $pagesTotal,
+            'pages_with_text' => $pagesWithText
+        ];
+    }
+
+    if (strpos($trimmed, '[DOCUMENT_TYPE: SCANNED_PDF_OR_DOC]') === 0) {
+        return [
+            'health_status' => 'broken_corrupt',
+            'reason' => 'علامة تخزين قديمة غير مستخرجة — يحتاج إعادة استخراج',
+            'word_count' => 0,
+            'char_count' => $charCount,
+            'pages_total' => $pagesTotal,
+            'pages_with_text' => $pagesWithText
+        ];
+    }
+
+    $sample = (strlen($trimmed) > 220000) ? substr($trimmed, 0, 220000) : $trimmed;
+    $wordMatches = [];
+    preg_match_all('/[A-Za-z\x{0600}-\x{06FF}]{2,}/u', $sample, $wordMatches);
+    $sampleWordCount = count($wordMatches[0] ?? []);
+    $sampleLen = max(1, strlen($sample));
+    $wordCount = (strlen($trimmed) > 220000)
+        ? intval(round($sampleWordCount * (strlen($trimmed) / $sampleLen)))
+        : $sampleWordCount;
+
+    $wordCharLen = 0;
+    foreach (($wordMatches[0] ?? []) as $w) {
+        $wordCharLen += strlen($w);
+    }
+    $wordDensity = $wordCharLen / $sampleLen;
+
+    // Detect PDF font/CMap/PostScript/binary stream artifacts
+    $garbageSignatures = [
+        'begincodespacerange',
+        'endcodespacerange',
+        'microsoft.com/Typography',
+        'VeriSign Trust Network',
+        'begincmap',
+        'endcmap'
+    ];
+    foreach ($garbageSignatures as $sig) {
+        if (stripos($trimmed, $sig) !== false) {
+            return [
+                'health_status' => 'broken_corrupt',
+                'reason' => 'يحتوي بيانات خطوط/ترميز PDF ثنائية بدلاً من النص الصافي',
+                'word_count' => $wordCount,
+                'char_count' => $charCount,
+                'pages_total' => $pagesTotal,
+                'pages_with_text' => $pagesWithText
+            ];
+        }
+    }
+
+    // Detect repeated-character binary mask floods (e.g., !!!!!!!! or 77777777)
+    $repChars = 0;
+    if (preg_match_all('/(.)\1{9,}/u', $sample, $repMatches)) {
+        foreach ($repMatches[0] as $rm) {
+            $repChars += strlen($rm);
+        }
+    }
+    if ($repChars >= ($sampleLen * 0.10)) {
+        return [
+            'health_status' => 'broken_corrupt',
+            'reason' => 'يحتوي رموزاً متكررة من تيارات الصور الثنائية بدلاً من نص المحاضرة',
+            'word_count' => $wordCount,
+            'char_count' => $charCount,
+            'pages_total' => $pagesTotal,
+            'pages_with_text' => $pagesWithText
+        ];
+    }
+
+    if ($wordCount < 35 || ($charCount > 1000 && $wordDensity < 0.22)) {
+        return [
+            'health_status' => 'broken_corrupt',
+            'reason' => "نسبة الكلمات الحقيقية منخفضة جداً ({$wordCount} كلمة)",
+            'word_count' => $wordCount,
+            'char_count' => $charCount,
+            'pages_total' => $pagesTotal,
+            'pages_with_text' => $pagesWithText
+        ];
+    }
+
+    if ($pagesTotal !== null && $pagesTotal >= 5 && $pagesWithText !== null && ($pagesWithText / $pagesTotal) < 0.45) {
+        return [
+            'health_status' => 'partial_warning',
+            'reason' => "تم استخراج نص من {$pagesWithText} من أصل {$pagesTotal} صفحة فقط",
+            'word_count' => $wordCount,
+            'char_count' => $charCount,
+            'pages_total' => $pagesTotal,
+            'pages_with_text' => $pagesWithText
+        ];
+    }
+
+    return [
+        'health_status' => 'healthy',
+        'reason' => 'نص سليم ومكتمل',
+        'word_count' => $wordCount,
+        'char_count' => $charCount,
+        'pages_total' => $pagesTotal,
+        'pages_with_text' => $pagesWithText
+    ];
+}
+
+/**
+ * Extracts full UTF-8 text and exact page counts from a PDF using Poppler (pdftotext + pdfinfo).
+ */
+function extractTextWithPopplerPdfToText($pdfPath, $maxChars = 800000) {
+    $pdftotext = resolvePdfToolPath('pdftotext');
+    if (!$pdftotext || !file_exists($pdfPath)) {
+        return ['text' => '', 'pages_total' => null, 'pages_with_text' => null, 'extractor' => null];
+    }
+
+    $pagesTotal = null;
+    $pdfinfo = resolvePdfToolPath('pdfinfo');
+    if ($pdfinfo) {
+        $infoOut = [];
+        @exec(escapeshellarg($pdfinfo) . ' ' . escapeshellarg($pdfPath) . ' 2>/dev/null', $infoOut);
+        foreach ($infoOut as $line) {
+            if (preg_match('/^Pages:\s+(\d+)/i', trim($line), $pm)) {
+                $pagesTotal = intval($pm[1]);
+                break;
+            }
+        }
+    }
+
+    $tempTxt = sys_get_temp_dir() . '/' . uniqid('poppler_') . '.txt';
+    $cmd = escapeshellarg($pdftotext) . ' -enc UTF-8 ' . escapeshellarg($pdfPath) . ' ' . escapeshellarg($tempTxt) . ' 2>/dev/null';
+    @exec($cmd, $dummy, $rc);
+
+    $text = '';
+    $pagesWithText = null;
+    if (file_exists($tempTxt)) {
+        $raw = @file_get_contents($tempTxt);
+        @unlink($tempTxt);
+        if (is_string($raw) && strlen(trim($raw)) > 0) {
+            $chunks = explode("\f", $raw);
+            $nonEmpty = 0;
+            foreach ($chunks as $ch) {
+                if (strlen(trim($ch)) >= 10) $nonEmpty++;
+            }
+            $pagesWithText = $nonEmpty;
+            $text = $raw;
+            if ((function_exists('mb_strlen') ? mb_strlen($text, 'UTF-8') : strlen($text)) > $maxChars) {
+                $text = function_exists('mb_substr') ? mb_substr($text, 0, $maxChars, 'UTF-8') : substr($text, 0, $maxChars);
+            }
+        }
+    }
+
+    return [
+        'text' => trim($text),
+        'pages_total' => $pagesTotal,
+        'pages_with_text' => $pagesWithText,
+        'extractor' => 'pdftotext'
+    ];
+}
+
+/**
+ * Extracts cleanly spaced text from Office OpenXML archives (.pptx, .docx, .xlsx).
+ */
+function extractTextFromOfficeZip($filePath, $maxChars = 800000) {
+    if (!class_exists('ZipArchive') || !file_exists($filePath)) {
+        return ['text' => '', 'pages_total' => null, 'pages_with_text' => null, 'extractor' => null];
+    }
+    $zip = new ZipArchive();
+    if ($zip->open($filePath) !== true) {
+        return ['text' => '', 'pages_total' => null, 'pages_with_text' => null, 'extractor' => null];
+    }
+
+    $pptxSlides = [];
+    $docxParts = [];
+    $xlsxParts = [];
+
+    for ($i = 0; $i < $zip->numFiles; $i++) {
+        $name = $zip->getNameIndex($i);
+        if (preg_match('#^ppt/slides/slide(\d+)\.xml$#i', $name, $m)) {
+            $pptxSlides[intval($m[1])] = $i;
+        } elseif ($name === 'word/document.xml' || strpos($name, 'word/text/') === 0) {
+            $docxParts[] = $i;
+        } elseif ($name === 'xl/sharedStrings.xml' || preg_match('#^xl/worksheets/sheet\d+\.xml$#i', $name)) {
+            $xlsxParts[] = $i;
+        }
+    }
+
+    $textOut = '';
+    $pagesTotal = null;
+    $pagesWithText = null;
+    $extractor = null;
+
+    if (!empty($pptxSlides)) {
+        ksort($pptxSlides, SORT_NUMERIC);
+        $pagesTotal = count($pptxSlides);
+        $pagesWithText = 0;
+        $slideTexts = [];
+        foreach ($pptxSlides as $idx) {
+            $xml = $zip->getFromIndex($idx);
+            if ($xml === false) continue;
+            $xml = str_replace(['</a:p>', '<a:br/>', '</p:sp>'], "\n", $xml);
+            $xml = str_replace(['</a:t>', '</t>'], ' ', $xml);
+            $plain = html_entity_decode(strip_tags($xml), ENT_QUOTES | ENT_XML1, 'UTF-8');
+            $plain = preg_replace('/[ \t]+/', ' ', $plain);
+            $plain = preg_replace('/\n{3,}/', "\n\n", trim($plain));
+            if (strlen($plain) >= 10) {
+                $pagesWithText++;
+            }
+            $slideTexts[] = $plain;
+        }
+        $textOut = implode("\f", $slideTexts);
+        $extractor = 'office_zip_pptx';
+    } elseif (!empty($docxParts)) {
+        $chunks = [];
+        foreach ($docxParts as $idx) {
+            $xml = $zip->getFromIndex($idx);
+            if ($xml === false) continue;
+            $xml = str_replace(['</w:p>', '<w:br/>', '</w:tr>'], "\n", $xml);
+            $xml = str_replace(['</w:t>', '</w:tc>'], ' ', $xml);
+            $plain = html_entity_decode(strip_tags($xml), ENT_QUOTES | ENT_XML1, 'UTF-8');
+            $plain = preg_replace('/[ \t]+/', ' ', $plain);
+            $chunks[] = trim($plain);
+        }
+        $textOut = implode("\n\n", array_filter($chunks));
+        $extractor = 'office_zip_docx';
+    } elseif (!empty($xlsxParts)) {
+        $chunks = [];
+        foreach ($xlsxParts as $idx) {
+            $xml = $zip->getFromIndex($idx);
+            if ($xml === false) continue;
+            $xml = str_replace(['</si>', '</row>', '</t>', '</c>'], ["\n", "\n", ' ', ' '], $xml);
+            $plain = html_entity_decode(strip_tags($xml), ENT_QUOTES | ENT_XML1, 'UTF-8');
+            $plain = preg_replace('/[ \t]+/', ' ', $plain);
+            $chunks[] = trim($plain);
+        }
+        $textOut = implode("\n\n", array_filter($chunks));
+        $extractor = 'office_zip_xlsx';
+    }
+
+    $zip->close();
+    $textOut = trim($textOut);
+    if ((function_exists('mb_strlen') ? mb_strlen($textOut, 'UTF-8') : strlen($textOut)) > $maxChars) {
+        $textOut = function_exists('mb_substr') ? mb_substr($textOut, 0, $maxChars, 'UTF-8') : substr($textOut, 0, $maxChars);
+    }
+
+    return [
+        'text' => $textOut,
+        'pages_total' => $pagesTotal,
+        'pages_with_text' => $pagesWithText,
+        'extractor' => $extractor
+    ];
+}
+
+/**
+ * Pure-PHP fallback PDF text-operator extractor (strictly Tj/TJ operators;
+ * never dumps binary image/font/CMap streams).
  */
 function extractTextFromPdfStreamFile($filePath, $maxChars = 800000) {
     if (!file_exists($filePath) || filesize($filePath) < 50) {
@@ -380,25 +716,25 @@ function extractTextFromPdfStreamFile($filePath, $maxChars = 800000) {
             }
 
             if ($uncompressed !== false && strlen($uncompressed) > 10) {
+                // Never treat CMap or embedded font tables as document text
+                if (stripos($uncompressed, 'begincodespacerange') !== false || stripos($uncompressed, 'begincmap') !== false) {
+                    continue;
+                }
+
                 $textBlock = '';
-                if (preg_match_all('/\(([^)]*)\)\s*Tj/', $uncompressed, $m)) {
+                if (preg_match_all('/\(((?:\\\\.|[^\\\\)])*)\)\s*Tj/', $uncompressed, $m)) {
                     foreach ($m[1] as $item) {
-                        $textBlock .= $item . ' ';
+                        $textBlock .= strtr($item, ['\\(' => '(', '\\)' => ')', '\\\\' => '\\', '\\n' => "\n", '\\r' => ' ', '\\t' => ' ']) . ' ';
                     }
                 }
                 if (preg_match_all('/\[([^\]]*)\]\s*TJ/', $uncompressed, $m)) {
                     foreach ($m[1] as $arrayBlock) {
-                        if (preg_match_all('/\(([^)]*)\)/', $arrayBlock, $subM)) {
+                        if (preg_match_all('/\(((?:\\\\.|[^\\\\)])*)\)/', $arrayBlock, $subM)) {
                             foreach ($subM[1] as $subItem) {
-                                $textBlock .= $subItem;
+                                $textBlock .= strtr($subItem, ['\\(' => '(', '\\)' => ')', '\\\\' => '\\', '\\n' => "\n", '\\r' => ' ', '\\t' => ' ']);
                             }
                             $textBlock .= ' ';
                         }
-                    }
-                }
-                if (empty(trim($textBlock)) && strlen($uncompressed) > 40) {
-                    if (preg_match_all('/[a-zA-Z0-9\s\-\,\.\:\;\?\!\(\)\/]{6,}/', $uncompressed, $m)) {
-                        $textBlock = implode(' ', $m[0]);
                     }
                 }
 
@@ -406,6 +742,11 @@ function extractTextFromPdfStreamFile($filePath, $maxChars = 800000) {
                     $cleaned = preg_replace('/[^\x20-\x7E\x{0600}-\x{06FF}\s]/u', ' ', $textBlock);
                     $cleaned = preg_replace('/\s+/', ' ', $cleaned);
                     if (strlen(trim($cleaned)) > 15) {
+                        $remaining = $maxChars - $totalExtractedLen;
+                        if ($remaining <= 0) break 2;
+                        if (strlen($cleaned) > $remaining) {
+                            $cleaned = substr($cleaned, 0, $remaining);
+                        }
                         $extracted .= " " . $cleaned;
                         $totalExtractedLen = strlen($extracted);
                         if ($totalExtractedLen >= $maxChars) {
@@ -421,9 +762,12 @@ function extractTextFromPdfStreamFile($filePath, $maxChars = 800000) {
     return trim($extracted);
 }
 
-// --- STREAM DOWNLOAD GOOGLE DRIVE FILE TO DISK (HANDLES VIRUS INTERSTITIAL & LARGE FILES) ---
-function downloadGoogleDriveFileToDisk($driveLink, $destPath) {
+// --- STREAM DOWNLOAD GOOGLE DRIVE FILE TO DISK (HANDLES VIRUS INTERSTITIAL, GOOGLE DOCS/SLIDES EXPORT & LARGE FILES) ---
+function downloadGoogleDriveFileToDisk($driveLink, $destPath, $fileName = '') {
     if (empty($driveLink)) return ['success' => false, 'message' => 'No Drive URL provided.'];
+    if (!empty($fileName) && !isCacheableDocumentFile($fileName)) {
+        return ['success' => false, 'message' => 'ملف وسائط/فيديو غير مخصص لاستخراج النصوص.', 'skipped_media' => true];
+    }
     $driveLink = trim($driveLink);
     $fileId = '';
 
@@ -449,6 +793,7 @@ function downloadGoogleDriveFileToDisk($driveLink, $destPath) {
     ];
 
     $downloaded = false;
+    $saw404 = false;
     $lastFailureReason = 'تعذر تنزيل الملف من Google Drive.';
     foreach ($downloadUrls as $url) {
         $fp = fopen($destPath, 'wb');
@@ -465,6 +810,7 @@ function downloadGoogleDriveFileToDisk($driveLink, $destPath) {
         curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
         curl_exec($ch);
         $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $contentType = (string) curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
         $effectiveUrl = (string) curl_getinfo($ch, CURLINFO_EFFECTIVE_URL);
         $curlErr = curl_error($ch);
         curl_close($ch);
@@ -473,11 +819,17 @@ function downloadGoogleDriveFileToDisk($driveLink, $destPath) {
         if ($curlErr) {
             $lastFailureReason = 'انتهت مهلة تنزيل الملف من Google Drive أو تعذر الاتصال.';
         } elseif ($httpCode === 404) {
+            $saw404 = true;
             $lastFailureReason = 'الملف غير موجود أو تم حذفه من Google Drive (404).';
         } elseif ($httpCode === 403 || stripos($effectiveUrl, 'accounts.google.com') !== false) {
             $lastFailureReason = 'الملف خاص أو يتطلب صلاحية وصول في Google Drive.';
         } elseif ($httpCode === 429) {
             $lastFailureReason = 'تم تجاوز حد الطلبات من Google Drive مؤقتاً (429).';
+        }
+
+        if (stripos($contentType, 'video/') === 0 || stripos($contentType, 'audio/') === 0) {
+            $lastFailureReason = 'ملف وسائط/فيديو غير مخصص لاستخراج النصوص.';
+            break;
         }
 
         $fileSize = file_exists($destPath) ? filesize($destPath) : 0;
@@ -524,6 +876,14 @@ function downloadGoogleDriveFileToDisk($driveLink, $destPath) {
         if ($fileSize > 2000) {
             $headCheck = file_get_contents($destPath, false, null, 0, 512);
             $looksHtml = (stripos($headCheck, '<!DOCTYPE') !== false || stripos($headCheck, '<html') !== false);
+            $isVideoBinary = (substr($headCheck, 4, 4) === 'ftyp')
+                || (substr($headCheck, 0, 4) === 'RIFF' && substr($headCheck, 8, 4) === 'AVI ')
+                || (substr($headCheck, 0, 4) === "\x1A\x45\xDF\xA3")
+                || (substr($headCheck, 0, 3) === 'ID3');
+            if ($isVideoBinary) {
+                $lastFailureReason = 'ملف وسائط/فيديو غير مخصص لاستخراج النصوص.';
+                break;
+            }
             if ($looksHtml) {
                 $htmlBody = file_get_contents($destPath, false, null, 0, 8192);
                 if (stripos($htmlBody, 'ServiceLogin') !== false || stripos($htmlBody, 'accounts.google.com') !== false) {
@@ -533,9 +893,43 @@ function downloadGoogleDriveFileToDisk($driveLink, $destPath) {
                 } else {
                     $lastFailureReason = 'رابط الملف أعاد صفحة ويب غير قابلة للاستخراج (قد يكون ملف Google Docs/Slides أو مقيداً).';
                 }
-            } elseif (strpos($headCheck, '%PDF') !== false || strpos($headCheck, 'PK') !== false || $fileSize > 500000) {
+            } elseif (strpos($headCheck, '%PDF') !== false || strpos($headCheck, 'PK') !== false || strpos($headCheck, "\xD0\xCF\x11\xE0") === 0 || $fileSize > 500000) {
                 $downloaded = true;
                 break;
+            }
+        }
+    }
+
+    // Native Google Slides / Docs / Sheets return 404 on uc?export=download; export as PDF directly
+    if (!$downloaded && $saw404) {
+        $exportUrls = [
+            "https://docs.google.com/presentation/d/" . $fileId . "/export/pdf",
+            "https://docs.google.com/document/d/" . $fileId . "/export?format=pdf",
+            "https://docs.google.com/spreadsheets/d/" . $fileId . "/export?format=pdf"
+        ];
+        foreach ($exportUrls as $exUrl) {
+            $fpEx = fopen($destPath, 'wb');
+            if (!$fpEx) break;
+            $chEx = curl_init($exUrl);
+            curl_setopt($chEx, CURLOPT_FILE, $fpEx);
+            curl_setopt($chEx, CURLOPT_FOLLOWLOCATION, true);
+            curl_setopt($chEx, CURLOPT_COOKIEJAR, $cookieFile);
+            curl_setopt($chEx, CURLOPT_COOKIEFILE, $cookieFile);
+            curl_setopt($chEx, CURLOPT_CONNECTTIMEOUT, 6);
+            curl_setopt($chEx, CURLOPT_TIMEOUT, 45);
+            curl_setopt($chEx, CURLOPT_USERAGENT, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
+            curl_setopt($chEx, CURLOPT_SSL_VERIFYPEER, false);
+            curl_exec($chEx);
+            $exCode = curl_getinfo($chEx, CURLINFO_HTTP_CODE);
+            curl_close($chEx);
+            fclose($fpEx);
+
+            if ($exCode === 200 && file_exists($destPath) && filesize($destPath) > 2000) {
+                $exHead = file_get_contents($destPath, false, null, 0, 16);
+                if (strpos($exHead, '%PDF') === 0) {
+                    $downloaded = true;
+                    break;
+                }
             }
         }
     }
@@ -692,7 +1086,13 @@ function getLocalDocumentTextCache($fileId) {
         $structuredPath = $cacheDir . '/' . $metaStore['files_meta'][$cleanId]['rel_path'];
         if (file_exists($structuredPath)) {
             $content = @file_get_contents($structuredPath);
-            if (!empty($content) && strlen(trim($content)) > 150) return $content;
+            if (!empty($content) && strlen(trim($content)) > 150) {
+                $q = assessCachedTextQuality($content, $metaStore['files_meta'][$cleanId]);
+                if (!in_array($q['health_status'], ['broken_empty', 'broken_corrupt'], true)) {
+                    return $content;
+                }
+                return null;
+            }
         }
     }
 
@@ -700,7 +1100,13 @@ function getLocalDocumentTextCache($fileId) {
     $flatPath = $cacheDir . '/' . $cleanId . '.txt';
     if (file_exists($flatPath)) {
         $content = @file_get_contents($flatPath);
-        if (!empty($content) && strlen(trim($content)) > 150) return $content;
+        if (!empty($content) && strlen(trim($content)) > 150) {
+            $q = assessCachedTextQuality($content);
+            if (!in_array($q['health_status'], ['broken_empty', 'broken_corrupt'], true)) {
+                return $content;
+            }
+            return null;
+        }
     }
 
     // 3. Fallback: Search any nested subfolder for {$cleanId}.txt
@@ -709,6 +1115,10 @@ function getLocalDocumentTextCache($fileId) {
         if ($matches && file_exists($matches[0])) {
             $content = @file_get_contents($matches[0]);
             if (!empty($content) && strlen(trim($content)) > 150) {
+                $q = assessCachedTextQuality($content);
+                if (in_array($q['health_status'], ['broken_empty', 'broken_corrupt'], true)) {
+                    return null;
+                }
                 // Self-heal: record found path into metadata
                 $fullPath = str_replace('\\', '/', $matches[0]);
                 $rel = ltrim(substr($fullPath, strlen(str_replace('\\', '/', $cacheDir))), '/');
@@ -775,6 +1185,8 @@ function setLocalDocumentTextCache($fileId, $text, $meta = []) {
         @unlink($flatFile);
     }
 
+    $quality = assessCachedTextQuality($text, $effectiveMeta);
+
     // Persist complete file and subject metadata
     $metaStore['files_meta'][$cleanId] = [
         'subject_name' => $effectiveMeta['subject_name'] ?? 'مادة دراسية',
@@ -785,6 +1197,13 @@ function setLocalDocumentTextCache($fileId, $text, $meta = []) {
         'semester' => isset($effectiveMeta['semester']) ? intval($effectiveMeta['semester']) : 1,
         'rel_path' => $relPath,
         'size_bytes' => strlen($text),
+        'pages_total' => $quality['pages_total'],
+        'pages_with_text' => $quality['pages_with_text'],
+        'word_count' => $quality['word_count'],
+        'char_count' => $quality['char_count'],
+        'extractor' => $effectiveMeta['extractor'] ?? ($existing['extractor'] ?? null),
+        'health_status' => $quality['health_status'],
+        'health_reason' => $quality['reason'],
         'cached_at' => date('Y-m-d H:i:s')
     ];
 
@@ -963,6 +1382,7 @@ function getSystemCacheStats() {
     $count = 0;
     $totalBytes = 0;
     $brokenCachedCount = 0;
+    $partialCachedCount = 0;
     $scannedCachedCount = 0;
     $cachedFiles = [];
     $meta = getCacheMetaStore();
@@ -1051,21 +1471,50 @@ function getSystemCacheStats() {
                     $metaChanged = true;
                 }
 
-                // Inspect file health cheaply without loading huge files into RAM
-                $healthStatus = 'healthy';
-                $snippet = @file_get_contents($f->getPathname(), false, null, 0, 320);
-                if ($sz <= 150 || $snippet === false || strlen(trim($snippet)) === 0) {
-                    $healthStatus = 'broken_empty';
+                // Inspect real text quality (cached by size_bytes to avoid re-scanning healthy large files on every view)
+                $mNow = $meta['files_meta'][$cleanId] ?? $m;
+                $hasFreshQuality = isset($mNow['health_status'], $mNow['word_count'], $mNow['char_count'])
+                    && intval($mNow['size_bytes'] ?? -1) === $sz;
+
+                if ($hasFreshQuality) {
+                    $quality = [
+                        'health_status' => $mNow['health_status'],
+                        'reason' => $mNow['health_reason'] ?? '',
+                        'word_count' => intval($mNow['word_count']),
+                        'char_count' => intval($mNow['char_count']),
+                        'pages_total' => $mNow['pages_total'] ?? null,
+                        'pages_with_text' => $mNow['pages_with_text'] ?? null
+                    ];
+                } else {
+                    $fullContent = @file_get_contents($f->getPathname());
+                    $quality = assessCachedTextQuality($fullContent === false ? '' : $fullContent, $mNow);
+                    $meta['files_meta'][$cleanId] = array_merge($mNow, [
+                        'subject_name' => $subName,
+                        'file_name' => $fileName,
+                        'subject_id' => $subId,
+                        'specialty' => $spec,
+                        'year' => $year,
+                        'semester' => $semester,
+                        'rel_path' => $relPath,
+                        'size_bytes' => $sz,
+                        'pages_total' => $quality['pages_total'],
+                        'pages_with_text' => $quality['pages_with_text'],
+                        'word_count' => $quality['word_count'],
+                        'char_count' => $quality['char_count'],
+                        'health_status' => $quality['health_status'],
+                        'health_reason' => $quality['reason'],
+                        'cached_at' => $mNow['cached_at'] ?? date('Y-m-d H:i:s', $f->getMTime())
+                    ]);
+                    $metaChanged = true;
+                }
+
+                $healthStatus = $quality['health_status'];
+                if ($healthStatus === 'broken_empty' || $healthStatus === 'broken_corrupt') {
                     $brokenCachedCount++;
-                } elseif (strpos($snippet, '[DOCUMENT_TYPE: SCANNED_PDF_IMAGE_BASED]') === 0) {
-                    $healthStatus = 'scanned_pdf';
+                } elseif ($healthStatus === 'partial_warning') {
+                    $partialCachedCount++;
+                } elseif ($healthStatus === 'scanned_pdf') {
                     $scannedCachedCount++;
-                } elseif ($sz < 1024) {
-                    $fullTiny = @file_get_contents($f->getPathname());
-                    if ($fullTiny === false || strlen(trim($fullTiny)) <= 150) {
-                        $healthStatus = 'broken_empty';
-                        $brokenCachedCount++;
-                    }
                 }
 
                 $cachedFiles[] = [
@@ -1079,7 +1528,13 @@ function getSystemCacheStats() {
                     'rel_path' => $relPath,
                     'size_bytes' => $sz,
                     'health_status' => $healthStatus,
-                    'mtime' => $m['cached_at'] ?? date('Y-m-d H:i:s', $f->getMTime()),
+                    'health_reason' => $quality['reason'],
+                    'word_count' => $quality['word_count'],
+                    'char_count' => $quality['char_count'],
+                    'pages_total' => $quality['pages_total'],
+                    'pages_with_text' => $quality['pages_with_text'],
+                    'extractor' => $mNow['extractor'] ?? null,
+                    'mtime' => $mNow['cached_at'] ?? date('Y-m-d H:i:s', $f->getMTime()),
                     'size_formatted' => ($sz > 1048576) ? round($sz / 1048576, 2) . ' MB' : round($sz / 1024, 1) . ' KB'
                 ];
             }
@@ -1145,6 +1600,7 @@ function getSystemCacheStats() {
         'text_cache_size_bytes' => $totalBytes,
         'text_cache_size_formatted' => $sizeFormatted,
         'broken_cached_count' => $brokenCachedCount,
+        'partial_cached_count' => $partialCachedCount,
         'scanned_cached_count' => $scannedCachedCount,
         'gemini_cached_files_count' => $geminiCount,
         'has_gemini_keys' => count(getGeminiRawApiKeys()) > 0,
@@ -1361,27 +1817,20 @@ function performDirectUploadedFileExtraction($fileItem) {
 
     if ($isPdf) {
         $tempPdf = sys_get_temp_dir() . '/' . uniqid('up_pdf_') . '.pdf';
-        $tempTxt = sys_get_temp_dir() . '/' . uniqid('up_txt_') . '.txt';
         file_put_contents($tempPdf, $binaryData);
         $fileSizeBytes = strlen($binaryData);
 
-        // 1. Tier 1: Fast Native Streaming Stream Extractor
-        $extractedText = extractTextFromPdfStreamFile($tempPdf, 800000);
+        // 1. Tier 1: Poppler pdftotext (accurate ToUnicode/Arabic/multi-page) first
+        $popplerRes = extractTextWithPopplerPdfToText($tempPdf, 800000);
+        $extractedText = $popplerRes['text'];
 
-        // 2. Binary pdftotext fallback if available
+        // 2. Pure-PHP PDF stream extractor fallback when pdftotext is unavailable
         if (empty(trim($extractedText))) {
-            $binPath = __DIR__ . '/bin/pdftotext';
-            if (file_exists($binPath)) {
-                $cmd = escapeshellarg($binPath) . " -f 1 -l 200 " . escapeshellarg($tempPdf) . " " . escapeshellarg($tempTxt);
-                @exec($cmd);
-                if (file_exists($tempTxt) && filesize($tempTxt) > 20) {
-                    $extractedText = file_get_contents($tempTxt);
-                    @unlink($tempTxt);
-                }
-            }
+            $extractedText = extractTextFromPdfStreamFile($tempPdf, 800000);
         }
 
-        if (strlen(trim($extractedText)) > 150) {
+        $quality = assessCachedTextQuality($extractedText, $popplerRes);
+        if (!in_array($quality['health_status'], ['broken_empty', 'broken_corrupt'], true)) {
             @unlink($tempPdf);
             return [
                 'success' => true,
@@ -1443,6 +1892,10 @@ function performDriveExtraction($driveLink, $meta = []) {
     // stale client/cache label from surviving a cache hit.
     $meta = enrichCacheMetaFromSubject($meta);
 
+    if (!empty($meta['file_name']) && !isCacheableDocumentFile($meta['file_name'])) {
+        return ['success' => false, 'message' => 'ملف وسائط/فيديو غير مخصص لاستخراج النصوص.', 'skipped_media' => true];
+    }
+
     // Check persistent Local Document Text Cache first (0.001s instant retrieval!)
     if (!empty($fileId)) {
         $cachedText = getLocalDocumentTextCache($fileId);
@@ -1488,7 +1941,7 @@ function performDriveExtraction($driveLink, $meta = []) {
     }
 
     $tempPdf = sys_get_temp_dir() . '/' . uniqid('pdf_') . '.pdf';
-    $downloadRes = downloadGoogleDriveFileToDisk($driveLink, $tempPdf);
+    $downloadRes = downloadGoogleDriveFileToDisk($driveLink, $tempPdf, $meta['file_name'] ?? '');
     
     if (!$downloadRes['success']) {
         @unlink($tempPdf);
@@ -1496,53 +1949,49 @@ function performDriveExtraction($driveLink, $meta = []) {
     }
 
     $fileSizeBytes = filesize($tempPdf);
-    $binPath = __DIR__ . '/bin/pdftotext';
-    $tempTxt = sys_get_temp_dir() . '/' . uniqid('txt_') . '.txt';
     $extractedText = '';
+    $extractionDetails = ['pages_total' => null, 'pages_with_text' => null, 'extractor' => null];
 
-    // Fast-check first 1.5MB for font/text streams before doing heavy full-file decompression
-    $headCheck = file_get_contents($tempPdf, false, null, 0, 1572864);
-    $hasFontOrText = (strpos($headCheck, '/Font') !== false) || (strpos($headCheck, 'Tj') !== false) || (strpos($headCheck, 'TJ') !== false) || (strpos($headCheck, 'BT') !== false);
+    $magicHead = @file_get_contents($tempPdf, false, null, 0, 16) ?: '';
+    $isPdfFile = (strpos($magicHead, '%PDF') === 0);
+    $isZipOffice = (strpos($magicHead, 'PK') === 0);
 
-    if ($hasFontOrText || $fileSizeBytes < 10485760) {
-        // Tier 1: Fast Native Streaming Stream Extractor (Up to 800,000 chars)
-        $extractedText = extractTextFromPdfStreamFile($tempPdf, 800000);
-
-        // Binary pdftotext fallback if available
-        if (empty(trim($extractedText)) && file_exists($binPath)) {
-            $cmd = escapeshellarg($binPath) . " -f 1 -l 200 " . escapeshellarg($tempPdf) . " " . escapeshellarg($tempTxt);
-            @exec($cmd);
-            if (file_exists($tempTxt) && filesize($tempTxt) > 50) {
-                $extractedText = file_get_contents($tempTxt);
-                @unlink($tempTxt);
+    if ($isPdfFile) {
+        // Tier 1A: Poppler pdftotext (accurate ToUnicode/Arabic/full-page extraction)
+        $popplerRes = extractTextWithPopplerPdfToText($tempPdf, 800000);
+        if (!empty($popplerRes['text'])) {
+            $extractedText = $popplerRes['text'];
+            $extractionDetails = $popplerRes;
+        }
+        // Tier 1B: Pure-PHP PDF stream extractor fallback (strictly Tj/TJ, no binary dumps)
+        if (empty(trim($extractedText))) {
+            $phpStreamText = extractTextFromPdfStreamFile($tempPdf, 800000);
+            if (!empty(trim($phpStreamText))) {
+                $extractedText = $phpStreamText;
+                $extractionDetails['extractor'] = 'php_stream';
             }
         }
-
-        // Office zip fallback (PPTX, DOCX, XLSX)
-        if (empty(trim($extractedText)) && class_exists('ZipArchive')) {
-            $zip = new ZipArchive();
-            if ($zip->open($tempPdf) === true) {
-                $xmlText = '';
-                for ($i = 0; $i < $zip->numFiles; $i++) {
-                    $entryName = $zip->getNameIndex($i);
-                    if (strpos($entryName, 'ppt/slides/slide') !== false || strpos($entryName, 'word/document.xml') !== false || strpos($entryName, 'xl/sharedStrings.xml') !== false || strpos($entryName, 'word/text/') !== false) {
-                        $xmlContent = $zip->getFromIndex($i);
-                        $xmlText .= " " . strip_tags($xmlContent);
-                    }
-                }
-                $zip->close();
-                if (strlen(trim($xmlText)) > 50) {
-                    $extractedText = $xmlText;
-                }
-            }
+    } elseif ($isZipOffice) {
+        // Tier 1C: Office OpenXML (PPTX, DOCX, XLSX) cleanly spaced and slide-ordered
+        $zipRes = extractTextFromOfficeZip($tempPdf, 800000);
+        if (!empty($zipRes['text'])) {
+            $extractedText = $zipRes['text'];
+            $extractionDetails = $zipRes;
         }
     }
 
-    // If substantial text is found (> 150 chars), Tier 1 is satisfied!
-    if (strlen(trim($extractedText)) > 150) {
+    // Validate extracted text quality BEFORE caching so garbage/empty extractions
+    // never overwrite cache as "healthy" and scanned PDFs fall through cleanly to Tier 2.
+    $quality = assessCachedTextQuality($extractedText, $extractionDetails);
+    if (!in_array($quality['health_status'], ['broken_empty', 'broken_corrupt'], true)) {
         @unlink($tempPdf);
         if (!empty($fileId)) {
-            setLocalDocumentTextCache($fileId, $extractedText, $meta);
+            $cacheMeta = array_merge($meta, [
+                'pages_total' => $extractionDetails['pages_total'],
+                'pages_with_text' => $extractionDetails['pages_with_text'],
+                'extractor' => $extractionDetails['extractor']
+            ]);
+            setLocalDocumentTextCache($fileId, $extractedText, $cacheMeta);
         }
         return [
             'success' => true,
@@ -1553,16 +2002,21 @@ function performDriveExtraction($driveLink, $meta = []) {
         ];
     }
 
-    // Tier 2: Scanned / Image-based PDF (e.g. 90MB textbook or scanned handwritten notes)
+    // Tier 2: Scanned / Image-based PDF only (never upload non-PDF binaries as application/pdf)
     $apiKeys = getGeminiRawApiKeys();
-    if (!empty($apiKeys) && file_exists($tempPdf)) {
+    if ($isPdfFile && !empty($apiKeys) && file_exists($tempPdf)) {
         $displayName = !empty($meta['file_name']) ? $meta['file_name'] : 'Scanned Course Document';
         $upRes = uploadPdfToGeminiFileApi($tempPdf, $apiKeys[0], $displayName, $cacheKey);
         @unlink($tempPdf);
 
         if ($upRes['success']) {
             if (!empty($fileId)) {
-                setLocalDocumentTextCache($fileId, "[DOCUMENT_TYPE: SCANNED_PDF_IMAGE_BASED]\n[GEMINI_FILE_URI: {$upRes['file_uri']}]\n[GEMINI_FILE_NAME: {$upRes['file_name']}]", $meta);
+                $scanMeta = array_merge($meta, [
+                    'pages_total' => $extractionDetails['pages_total'],
+                    'pages_with_text' => 0,
+                    'extractor' => 'gemini_scanned'
+                ]);
+                setLocalDocumentTextCache($fileId, "[DOCUMENT_TYPE: SCANNED_PDF_IMAGE_BASED]\n[GEMINI_FILE_URI: {$upRes['file_uri']}]\n[GEMINI_FILE_NAME: {$upRes['file_name']}]", $scanMeta);
             }
             return [
                 'success' => true,
@@ -1579,12 +2033,15 @@ function performDriveExtraction($driveLink, $meta = []) {
     }
 
     @unlink($tempPdf);
+    $failMsg = (!$isPdfFile && !$isZipOffice)
+        ? 'صيغة الملف الثنائية غير مدعومة لاستخراج النصوص تلقائياً (يُفضّل تحويله إلى PDF أو PPTX).'
+        : 'تعذر استخراج النص أو رفع الملف للمعالجة الذكية';
     return [
         'success' => false,
-        'message' => 'تعذر استخراج النص أو رفع الملف للمعالجة الذكية',
+        'message' => $failMsg,
         'data' => [
             'text' => '',
-            'is_scanned_pdf' => true,
+            'is_scanned_pdf' => $isPdfFile,
             'cache_key' => $cacheKey,
             'size_bytes' => $fileSizeBytes,
             'images' => []
@@ -4885,6 +5342,7 @@ if ($action === 'prewarm_cache' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             foreach ($files as $f) {
                 $fId = $f['id'];
                 $fName = $f['name'] ?? 'ملف دراسي';
+                if (!isCacheableDocumentFile($fName)) continue;
                 $totalFilesScanned++;
 
                 // Check if already in cache
@@ -5036,7 +5494,10 @@ if ($action === 'prewarm_subject') {
     if ($limit < 1) $limit = 1;
     if ($limit > 5) $limit = 5;
 
-    $files = fetchDriveFolderCached($folderId, false);
+    $allDriveFiles = fetchDriveFolderCached($folderId, false);
+    $files = array_values(array_filter($allDriveFiles, function($f) {
+        return isCacheableDocumentFile($f['name'] ?? '');
+    }));
     $totalFiles = count($files);
     $slice = array_slice($files, $offset, $limit);
 
@@ -5174,6 +5635,7 @@ function syncDriveCacheCatalog($pdo, $forceDriveRefresh = true) {
                     $fid = $df['id'];
                     if (isset($activeDriveFileIds[$fid])) continue;
                     $fname = $df['name'] ?? 'ملف مقرر';
+                    if (!isCacheableDocumentFile($fname)) continue;
                     $sname = $s['name'] ?? 'مادة دراسية';
                     $activeDriveFileIds[$fid] = true;
 
@@ -5245,6 +5707,12 @@ function syncDriveCacheCatalog($pdo, $forceDriveRefresh = true) {
                     $geminiChanged = true;
                 }
                 $prunedCount++;
+            }
+        }
+        foreach (array_keys($metaStore['failed_files'] ?? []) as $failedFid) {
+            $failedName = $metaStore['failed_files'][$failedFid]['file_name'] ?? '';
+            if (!isset($activeDriveFileIds[$failedFid]) || !isCacheableDocumentFile($failedName)) {
+                unset($metaStore['failed_files'][$failedFid]);
             }
         }
         if ($geminiChanged) {
@@ -5500,11 +5968,80 @@ if ($action === 'prewarm_single_file') {
     } else {
         $errMsg = $res['message'] ?? 'خطأ';
         recordCacheFileFailure($fileId, $meta, $errMsg);
-        sendResponse(false, [
-            'message' => "تعذر استخراج الملف: " . $errMsg,
-            'stats' => getSystemCacheStats()
+        $fullErr = "تعذر استخراج الملف: " . $errMsg;
+        echo json_encode([
+            'success' => false,
+            'message' => $fullErr,
+            'data' => [
+                'message' => $fullErr,
+                'stats' => getSystemCacheStats()
+            ]
         ]);
+        exit();
     }
+}
+
+// --- ACTION 13.9.2: PREVIEW & VERIFY A CACHED FILE'S EXTRACTED TEXT ---
+if ($action === 'preview_cache_file') {
+    $fileId = $_GET['file_id'] ?? $_POST['file_id'] ?? ($JSON_INPUT['file_id'] ?? '');
+    $cleanId = preg_replace('/[^a-zA-Z0-9_-]/', '', (string)$fileId);
+    if (empty($cleanId)) {
+        sendResponse(false, "Missing file_id parameter.");
+    }
+
+    $cacheDir = __DIR__ . '/gemini_keys_data/text_cache';
+    $metaStore = getCacheMetaStore();
+    $fm = $metaStore['files_meta'][$cleanId] ?? [];
+
+    $targetPath = null;
+    if (!empty($fm['rel_path']) && file_exists($cacheDir . '/' . $fm['rel_path'])) {
+        $targetPath = $cacheDir . '/' . $fm['rel_path'];
+    } elseif (file_exists($cacheDir . '/' . $cleanId . '.txt')) {
+        $targetPath = $cacheDir . '/' . $cleanId . '.txt';
+    } else {
+        $matches = glob($cacheDir . "/*/*/*/*/{$cleanId}.txt");
+        if ($matches && file_exists($matches[0])) {
+            $targetPath = $matches[0];
+        }
+    }
+
+    if (!$targetPath || !file_exists($targetPath)) {
+        sendResponse(false, "لم يتم العثور على ملف الكاش المطلوب.");
+    }
+
+    $content = @file_get_contents($targetPath);
+    if ($content === false) {
+        sendResponse(false, "تعذر قراءة ملف الكاش.");
+    }
+
+    $quality = assessCachedTextQuality($content, $fm);
+    $cleanView = str_replace("\f", "\n\n--- [نهاية صفحة] ---\n\n", $content);
+    $totalChars = function_exists('mb_strlen') ? mb_strlen($cleanView, 'UTF-8') : strlen($cleanView);
+
+    $headPreview = function_exists('mb_substr') ? mb_substr($cleanView, 0, 1400, 'UTF-8') : substr($cleanView, 0, 1400);
+    $midPreview = '';
+    $tailPreview = '';
+    if ($totalChars > 2800) {
+        $midStart = max(0, intval($totalChars / 2) - 600);
+        $midPreview = function_exists('mb_substr') ? mb_substr($cleanView, $midStart, 1200, 'UTF-8') : substr($cleanView, $midStart, 1200);
+        $tailPreview = function_exists('mb_substr') ? mb_substr($cleanView, max(0, $totalChars - 1400), 1400, 'UTF-8') : substr($cleanView, max(0, $totalChars - 1400), 1400);
+    } elseif ($totalChars > 1400) {
+        $tailPreview = function_exists('mb_substr') ? mb_substr($cleanView, 1400, $totalChars - 1400, 'UTF-8') : substr($cleanView, 1400, $totalChars - 1400);
+    }
+
+    sendResponse(true, [
+        'file_id' => $cleanId,
+        'file_name' => $fm['file_name'] ?? ('ملف ' . substr($cleanId, 0, 8)),
+        'subject_name' => $fm['subject_name'] ?? 'مادة دراسية',
+        'rel_path' => $fm['rel_path'] ?? '',
+        'size_bytes' => filesize($targetPath),
+        'extractor' => $fm['extractor'] ?? null,
+        'cached_at' => $fm['cached_at'] ?? date('Y-m-d H:i:s', filemtime($targetPath)),
+        'quality' => $quality,
+        'head_preview' => $headPreview,
+        'mid_preview' => $midPreview,
+        'tail_preview' => $tailPreview
+    ]);
 }
 
 // --- ACTION 13.9.5: MIGRATE CACHE STRUCTURE TO DIRECTORY HIERARCHY ---

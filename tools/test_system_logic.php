@@ -738,6 +738,22 @@ assert_test("api_ai_exam.php reads \$action from JSON_INPUT fallback", strpos($a
 assert_test("performDriveExtraction bypasses text-cache return for SCANNED_PDF_IMAGE_BASED marker", strpos($aiExamSrc, "strpos(\$cachedText, '[DOCUMENT_TYPE: SCANNED_PDF_IMAGE_BASED]') !== 0") !== false);
 assert_test("syncDriveCacheCatalog skips pruning on partial Drive scrape failure", strpos($aiExamSrc, 'partial_drive_scrape_failure') !== false);
 
+// 13.8 Cache quality assessment, media exclusion, and corrupt cache rejection
+assert_test("isCacheableDocumentFile skips mp4/audio/archives and allows pdf/pptx/extensionless", isCacheableDocumentFile('1. Lecture Video.mp4') === false && isCacheableDocumentFile('2. Lecture.pdf') === true && isCacheableDocumentFile('Applied Anatomy') === true);
+$garbageText = str_repeat('!', 5000) . ' some tiny label';
+$garbageQ = assessCachedTextQuality($garbageText);
+assert_test("assessCachedTextQuality flags repeated-char binary stream garbage as broken_corrupt", $garbageQ['health_status'] === 'broken_corrupt');
+$fontJunkText = str_repeat('Normal medical anatomy words ', 40) . ' begincodespacerange endcodespacerange';
+$fontQ = assessCachedTextQuality($fontJunkText);
+assert_test("assessCachedTextQuality flags PDF CMap/font stream dumps as broken_corrupt", $fontQ['health_status'] === 'broken_corrupt');
+$goodLectureText = str_repeat('Dental amalgam is an alloy of mercury with silver, tin, and copper used in posterior restorations. ', 20);
+$goodQ = assessCachedTextQuality($goodLectureText, ['pages_total' => 20, 'pages_with_text' => 20]);
+assert_test("assessCachedTextQuality marks clean multi-page lecture text as healthy", $goodQ['health_status'] === 'healthy' && $goodQ['word_count'] > 100);
+$corruptCacheFile = __DIR__ . '/../backend/gemini_keys_data/text_cache/corrupt_test_id.txt';
+file_put_contents($corruptCacheFile, str_repeat('!', 3000));
+assert_test("getLocalDocumentTextCache rejects corrupt binary cache files so they auto-reextract", getLocalDocumentTextCache('corrupt_test_id') === null);
+@unlink($corruptCacheFile);
+
 // -----------------------------------------------------------------------------
 // SUMMARY REPORT
 // -----------------------------------------------------------------------------

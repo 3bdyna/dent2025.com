@@ -8735,11 +8735,13 @@ window.AdminApp = {
                     this.loadCacheStats();
                 }
             } else {
-                const errMsg = res.data?.message || res.message || 'فشل استخراج الملف';
+                const rawErr = res?.data?.message ?? res?.message;
+                const errMsg = (rawErr && typeof rawErr === 'object') ? (rawErr.message || JSON.stringify(rawErr)) : (rawErr || 'فشل استخراج الملف');
                 this.showToast(errMsg, true);
-                if (res.data && res.data.stats) {
-                    this.cacheStatsData = res.data.stats;
-                    this.renderCacheTab(res.data.stats);
+                const nextStats = res?.data?.stats || (res?.message && typeof res.message === 'object' ? res.message.stats : null);
+                if (nextStats) {
+                    this.cacheStatsData = nextStats;
+                    this.renderCacheTab(nextStats);
                 } else {
                     this.loadCacheStats();
                 }
@@ -8933,7 +8935,8 @@ window.AdminApp = {
         let cachedFiles = rawCachedFiles.filter(f => this.matchesFocusTrack(f));
         let uncachedFiles = rawUncachedFiles.filter(u => this.matchesFocusTrack(u));
         let failedFiles = rawFailedFiles.filter(f => this.matchesFocusTrack(f));
-        let brokenCached = cachedFiles.filter(f => f.health_status === 'broken_empty');
+        let brokenCached = cachedFiles.filter(f => f.health_status === 'broken_empty' || f.health_status === 'broken_corrupt');
+        let partialCached = cachedFiles.filter(f => f.health_status === 'partial_warning');
 
         let totalBytes = 0;
         cachedFiles.forEach(f => { totalBytes += (f.size_bytes || 0); });
@@ -8951,7 +8954,10 @@ window.AdminApp = {
         if (healthMiniEl) {
             if (brokenCached.length > 0) {
                 healthMiniEl.className = 'text-rose-300 font-medium';
-                healthMiniEl.innerText = `${brokenCached.length} تالف`;
+                healthMiniEl.innerText = `${brokenCached.length} تالف/مشوّه`;
+            } else if (partialCached.length > 0) {
+                healthMiniEl.className = 'text-amber-300 font-medium';
+                healthMiniEl.innerText = `${partialCached.length} جزئي`;
             } else {
                 healthMiniEl.className = 'text-emerald-300/90 font-medium';
                 healthMiniEl.innerText = 'يعمل بكفاءة';
@@ -9011,8 +9017,8 @@ window.AdminApp = {
                         <div class="flex items-start gap-2.5 text-gray-200">
                             <svg class="w-4 h-4 text-amber-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
                             <div>
-                                <strong class="text-white block">تم رصد ${brokenCached.length} ملف كاش تالف أو فارغ (أقل من 150 حرف)</strong>
-                                <span class="text-[11px] text-gray-400">هذه الملفات مخزنة على القرص لكنها لا تحتوي نصاً صالحاً للاختبارات وتحتاج إعادة استخراج.</span>
+                                <strong class="text-white block">تم رصد ${brokenCached.length} ملف كاش تالف أو يحتوي نصوصاً مشوّهة</strong>
+                                <span class="text-[11px] text-gray-400">هذه الملفات مخزنة على القرص لكنها فارغة أو تحتوي رموز PDF ثنائية غير صالحة للاختبارات وتحتاج إعادة استخراج.</span>
                             </div>
                         </div>
                         <button onclick="AdminApp.reextractBrokenFiles()" class="btn btn-secondary text-xs py-1 px-2.5 shrink-0">إعادة استخراج التالفة</button>
@@ -9109,7 +9115,7 @@ window.AdminApp = {
         }
 
         if (cachedFiles.length === 0) {
-            cachedTbody.innerHTML = `<tr><td colspan="6" class="p-8 text-center text-gray-500">${this.cacheSearchQuery ? 'لا توجد نتائج مطابقة لبحثك في ملفات الكاش.' : (isFocused ? 'لا توجد ملفات مخزنة في الكاش لهذا المسار المحدد حالياً.' : 'لا توجد ملفات مخزنة حالياً في الكاش.')}</td></tr>`;
+            cachedTbody.innerHTML = `<tr><td colspan="7" class="p-8 text-center text-gray-500">${this.cacheSearchQuery ? 'لا توجد نتائج مطابقة لبحثك في ملفات الكاش.' : (isFocused ? 'لا توجد ملفات مخزنة في الكاش لهذا المسار المحدد حالياً.' : 'لا توجد ملفات مخزنة حالياً في الكاش.')}</td></tr>`;
             return;
         }
 
@@ -9119,15 +9125,32 @@ window.AdminApp = {
             const fId = this.escapeHtml(f.file_id || '');
             const fSize = this.escapeHtml(f.size_formatted || '');
             const relPath = this.escapeHtml(f.rel_path || '');
+            const reasonTitle = this.escapeHtml(f.health_reason || '');
             const trackBadge = this.getTrackBadge(f.specialty, f.year, f.semester);
-            let statusBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-lg text-[10px] font-medium bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">صالح</span>`;
+            let statusBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-lg text-[10px] font-medium bg-emerald-500/10 text-emerald-300 border border-emerald-500/20" title="${reasonTitle}">صالح</span>`;
             let extraAction = '';
-            if (f.health_status === 'broken_empty') {
-                statusBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-lg text-[10px] font-medium bg-rose-500/15 text-rose-300 border border-rose-500/25">تالف / فارغ</span>`;
+            if (f.health_status === 'broken_empty' || f.health_status === 'broken_corrupt') {
+                const label = f.health_status === 'broken_corrupt' ? 'نص مشوّه' : 'تالف / فارغ';
+                statusBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-lg text-[10px] font-medium bg-rose-500/15 text-rose-300 border border-rose-500/25" title="${reasonTitle}">${label}</span>`;
                 extraAction = `<button onclick="AdminApp.reextractBrokenByIndex(${idx})" class="text-amber-300 hover:bg-amber-500/10 border border-amber-500/20 px-2 py-1 rounded-lg text-xs transition" title="إعادة استخراج الملف">إصلاح</button>`;
+            } else if (f.health_status === 'partial_warning') {
+                statusBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-lg text-[10px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/25" title="${reasonTitle}">جزئي</span>`;
             } else if (f.health_status === 'scanned_pdf') {
-                statusBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-lg text-[10px] font-medium bg-white/[0.06] text-gray-300 border border-white/15">PDF مصوّر</span>`;
+                statusBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-lg text-[10px] font-medium bg-white/[0.06] text-gray-300 border border-white/15" title="${reasonTitle}">PDF مصوّر</span>`;
             }
+
+            const wordCount = Number(f.word_count || 0);
+            const pagesTotal = (f.pages_total !== null && f.pages_total !== undefined) ? Number(f.pages_total) : null;
+            const pagesWithText = (f.pages_with_text !== null && f.pages_with_text !== undefined) ? Number(f.pages_with_text) : null;
+            let coverageHtml = '<span class="text-gray-500">-</span>';
+            if (f.health_status === 'scanned_pdf') {
+                coverageHtml = `<span class="text-[11px] text-gray-400">Gemini URI</span>`;
+            } else {
+                const wordsStr = `${wordCount.toLocaleString()} كلمة`;
+                const pagesStr = pagesTotal ? `${pagesWithText ?? '?'}/${pagesTotal} ص` : (pagesWithText ? `${pagesWithText} ص` : '');
+                coverageHtml = `<div class="text-xs font-mono text-gray-200">${wordsStr}</div>` + (pagesStr ? `<div class="text-[10px] font-mono text-gray-400">${pagesStr}</div>` : '');
+            }
+
             return `
                 <tr class="hover:bg-white/[0.02] transition">
                     <td class="p-2.5 text-white font-medium">
@@ -9146,11 +9169,15 @@ window.AdminApp = {
                     <td class="p-2.5 text-center whitespace-nowrap">
                         ${statusBadge}
                     </td>
+                    <td class="p-2.5 text-center whitespace-nowrap">
+                        ${coverageHtml}
+                    </td>
                     <td class="p-2.5 text-center text-gray-300 font-mono text-xs whitespace-nowrap">
                         ${fSize}
                     </td>
                     <td class="p-2.5 text-center whitespace-nowrap">
                         <div class="inline-flex items-center gap-1.5">
+                            <button onclick="AdminApp.previewCacheFile(${idx})" class="text-gray-200 hover:text-white hover:bg-white/10 border border-white/10 px-2 py-1 rounded-lg text-xs transition" title="معاينة النص المستخرج والتحقق من الصفحات">معاينة</button>
                             ${extraAction}
                             <button onclick="AdminApp.clearCache('${fId}')" class="text-gray-400 hover:text-red-400 hover:bg-red-500/10 border border-white/5 hover:border-red-500/20 px-2.5 py-1 rounded-lg text-xs transition inline-flex items-center gap-1" title="حذف من الكاش">
                                 <span>حذف</span>
@@ -9269,6 +9296,103 @@ window.AdminApp = {
         }).join('');
     },
 
+    previewCacheFile(idx) {
+        const f = (this._renderedCachedFiles || [])[idx];
+        if (!f || !f.file_id) return;
+
+        const titleEl = document.getElementById('cache-preview-title');
+        const subEl = document.getElementById('cache-preview-subtitle');
+        const metricsEl = document.getElementById('cache-preview-metrics');
+        const reasonEl = document.getElementById('cache-preview-reason');
+        const headEl = document.getElementById('cache-preview-head');
+        const midWrap = document.getElementById('cache-preview-mid-wrap');
+        const midEl = document.getElementById('cache-preview-mid');
+        const tailWrap = document.getElementById('cache-preview-tail-wrap');
+        const tailEl = document.getElementById('cache-preview-tail');
+        const reBtn = document.getElementById('cache-preview-reextract-btn');
+
+        if (titleEl) titleEl.innerText = f.file_name || f.file_id;
+        if (subEl) subEl.innerText = `${f.subject_name || ''} • ${f.file_id}`;
+        if (metricsEl) metricsEl.innerHTML = '';
+        if (reasonEl) reasonEl.classList.add('hidden');
+        if (headEl) headEl.innerText = 'جاري تحميل معاينة النص المستخرج...';
+        if (midWrap) midWrap.classList.add('hidden');
+        if (tailWrap) tailWrap.classList.add('hidden');
+        if (reBtn) {
+            reBtn.onclick = () => {
+                this.closeModal('cache-preview-modal');
+                this.prewarmSingleFile(
+                    f.file_id,
+                    f.file_name || f.file_id,
+                    f.subject_name || 'مادة دراسية',
+                    f.subject_id || '',
+                    f.specialty || '',
+                    f.year || '',
+                    f.semester || ''
+                );
+            };
+        }
+
+        this.openModal('cache-preview-modal');
+
+        fetch(this.aiExamUrl('preview_cache_file') + '&file_id=' + encodeURIComponent(f.file_id), {
+            headers: { 'X-Admin-Pass': this.pass || '' }
+        })
+        .then(r => r.json())
+        .then(res => {
+            if (!res || !res.success || !res.data) {
+                if (headEl) headEl.innerText = res?.message || 'تعذر تحميل المعاينة';
+                return;
+            }
+            const d = res.data;
+            const q = d.quality || {};
+            const pagesText = q.pages_total ? `${q.pages_with_text ?? '?'} / ${q.pages_total}` : (q.pages_with_text ? `${q.pages_with_text} صفحة` : 'غير متوفر');
+            const sizeFmt = d.size_bytes > 1048576 ? (d.size_bytes / 1048576).toFixed(2) + ' MB' : (d.size_bytes / 1024).toFixed(1) + ' KB';
+
+            if (metricsEl) {
+                metricsEl.innerHTML = `
+                    <div class="bg-black/30 p-2 rounded-lg border border-white/5"><span class="block text-[10px] text-gray-400">عدد الكلمات</span><strong class="font-mono text-white">${Number(q.word_count || 0).toLocaleString()}</strong></div>
+                    <div class="bg-black/30 p-2 rounded-lg border border-white/5"><span class="block text-[10px] text-gray-400">الصفحات المستخرجة</span><strong class="font-mono text-white">${this.escapeHtml(pagesText)}</strong></div>
+                    <div class="bg-black/30 p-2 rounded-lg border border-white/5"><span class="block text-[10px] text-gray-400">حجم النص</span><strong class="font-mono text-white">${sizeFmt} (${Number(q.char_count || 0).toLocaleString()} حرف)</strong></div>
+                    <div class="bg-black/30 p-2 rounded-lg border border-white/5"><span class="block text-[10px] text-gray-400">محرك الاستخراج</span><strong class="font-mono text-white">${this.escapeHtml(d.extractor || 'legacy')}</strong></div>
+                `;
+            }
+
+            if (reasonEl && q.reason) {
+                const isBad = (q.health_status === 'broken_empty' || q.health_status === 'broken_corrupt');
+                const isWarn = (q.health_status === 'partial_warning');
+                reasonEl.className = isBad
+                    ? 'mt-3 p-2.5 rounded-lg text-xs border shrink-0 bg-rose-500/10 border-rose-500/25 text-rose-200'
+                    : (isWarn
+                        ? 'mt-3 p-2.5 rounded-lg text-xs border shrink-0 bg-amber-500/10 border-amber-500/25 text-amber-200'
+                        : 'mt-3 p-2.5 rounded-lg text-xs border shrink-0 bg-emerald-500/10 border-emerald-500/25 text-emerald-200');
+                reasonEl.innerText = q.reason;
+                reasonEl.classList.remove('hidden');
+            }
+
+            if (headEl) headEl.innerText = d.head_preview || '(فارغ)';
+            if (midWrap && midEl) {
+                if (d.mid_preview) {
+                    midEl.innerText = d.mid_preview;
+                    midWrap.classList.remove('hidden');
+                } else {
+                    midWrap.classList.add('hidden');
+                }
+            }
+            if (tailWrap && tailEl) {
+                if (d.tail_preview) {
+                    tailEl.innerText = d.tail_preview;
+                    tailWrap.classList.remove('hidden');
+                } else {
+                    tailWrap.classList.add('hidden');
+                }
+            }
+        })
+        .catch(err => {
+            if (headEl) headEl.innerText = 'خطأ في الاتصال أثناء جلب المعاينة: ' + (err.message || '');
+        });
+    },
+
     async retryFailedFiles() {
         let failed = (this.lastCacheData && this.lastCacheData.failed_files) ? this.lastCacheData.failed_files : [];
         if (this.focusMode && this.focusMode.enabled) {
@@ -9286,7 +9410,7 @@ window.AdminApp = {
         if (this.focusMode && this.focusMode.enabled) {
             cached = cached.filter(f => this.matchesFocusTrack(f));
         }
-        const broken = cached.filter(f => f.health_status === 'broken_empty');
+        const broken = cached.filter(f => f.health_status === 'broken_empty' || f.health_status === 'broken_corrupt');
         if (broken.length === 0) {
             this.showToast('لا توجد ملفات تالفة في الكاش');
             return;
@@ -9427,14 +9551,17 @@ window.AdminApp = {
                         }
                     } else {
                         failCount++;
-                        const errMsg = this.escapeHtml(data.data?.message || data.message || 'خطأ');
+                        const rawMsg = data?.data?.message ?? data?.message;
+                        const errMsgText = (rawMsg && typeof rawMsg === 'object') ? (rawMsg.message || JSON.stringify(rawMsg)) : (rawMsg || 'خطأ');
+                        const errMsg = this.escapeHtml(errMsgText);
                         if (consoleEl) {
                             consoleEl.innerHTML += `<div class="text-rose-400">[${new Date().toLocaleTimeString()}] (${num}/${items.length}) ${safeFName}: ${errMsg}</div>`;
                             consoleEl.scrollTop = consoleEl.scrollHeight;
                         }
-                        if (data.data && data.data.stats) {
-                            this.cacheStatsData = data.data.stats;
-                            this.renderCacheTab(data.data.stats);
+                        const nextStats = data?.data?.stats || (data?.message && typeof data.message === 'object' ? data.message.stats : null);
+                        if (nextStats) {
+                            this.cacheStatsData = nextStats;
+                            this.renderCacheTab(nextStats);
                         }
                     }
                 } catch (err) {

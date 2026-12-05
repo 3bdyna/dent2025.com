@@ -1809,13 +1809,14 @@
                                 <th class="p-2.5 font-semibold">الشابتر / الملف</th>
                                 <th class="p-2.5 font-semibold hidden xl:table-cell">المسار في الكاش</th>
                                 <th class="p-2.5 font-semibold text-center">الحالة</th>
+                                <th class="p-2.5 font-semibold text-center">الكلمات / الصفحات</th>
                                 <th class="p-2.5 font-semibold text-center">الحجم</th>
                                 <th class="p-2.5 font-semibold text-center">الإجراء</th>
                             </tr>
                         </thead>
                         <tbody id="cached-files-list" class="divide-y divide-white/5">
                             <tr>
-                                <td colspan="6" class="p-6 text-center text-gray-500">جاري التحميل...</td>
+                                <td colspan="7" class="p-6 text-center text-gray-500">جاري التحميل...</td>
                             </tr>
                         </tbody>
                     </table>
@@ -2499,6 +2500,40 @@
           </div>
           
           <button id="dp-submit-btn" class="dent-quiz-btn" onclick="AdminApp.submitPlayerQuiz()" style="margin-top: 18px;">حساب النتيجة النهائية وتصحيح الاختبار</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 11. Cache Text Quality & Page Coverage Preview Modal -->
+  <div id="cache-preview-modal" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-sm hidden overflow-y-auto p-0 sm:p-4">
+    <div class="glass p-4 sm:p-6 rounded-t-xl sm:rounded-xl w-full max-w-3xl max-h-[92dvh] sm:max-h-[90vh] flex flex-col border border-white/10 shadow-2xl">
+      <div class="flex justify-between items-center pb-3 border-b border-white/10 shrink-0 gap-3">
+        <div class="min-w-0">
+          <h3 id="cache-preview-title" class="text-base sm:text-lg font-bold text-white truncate">معاينة النص المخزن</h3>
+          <p id="cache-preview-subtitle" class="text-xs text-gray-400 truncate mt-0.5">-</p>
+        </div>
+        <button onclick="AdminApp.closeModal('cache-preview-modal')" class="text-gray-400 hover:text-white text-2xl font-bold p-1 shrink-0">&times;</button>
+      </div>
+      <div id="cache-preview-metrics" class="grid grid-cols-2 sm:grid-cols-4 gap-2 py-3 border-b border-white/10 shrink-0 text-xs">
+      </div>
+      <div id="cache-preview-reason" class="hidden mt-3 p-2.5 rounded-lg text-xs border shrink-0"></div>
+      <div class="space-y-3 text-right overflow-y-auto flex-1 py-3 pr-1 custom-scrollbar">
+        <div>
+          <div class="text-[11px] font-semibold text-gray-300 mb-1">بداية الملف المستخرج (الصفحات الأولى)</div>
+          <pre id="cache-preview-head" class="bg-black/40 border border-white/10 rounded-lg p-3 text-xs text-gray-200 whitespace-pre-wrap break-words max-h-48 overflow-y-auto font-sans leading-relaxed custom-scrollbar" dir="auto">-</pre>
+        </div>
+        <div id="cache-preview-mid-wrap" class="hidden">
+          <div class="text-[11px] font-semibold text-gray-300 mb-1">منتصف الملف المستخرج (50%)</div>
+          <pre id="cache-preview-mid" class="bg-black/40 border border-white/10 rounded-lg p-3 text-xs text-gray-200 whitespace-pre-wrap break-words max-h-44 overflow-y-auto font-sans leading-relaxed custom-scrollbar" dir="auto">-</pre>
+        </div>
+        <div id="cache-preview-tail-wrap" class="hidden">
+          <div class="text-[11px] font-semibold text-gray-300 mb-1">نهاية الملف المستخرج (الصفحات الأخيرة)</div>
+          <pre id="cache-preview-tail" class="bg-black/40 border border-white/10 rounded-lg p-3 text-xs text-gray-200 whitespace-pre-wrap break-words max-h-48 overflow-y-auto font-sans leading-relaxed custom-scrollbar" dir="auto">-</pre>
+        </div>
+      </div>
+      <div class="flex items-center justify-between gap-2.5 pt-3 border-t border-white/10 shrink-0">
+        <button id="cache-preview-reextract-btn" type="button" class="btn btn-secondary text-xs py-2 px-4">إعادة استخراج وتحديث الكاش</button>
+        <button onclick="AdminApp.closeModal('cache-preview-modal')" class="btn btn-primary text-xs py-2 px-5 font-medium">إغلاق</button>
       </div>
     </div>
   </div>
