@@ -282,92 +282,8 @@ function dent2025_has_active_published_poll($specialty = 'dentistry', $year = 3,
     return false;
 }
 
-// Helper: render subject helpful links identically to dashboard.js generateLinksHtml()
-function dent2025_ssr_render_links_html($links) {
-    if (!is_array($links) || empty($links)) {
-        return '<div style="color: #64748b; font-size: 0.78rem; padding: 4px 0;">لا توجد روابط مساعدة مضافة بعد.</div>';
-    }
-    $is_special = function($l) {
-        $u = strtolower((string) ($l['url'] ?? ''));
-        $t = (string) ($l['title'] ?? '');
-        return strpos($u, '1wnc1sfs4cik9jwyqqok67thsvqcodliu') !== false
-            || strpos($t, '⭐') !== false
-            || strpos($t, 'الدليل والمراجع الشاملة') !== false;
-    };
-    $is_telegram = function($l) {
-        $u = strtolower((string) ($l['url'] ?? ''));
-        $t = strtolower((string) ($l['title'] ?? ''));
-        return (($l['type'] ?? '') === 'telegram')
-            || strpos($u, 't.me') !== false
-            || strpos($u, 'telegram') !== false
-            || strpos($t, 'تيليجرام') !== false
-            || strpos($t, 'telegram') !== false;
-    };
-    $sorted = array_values($links);
-    usort($sorted, function($a, $b) use ($is_special) {
-        $sa = $is_special($a) ? 1 : 0;
-        $sb = $is_special($b) ? 1 : 0;
-        return $sb - $sa;
-    });
-
-    $html = '<div class="dent-links-grid">';
-    foreach ($sorted as $link) {
-        if (!is_array($link)) continue;
-        $color = '#d4d4d8';
-        $bg = 'rgba(255, 255, 255, 0.08)';
-        $card_pad = '7px 12px';
-        $font_size = '0.8rem';
-        $icon_size = '22px';
-        $special = $is_special($link);
-        $telegram = $is_telegram($link);
-        $type = (string) ($link['type'] ?? '');
-
-        if ($special) {
-            $icon = '<svg viewBox="0 0 24 24" fill="currentColor" style="width:13px;height:13px;"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>';
-            $color = '#e2e8f0';
-            $bg = 'rgba(255, 255, 255, 0.1)';
-        } elseif ($telegram) {
-            $icon = '<svg viewBox="0 0 24 24" fill="currentColor" style="width:12px;height:12px;"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69a.2.2 0 00-.05-.18c-.06-.05-.14-.03-.21-.02-.09.02-1.49.95-4.22 2.79-.4.27-.76.41-1.08.4-.36-.01-1.04-.2-1.55-.37-.63-.2-1.12-.31-1.08-.66.02-.18.27-.36.75-.55 2.92-1.27 4.86-2.11 5.83-2.52 2.77-1.18 3.35-1.38 3.73-1.39.08 0 .27.02.39.12.1.08.13.19.14.27-.01.06.01.24 0 .38z"/></svg>';
-            $color = '#38bdf8';
-            $bg = 'rgba(56, 189, 248, 0.12)';
-            $card_pad = '5px 10px';
-            $font_size = '0.76rem';
-            $icon_size = '20px';
-        } elseif ($type === 'youtube') {
-            $icon = '<svg viewBox="0 0 24 24" fill="currentColor" style="width:13px;height:13px;"><path d="M19.615 3.184c-3.604-.246-11.631-.245-15.23 0-3.897.266-4.356 2.62-4.385 8.816.029 6.185.484 8.549 4.385 8.816 3.6.245 11.626.246 15.23 0 3.897-.266 4.356-2.62 4.385-8.816zm-10.615 12.816v-8l8 3.993-8 4.007z"/></svg>';
-            $color = '#ef4444';
-            $bg = 'rgba(239, 68, 68, 0.12)';
-        } elseif ($type === 'drive') {
-            $icon = '<svg viewBox="0 0 24 24" fill="currentColor" style="width:13px;height:13px;"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM19 18H6c-2.21 0-4-1.79-4-4 0-2.05 1.53-3.76 3.56-3.97l1.07-.11.5-.95C8.08 7.14 9.94 6 12 6c2.62 0 4.88 1.86 5.39 4.43l.3 1.5 1.53.11c1.56.1 2.78 1.41 2.78 2.96 0 1.65-1.35 3-3 3z"/></svg>';
-            $color = '#ffffff';
-            $bg = 'rgba(255, 255, 255, 0.08)';
-        } else {
-            $icon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>';
-            $color = '#34d399';
-            $bg = 'rgba(16, 185, 129, 0.12)';
-        }
-
-        $raw_url = trim((string) ($link['url'] ?? ''));
-        $safe_url = preg_match('#^https?://#i', $raw_url) ? esc_url($raw_url) : '#';
-        $display_title = (string) ($link['title'] ?? '');
-        if ($special) {
-            $display_title = preg_replace('/^⭐\s*/u', '', $display_title);
-        }
-        $display_title = trim((string) preg_replace('/\s*\([A-Za-z0-9\s&,.\'\-_\/]+\)\s*$/', '', $display_title));
-        $fw = $special ? '600' : '500';
-        $esc_title = esc_html($display_title);
-
-        $html .= '<div class="dent-link-card" style="padding: ' . $card_pad . ';">'
-            . '<a href="' . $safe_url . '" target="_blank" rel="noopener" class="dent-link-anchor">'
-            . '<span class="dent-link-icon-badge" style="background: ' . $bg . '; color: ' . $color . '; width: ' . $icon_size . '; height: ' . $icon_size . '; min-width: ' . $icon_size . ';">' . $icon . '</span>'
-            . '<span class="dent-link-title-text" style="font-size: ' . $font_size . '; font-weight: ' . $fw . ';" title="' . esc_attr($display_title) . '">' . $esc_title . '</span>'
-            . '</a></div>';
-    }
-    $html .= '</div>';
-    return $html;
-}
-
 // Server-side pre-render of subjects & chapters cards for default cohort when multi-specialty mode is OFF (eliminates 0.67 CLS & cuts LCP ~4s)
+// Closed <details> cards emit only the visible <summary> upfront; inner tabs/panels hydrate on hover/open in dashboard.js (cuts ~360 hidden DOM nodes & halves mobile style/layout time)
 function dent2025_prerender_chapters_box($content) {
     $has_poll = dent2025_has_active_published_poll('dentistry', 3, 1) ? '1' : '0';
     $content = str_replace(
@@ -442,18 +358,7 @@ function dent2025_prerender_chapters_box($content) {
         if (!is_array($sub)) continue;
         $sub_id = (int) ($sub['id'] ?? 0);
         $sub_name = esc_html((string) ($sub['name'] ?? ''));
-        $sub_name_attr = esc_attr((string) ($sub['name'] ?? ''));
-        $info_html = '';
-        if (!empty($sub['hours'])) {
-            $info_html .= '<div class="dent-info-item"><span class="dent-info-label">الساعات:</span><span class="dent-info-value" dir="auto">' . esc_html((string) $sub['hours']) . '</span></div>';
-        }
-        if (!empty($sub['marks'])) {
-            $info_html .= '<div class="dent-info-item"><span class="dent-info-label">توزيع الدرجات:</span><span class="dent-info-value" dir="auto">' . esc_html((string) $sub['marks']) . '</span></div>';
-        }
-        $info_box = $info_html !== '' ? '<div class="dent-chapter-info-box">' . $info_html . '</div>' : '';
-
         $chap_id = preg_replace('/[^a-zA-Z0-9_-]/', '', (string) ($sub['chapters_folder_id'] ?? ''));
-        $mat_id  = preg_replace('/[^a-zA-Z0-9_-]/', '', (string) ($sub['materials_folder_id'] ?? ''));
 
         $drive_quick = $chap_id !== ''
             ? '<a href="https://drive.google.com/drive/folders/' . $chap_id . '" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="dent-summary-drive-btn" title="فتح مجلد جوجل درايف مباشرة" aria-label="فتح مجلد Google Drive">'
@@ -461,61 +366,11 @@ function dent2025_prerender_chapters_box($content) {
                 . '<span>Google Drive</span></a>'
             : '';
 
-        if ($chap_id !== '') {
-            $chap_panel = '<div class="dent-native-files-container" id="dent-native-files-chapters-' . $sub_id . '" data-folder-id="' . $chap_id . '"></div>'
-                . '<div class="dent-chapter-iframe-container" id="dent-iframe-container-chapters-' . $sub_id . '" data-iframe-src="https://drive.google.com/embeddedfolderview?id=' . $chap_id . '#list" data-iframe-title="' . $sub_name_attr . ' Chapters" style="display: none;"></div>'
-                . '<div class="dent-tab-footer">'
-                . '<button type="button" class="dent-drive-action-btn dent-view-toggle-btn" onclick="toggleDriveViewMode(\'chapters\', ' . $sub_id . ', this)" title="التبديل بين القائمة السريعة ومستعرض درايف">'
-                . '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="9" y1="21" x2="9" y2="9"></line></svg>'
-                . '<span>مستعرض درايف الكلاسيكي</span></button>'
-                . '<button type="button" class="dent-drive-action-btn dent-expand-toggle-btn" style="display: none;" onclick="toggleIframeExpand(\'dent-iframe-container-chapters-' . $sub_id . '\', this)" title="تكبير أو تصغير مساحة العرض">'
-                . '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>'
-                . '<span>تكبير العرض</span></button>'
-                . '<a href="https://drive.google.com/drive/folders/' . $chap_id . '" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="dent-drive-action-btn" title="فتح المجلد في Google Drive للرفع والتنزيل">'
-                . '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>'
-                . 'فتح المجلد / رفع ملفات</a></div>';
-        } else {
-            $chap_panel = '<div style="padding: 30px 15px; text-align: center; color: #94a3b8; font-size: 0.88rem; background: rgba(0,0,0,0.15);">لم يتم ربط مجلد جوجل درايف للشابترات بعد. (قيد التجهيز من قبل ممثل الدفعة)</div>';
-        }
-
-        if ($mat_id !== '') {
-            $mat_top = '<div class="dent-native-files-container" id="dent-native-files-materials-' . $sub_id . '" data-folder-id="' . $mat_id . '"></div>'
-                . '<div class="dent-chapter-iframe-container" id="dent-iframe-container-materials-' . $sub_id . '" data-iframe-src="https://drive.google.com/embeddedfolderview?id=' . $mat_id . '#list" data-iframe-title="' . $sub_name_attr . ' Materials" style="display: none;"></div>';
-            $mat_footer = '<div class="dent-tab-footer">'
-                . '<button type="button" class="dent-drive-action-btn dent-view-toggle-btn" onclick="toggleDriveViewMode(\'materials\', ' . $sub_id . ', this)" title="التبديل بين القائمة السريعة ومستعرض درايف">'
-                . '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="9" y1="21" x2="9" y2="9"></line></svg>'
-                . '<span>مستعرض درايف الكلاسيكي</span></button>'
-                . '<button type="button" class="dent-drive-action-btn dent-expand-toggle-btn" style="display: none;" onclick="toggleIframeExpand(\'dent-iframe-container-materials-' . $sub_id . '\', this)" title="تكبير أو تصغير مساحة العرض">'
-                . '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>'
-                . '<span>تكبير العرض</span></button>'
-                . '<a href="https://drive.google.com/drive/folders/' . $mat_id . '" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="dent-drive-action-btn" title="فتح مجلد المصادر في Google Drive للرفع والتنزيل">'
-                . '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>'
-                . 'فتح المجلد / رفع ملفات</a></div>';
-        } else {
-            $mat_top = '<div style="padding: 20px 15px; text-align: center; color: #94a3b8; font-size: 0.88rem; background: rgba(0,0,0,0.15);">لم يتم ربط مجلد جوجل درايف للمصادر بعد.</div>';
-            $mat_footer = '';
-        }
-
-        $links_html = dent2025_ssr_render_links_html($sub['links'] ?? []);
-
-        $inner .= '<details class="dent-chapter-details" id="dent-subject-card-' . $sub_id . '">'
+        $inner .= '<details class="dent-chapter-details" id="dent-subject-card-' . $sub_id . '" data-sub-id="' . $sub_id . '" data-body-hydrated="0">'
             . '<summary class="dent-chapter-summary"><span class="dent-summary-main">'
             . '<span class="dent-summary-title">' . $sub_name . '</span>'
             . $drive_quick
-            . '</span></summary>'
-            . $info_box
-            . '<div class="dent-tab-switcher">'
-            . '<button type="button" class="dent-tab-btn active" data-tab="chapters" onclick="switchDentTab(' . $sub_id . ', \'chapters\', event)">الشابترات والمحاضرات</button>'
-            . '<button type="button" class="dent-tab-btn" data-tab="materials" onclick="switchDentTab(' . $sub_id . ', \'materials\', event)">المصادر الإضافية والروابط</button>'
-            . '</div>'
-            . '<div class="dent-tab-content-container">'
-            . '<div id="dent-panel-chapters-' . $sub_id . '" class="dent-tab-panel active">' . $chap_panel . '</div>'
-            . '<div id="dent-panel-materials-' . $sub_id . '" class="dent-tab-panel">' . $mat_top
-            . '<div class="dent-materials-links" style="padding: 12px 16px; border-top: 1px solid rgba(255,255,255,0.05);">'
-            . '<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">'
-            . '<h4 style="margin: 0; font-size: 0.85rem; font-weight: 600; color: #cbd5e1;">روابط مساعدة <span class="en" style="font-size: 0.75rem; color: #94a3b8; font-weight: 400;">(Helpful Links)</span></h4>'
-            . '</div>' . $links_html . '</div>' . $mat_footer . '</div>'
-            . '</div></details>';
+            . '</span></summary></details>';
     }
 
     $inner .= '</div>';

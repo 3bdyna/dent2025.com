@@ -638,5 +638,5 @@
 <!-- This container is SSR pre-rendered for default cohort and hydrated by dashboard.js -->
 <div id="dynamic-chapters-container"></div>
 
-<!-- Automatically load dashboard.js (deferred for zero render-blocking) -->
-<script defer src="/frontend_components/dashboard.js"></script>
+<!-- Automatically load dashboard.js (deferred & low-priority since chapters are SSR'd) -->
+<script defer fetchpriority="low" src="/frontend_components/dashboard.js"></script>

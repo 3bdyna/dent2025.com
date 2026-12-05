@@ -929,6 +929,113 @@ window.switchDentTab = function(subId, tabType, event) {
 // ---------------------------------------------------------
 // Render Chapters (Unified Subjects Hub)
 // ---------------------------------------------------------
+// Build the collapsible body of a single subject card lazily (keeps closed cards tiny on initial load)
+function dentBuildSubjectCardBodyHtml(sub) {
+    let infoHtml = "";
+    if (sub.hours) infoHtml += `<div class="dent-info-item"><span class="dent-info-label">الساعات:</span><span class="dent-info-value" dir="auto">${dentEscapeHtml(sub.hours)}</span></div>`;
+    if (sub.marks) infoHtml += `<div class="dent-info-item"><span class="dent-info-label">توزيع الدرجات:</span><span class="dent-info-value" dir="auto">${dentEscapeHtml(sub.marks)}</span></div>`;
+
+    let adminBtns = getAdminButtons(sub);
+    let infoBox = (infoHtml || adminBtns) ? `<div class="dent-chapter-info-box">${infoHtml}${adminBtns}</div>` : '';
+
+    const cleanChapFolderId = (sub.chapters_folder_id || '').replace(/[^a-zA-Z0-9_-]/g, '');
+    const cleanMatFolderId = (sub.materials_folder_id || '').replace(/[^a-zA-Z0-9_-]/g, '');
+
+    return `
+        ${infoBox}
+
+        <div class="dent-tab-switcher">
+            <button type="button" class="dent-tab-btn active" data-tab="chapters" onclick="switchDentTab(${sub.id}, 'chapters', event)">
+                الشابترات والمحاضرات
+            </button>
+            <button type="button" class="dent-tab-btn" data-tab="materials" onclick="switchDentTab(${sub.id}, 'materials', event)">
+                المصادر الإضافية والروابط
+            </button>
+        </div>
+
+        <div class="dent-tab-content-container">
+            <!-- TAB 1: CHAPTERS -->
+            <div id="dent-panel-chapters-${sub.id}" class="dent-tab-panel active">
+                ${cleanChapFolderId ? `
+                    <!-- Native 1-Click Files List -->
+                    <div class="dent-native-files-container" id="dent-native-files-chapters-${sub.id}" data-folder-id="${cleanChapFolderId}"></div>
+
+                    <!-- Classic Iframe Container (Hidden by default, iframe created lazily on click) -->
+                    <div class="dent-chapter-iframe-container" id="dent-iframe-container-chapters-${sub.id}" data-iframe-src="https://drive.google.com/embeddedfolderview?id=${cleanChapFolderId}#list" data-iframe-title="${dentEscapeHtml(sub.name)} Chapters" style="display: none;"></div>
+                    <div class="dent-tab-footer">
+                        <button type="button" class="dent-drive-action-btn dent-view-toggle-btn" onclick="toggleDriveViewMode('chapters', ${sub.id}, this)" title="التبديل بين القائمة السريعة ومستعرض درايف">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="9" y1="21" x2="9" y2="9"></line></svg>
+                            <span>مستعرض درايف الكلاسيكي</span>
+                        </button>
+                        <button type="button" class="dent-drive-action-btn dent-expand-toggle-btn" style="display: none;" onclick="toggleIframeExpand('dent-iframe-container-chapters-${sub.id}', this)" title="تكبير أو تصغير مساحة العرض">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
+                            <span>تكبير العرض</span>
+                        </button>
+                        <a href="https://drive.google.com/drive/folders/${cleanChapFolderId}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="dent-drive-action-btn" title="فتح المجلد في Google Drive للرفع والتنزيل">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+                            فتح المجلد / رفع ملفات
+                        </a>
+                    </div>
+                ` : `
+                    <div style="padding: 30px 15px; text-align: center; color: #94a3b8; font-size: 0.88rem; background: rgba(0,0,0,0.15);">
+                        لم يتم ربط مجلد جوجل درايف للشابترات بعد. (قيد التجهيز من قبل ممثل الدفعة)
+                    </div>
+                `}
+            </div>
+
+            <!-- TAB 2: MATERIALS & LINKS -->
+            <div id="dent-panel-materials-${sub.id}" class="dent-tab-panel">
+                ${cleanMatFolderId ? `
+                    <!-- Native 1-Click Files List -->
+                    <div class="dent-native-files-container" id="dent-native-files-materials-${sub.id}" data-folder-id="${cleanMatFolderId}"></div>
+
+                    <!-- Classic Iframe Container (Hidden by default, iframe created lazily on click) -->
+                    <div class="dent-chapter-iframe-container" id="dent-iframe-container-materials-${sub.id}" data-iframe-src="https://drive.google.com/embeddedfolderview?id=${cleanMatFolderId}#list" data-iframe-title="${dentEscapeHtml(sub.name)} Materials" style="display: none;"></div>
+                ` : `
+                    <div style="padding: 20px 15px; text-align: center; color: #94a3b8; font-size: 0.88rem; background: rgba(0,0,0,0.15);">
+                        لم يتم ربط مجلد جوجل درايف للمصادر بعد.
+                    </div>
+                `}
+                <div class="dent-materials-links" style="padding: 12px 16px; border-top: 1px solid rgba(255,255,255,0.05);">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                        <h4 style="margin: 0; font-size: 0.85rem; font-weight: 600; color: #cbd5e1;">روابط مساعدة <span class="en" style="font-size: 0.75rem; color: #94a3b8; font-weight: 400;">(Helpful Links)</span></h4>
+                        ${isAdmin() ? `<button onclick="openAddLinkModal(${sub.id})" class="dent-add-link-btn" style="padding: 3px 10px; font-size: 0.75rem;">+ إضافة رابط</button>` : ''}
+                    </div>
+                    ${generateLinksHtml(sub.links)}
+                </div>
+                ${cleanMatFolderId ? `
+                    <div class="dent-tab-footer">
+                        <button type="button" class="dent-drive-action-btn dent-view-toggle-btn" onclick="toggleDriveViewMode('materials', ${sub.id}, this)" title="التبديل بين القائمة السريعة ومستعرض درايف">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="9" y1="21" x2="9" y2="9"></line></svg>
+                            <span>مستعرض درايف الكلاسيكي</span>
+                        </button>
+                        <button type="button" class="dent-drive-action-btn dent-expand-toggle-btn" style="display: none;" onclick="toggleIframeExpand('dent-iframe-container-materials-${sub.id}', this)" title="تكبير أو تصغير مساحة العرض">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
+                            <span>تكبير العرض</span>
+                        </button>
+                        <a href="https://drive.google.com/drive/folders/${cleanMatFolderId}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="dent-drive-action-btn" title="فتح مجلد المصادر في Google Drive للرفع والتنزيل">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+                            فتح المجلد / رفع ملفات
+                        </a>
+                    </div>
+                ` : ''}
+            </div>
+        </div>
+    `;
+}
+
+function dentHydrateSubjectCard(det) {
+    if (!det || det.dataset.bodyHydrated === '1') return;
+    const subId = det.dataset.subId || (det.id || '').replace('dent-subject-card-', '');
+    const list = (Array.isArray(currentSubjectsData) && currentSubjectsData.length)
+        ? currentSubjectsData
+        : ((window.__DENT_SSR_SUBJECTS && Array.isArray(window.__DENT_SSR_SUBJECTS.subjects)) ? window.__DENT_SSR_SUBJECTS.subjects : []);
+    const sub = list.find(s => String(s.id) === String(subId));
+    if (!sub) return;
+    det.dataset.bodyHydrated = '1';
+    det.insertAdjacentHTML('beforeend', dentBuildSubjectCardBodyHtml(sub));
+}
+
 function renderChapters(subjects) {
     const container = document.getElementById('dynamic-chapters-container');
     if (!container) return;
@@ -955,18 +1062,10 @@ function renderChapters(subjects) {
     <div class="dent-chapters-wrapper">`;
 
     subjects.forEach((sub) => {
-        let infoHtml = "";
-        if (sub.hours) infoHtml += `<div class="dent-info-item"><span class="dent-info-label">الساعات:</span><span class="dent-info-value" dir="auto">${dentEscapeHtml(sub.hours)}</span></div>`;
-        if (sub.marks) infoHtml += `<div class="dent-info-item"><span class="dent-info-label">توزيع الدرجات:</span><span class="dent-info-value" dir="auto">${dentEscapeHtml(sub.marks)}</span></div>`;
-
-        let adminBtns = getAdminButtons(sub);
-        let infoBox = (infoHtml || adminBtns) ? `<div class="dent-chapter-info-box">${infoHtml}${adminBtns}</div>` : '';
-
         const cleanChapFolderId = (sub.chapters_folder_id || '').replace(/[^a-zA-Z0-9_-]/g, '');
-        const cleanMatFolderId = (sub.materials_folder_id || '').replace(/[^a-zA-Z0-9_-]/g, '');
 
         html += `
-        <details class="dent-chapter-details" id="dent-subject-card-${sub.id}">
+        <details class="dent-chapter-details" id="dent-subject-card-${sub.id}" data-sub-id="${sub.id}" data-body-hydrated="0">
             <summary class="dent-chapter-summary">
                 <span class="dent-summary-main">
                     <span class="dent-summary-title">${dentEscapeHtml(sub.name)}</span>
@@ -978,85 +1077,6 @@ function renderChapters(subjects) {
                     ` : ''}
                 </span>
             </summary>
-            ${infoBox}
-
-            <div class="dent-tab-switcher">
-                <button type="button" class="dent-tab-btn active" data-tab="chapters" onclick="switchDentTab(${sub.id}, 'chapters', event)">
-                    الشابترات والمحاضرات
-                </button>
-                <button type="button" class="dent-tab-btn" data-tab="materials" onclick="switchDentTab(${sub.id}, 'materials', event)">
-                    المصادر الإضافية والروابط
-                </button>
-            </div>
-
-            <div class="dent-tab-content-container">
-                <!-- TAB 1: CHAPTERS -->
-                <div id="dent-panel-chapters-${sub.id}" class="dent-tab-panel active">
-                    ${cleanChapFolderId ? `
-                        <!-- Native 1-Click Files List -->
-                        <div class="dent-native-files-container" id="dent-native-files-chapters-${sub.id}" data-folder-id="${cleanChapFolderId}"></div>
-
-                        <!-- Classic Iframe Container (Hidden by default, iframe created lazily on click) -->
-                        <div class="dent-chapter-iframe-container" id="dent-iframe-container-chapters-${sub.id}" data-iframe-src="https://drive.google.com/embeddedfolderview?id=${cleanChapFolderId}#list" data-iframe-title="${dentEscapeHtml(sub.name)} Chapters" style="display: none;"></div>
-                        <div class="dent-tab-footer">
-                            <button type="button" class="dent-drive-action-btn dent-view-toggle-btn" onclick="toggleDriveViewMode('chapters', ${sub.id}, this)" title="التبديل بين القائمة السريعة ومستعرض درايف">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="9" y1="21" x2="9" y2="9"></line></svg>
-                                <span>مستعرض درايف الكلاسيكي</span>
-                            </button>
-                            <button type="button" class="dent-drive-action-btn dent-expand-toggle-btn" style="display: none;" onclick="toggleIframeExpand('dent-iframe-container-chapters-${sub.id}', this)" title="تكبير أو تصغير مساحة العرض">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
-                                <span>تكبير العرض</span>
-                            </button>
-                            <a href="https://drive.google.com/drive/folders/${cleanChapFolderId}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="dent-drive-action-btn" title="فتح المجلد في Google Drive للرفع والتنزيل">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
-                                فتح المجلد / رفع ملفات
-                            </a>
-                        </div>
-                    ` : `
-                        <div style="padding: 30px 15px; text-align: center; color: #94a3b8; font-size: 0.88rem; background: rgba(0,0,0,0.15);">
-                            لم يتم ربط مجلد جوجل درايف للشابترات بعد. (قيد التجهيز من قبل ممثل الدفعة)
-                        </div>
-                    `}
-                </div>
-
-                <!-- TAB 2: MATERIALS & LINKS -->
-                <div id="dent-panel-materials-${sub.id}" class="dent-tab-panel">
-                    ${cleanMatFolderId ? `
-                        <!-- Native 1-Click Files List -->
-                        <div class="dent-native-files-container" id="dent-native-files-materials-${sub.id}" data-folder-id="${cleanMatFolderId}"></div>
-
-                        <!-- Classic Iframe Container (Hidden by default, iframe created lazily on click) -->
-                        <div class="dent-chapter-iframe-container" id="dent-iframe-container-materials-${sub.id}" data-iframe-src="https://drive.google.com/embeddedfolderview?id=${cleanMatFolderId}#list" data-iframe-title="${dentEscapeHtml(sub.name)} Materials" style="display: none;"></div>
-                    ` : `
-                        <div style="padding: 20px 15px; text-align: center; color: #94a3b8; font-size: 0.88rem; background: rgba(0,0,0,0.15);">
-                            لم يتم ربط مجلد جوجل درايف للمصادر بعد.
-                        </div>
-                    `}
-                    <div class="dent-materials-links" style="padding: 12px 16px; border-top: 1px solid rgba(255,255,255,0.05);">
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                            <h4 style="margin: 0; font-size: 0.85rem; font-weight: 600; color: #cbd5e1;">روابط مساعدة <span class="en" style="font-size: 0.75rem; color: #94a3b8; font-weight: 400;">(Helpful Links)</span></h4>
-                            ${isAdmin() ? `<button onclick="openAddLinkModal(${sub.id})" class="dent-add-link-btn" style="padding: 3px 10px; font-size: 0.75rem;">+ إضافة رابط</button>` : ''}
-                        </div>
-                        ${generateLinksHtml(sub.links)}
-                    </div>
-                    ${cleanMatFolderId ? `
-                        <div class="dent-tab-footer">
-                            <button type="button" class="dent-drive-action-btn dent-view-toggle-btn" onclick="toggleDriveViewMode('materials', ${sub.id}, this)" title="التبديل بين القائمة السريعة ومستعرض درايف">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="9" y1="21" x2="9" y2="9"></line></svg>
-                                <span>مستعرض درايف الكلاسيكي</span>
-                            </button>
-                            <button type="button" class="dent-drive-action-btn dent-expand-toggle-btn" style="display: none;" onclick="toggleIframeExpand('dent-iframe-container-materials-${sub.id}', this)" title="تكبير أو تصغير مساحة العرض">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
-                                <span>تكبير العرض</span>
-                            </button>
-                            <a href="https://drive.google.com/drive/folders/${cleanMatFolderId}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="dent-drive-action-btn" title="فتح مجلد المصادر في Google Drive للرفع والتنزيل">
-                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
-                                فتح المجلد / رفع ملفات
-                            </a>
-                        </div>
-                    ` : ''}
-                </div>
-            </div>
         </details>
         `;
     });
@@ -1073,10 +1093,11 @@ function dentBindChapterCardEvents(container) {
     container.dataset.eventsBound = '1';
     const details = container.querySelectorAll('.dent-chapter-details');
 
-    // Smart Predictive Preloader for Native Files & Lazy Hydration:
+    // Smart Predictive Preloader for Native Files & Lazy Card Hydration:
     details.forEach((det) => {
         const summary = det.querySelector('.dent-chapter-summary');
         const triggerInstantPreload = () => {
+            dentHydrateSubjectCard(det);
             const firstNative = det.querySelector('.dent-native-files-container');
             if (firstNative && firstNative.dataset.folderId) {
                 dentFetchFolderFiles(firstNative.dataset.folderId, false);
@@ -1089,6 +1110,7 @@ function dentBindChapterCardEvents(container) {
 
         det.addEventListener('toggle', () => {
             if (det.open) {
+                dentHydrateSubjectCard(det);
                 const activeNativeContainer = det.querySelector('.dent-tab-panel.active .dent-native-files-container');
                 if (activeNativeContainer && !activeNativeContainer.dataset.loaded) {
                     activeNativeContainer.dataset.loaded = 'true';
@@ -1099,6 +1121,7 @@ function dentBindChapterCardEvents(container) {
                     ? det.nextElementSibling
                     : null;
                 if (nextDet) {
+                    dentHydrateSubjectCard(nextDet);
                     const nextNative = nextDet.querySelector('.dent-native-files-container');
                     if (nextNative && nextNative.dataset.folderId) {
                         dentFetchFolderFiles(nextNative.dataset.folderId, false);

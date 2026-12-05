@@ -150,7 +150,8 @@ button.export-btn:hover,
 .dent-nav-pill.is-card-pill { border-radius: 2px; }
 .dent-q-header-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
 
-/* Saved Exams Bank Section */
+/* Saved Exams Bank Section (below-fold: defer layout/paint until near viewport) */
+#dent-bank-view { content-visibility: auto; contain-intrinsic-size: auto 420px; }
 .dent-bank-header { font-size: 1.15rem; font-weight: 700; color: var(--dent-text-primary, #f8fafc) !important; margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--dent-border-subtle, rgba(255, 255, 255, 0.06)); padding-bottom: 10px; }
 .dent-bank-filters { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
 .dent-bank-filters select, .dent-bank-filters input { flex: 1; min-width: 140px; }
@@ -533,4 +534,4 @@ details.dent-chapters-details summary::-webkit-details-marker { display: none; }
     </div>
 </div>
 
-<script defer src="/frontend_components/quiz_app.js"></script>
+<script defer fetchpriority="low" src="/frontend_components/quiz_app.js"></script>
