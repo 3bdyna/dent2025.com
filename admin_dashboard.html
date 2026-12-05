@@ -860,14 +860,14 @@
  <span id="analytics-scope-label" class="text-[11px] text-gray-400 font-mono"></span>
  </div>
 
- <div class="overflow-x-auto custom-scrollbar">
- <table class="w-full text-right text-xs min-w-[450px]">
+ <div class="w-full">
+ <table class="w-full text-right text-xs table-auto">
  <thead class="bg-white/5 text-gray-400 border-b border-white/10 sticky top-0">
  <tr>
- <th class="p-3 font-semibold">التاريخ</th>
- <th class="p-3 font-semibold">اليوم</th>
- <th class="p-3 font-semibold text-center">الطلاب المتفاعلون</th>
- <th class="p-3 font-semibold text-center">متوسط مدة البقاء</th>
+ <th class="p-2 sm:p-3 font-semibold">التاريخ</th>
+ <th class="p-2 sm:p-3 font-semibold">اليوم</th>
+ <th class="p-2 sm:p-3 font-semibold text-center">الطلاب المتفاعلون</th>
+ <th class="p-2 sm:p-3 font-semibold text-center">متوسط مدة البقاء</th>
  </tr>
  </thead>
  <tbody id="analytics-table-body" class="divide-y divide-white/5 font-mono">
@@ -926,15 +926,15 @@
  <button type="button" id="bk-archives-toggle-btn" onclick="AdminApp.toggleBackupsArchivesList()" class="hidden text-[11px] px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-200 transition">عرض الكل</button>
  </div>
  </div>
- <div class="overflow-x-auto custom-scrollbar">
- <table class="w-full text-right text-xs min-w-[500px]">
+ <div class="w-full">
+ <table class="w-full text-right text-xs table-auto">
  <thead class="bg-white/[0.03] text-zinc-400 border-b border-white/10">
  <tr>
- <th class="p-2.5 sm:px-4 font-semibold">التاريخ والوقت</th>
- <th class="p-2.5 font-semibold text-center">قاعدة البيانات (SQL)</th>
- <th class="p-2.5 font-semibold text-center">ملفات السيرفر</th>
- <th class="p-2.5 font-semibold text-center">الإجمالي</th>
- <th class="p-2.5 sm:px-4 font-semibold text-center">الحالة</th>
+ <th class="p-2 sm:px-3 font-semibold">التاريخ والوقت</th>
+ <th class="p-2 sm:px-3 font-semibold text-center">قاعدة البيانات</th>
+ <th class="p-2 sm:px-3 font-semibold text-center">ملفات السيرفر</th>
+ <th class="p-2 sm:px-3 font-semibold text-center">الإجمالي</th>
+ <th class="p-2 sm:px-3 font-semibold text-center">الحالة</th>
  </tr>
  </thead>
  <tbody id="bk-archives-tbody" class="divide-y divide-white/5 font-mono">
@@ -1160,12 +1160,12 @@
  <!-- Timetable View Container by Days -->
  <!-- Segmented Day Tabs & View Switcher (Visible on ALL devices) -->
  <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 shrink-0">
-   <div id="classes-day-tabs" class="grid grid-cols-5 sm:flex sm:items-center gap-1 p-1 bg-black/40 border border-white/10 rounded-xl select-none flex-1 max-w-full overflow-x-auto">
-     <button type="button" onclick="AdminApp.switchClassDay('الأحد')" class="day-tab-btn py-1.5 px-3 rounded-lg text-xs font-semibold bg-white/20 text-white shadow border border-white/20 transition text-center whitespace-nowrap" data-day="الأحد">الأحد</button>
-     <button type="button" onclick="AdminApp.switchClassDay('الإثنين')" class="day-tab-btn py-1.5 px-3 rounded-lg text-xs font-medium text-gray-400 hover:text-white transition text-center whitespace-nowrap" data-day="الإثنين">الإثنين</button>
-     <button type="button" onclick="AdminApp.switchClassDay('الثلاثاء')" class="day-tab-btn py-1.5 px-3 rounded-lg text-xs font-medium text-gray-400 hover:text-white transition text-center whitespace-nowrap" data-day="الثلاثاء">الثلاثاء</button>
-     <button type="button" onclick="AdminApp.switchClassDay('الأربعاء')" class="day-tab-btn py-1.5 px-3 rounded-lg text-xs font-medium text-gray-400 hover:text-white transition text-center whitespace-nowrap" data-day="الأربعاء">الأربعاء</button>
-     <button type="button" onclick="AdminApp.switchClassDay('الخميس')" class="day-tab-btn py-1.5 px-3 rounded-lg text-xs font-medium text-gray-400 hover:text-white transition text-center whitespace-nowrap" data-day="الخميس">الخميس</button>
+   <div id="classes-day-tabs" class="flex flex-wrap items-center gap-1 p-1 bg-black/40 border border-white/10 rounded-xl select-none flex-1 min-w-0">
+     <button type="button" onclick="AdminApp.switchClassDay('الأحد')" class="day-tab-btn flex-1 min-w-[68px] py-1.5 px-2.5 rounded-lg text-xs font-semibold bg-white/20 text-white shadow border border-white/20 transition text-center whitespace-nowrap" data-day="الأحد">الأحد</button>
+     <button type="button" onclick="AdminApp.switchClassDay('الإثنين')" class="day-tab-btn flex-1 min-w-[68px] py-1.5 px-2.5 rounded-lg text-xs font-medium text-gray-400 hover:text-white transition text-center whitespace-nowrap" data-day="الإثنين">الإثنين</button>
+     <button type="button" onclick="AdminApp.switchClassDay('الثلاثاء')" class="day-tab-btn flex-1 min-w-[68px] py-1.5 px-2.5 rounded-lg text-xs font-medium text-gray-400 hover:text-white transition text-center whitespace-nowrap" data-day="الثلاثاء">الثلاثاء</button>
+     <button type="button" onclick="AdminApp.switchClassDay('الأربعاء')" class="day-tab-btn flex-1 min-w-[68px] py-1.5 px-2.5 rounded-lg text-xs font-medium text-gray-400 hover:text-white transition text-center whitespace-nowrap" data-day="الأربعاء">الأربعاء</button>
+     <button type="button" onclick="AdminApp.switchClassDay('الخميس')" class="day-tab-btn flex-1 min-w-[68px] py-1.5 px-2.5 rounded-lg text-xs font-medium text-gray-400 hover:text-white transition text-center whitespace-nowrap" data-day="الخميس">الخميس</button>
    </div>
    <button type="button" id="btn-toggle-all-week" onclick="AdminApp.toggleAllWeekView()" class="btn btn-secondary !min-h-0 !h-9 !py-0 !px-3 text-xs flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap font-medium" title="عرض أو إخفاء كامل أيام الأسبوع في شبكة متجاورة">
      <svg class="w-3.5 h-3.5 text-sky-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
@@ -1435,17 +1435,17 @@
  <!-- Recent Activity Log -->
  <div class="glass rounded-xl p-3 sm:p-4 space-y-2">
  <h3 class="text-xs sm:text-sm font-bold text-white mb-2">سجل الطلبات والاستهلاك</h3>
- <div class="overflow-x-auto -mx-1 sm:mx-0">
- <table class="w-full text-right text-xs min-w-[450px]">
+ <div class="w-full">
+ <table class="w-full text-right text-xs table-auto">
  <thead class="text-[11px] text-gray-400 uppercase bg-black/40 sticky top-0 border-b border-white/10">
  <tr>
- <th class="p-2">الوقت</th>
- <th class="p-2">المفتاح</th>
- <th class="p-2">النموذج</th>
- <th class="p-2">الأسئلة</th>
- <th class="p-2">الرموز</th>
- <th class="p-2">الاستجابة</th>
- <th class="p-2">الحالة</th>
+ <th class="p-1.5 sm:p-2">الوقت</th>
+ <th class="p-1.5 sm:p-2">المفتاح</th>
+ <th class="p-1.5 sm:p-2">النموذج</th>
+ <th class="p-1.5 sm:p-2 hidden sm:table-cell">الأسئلة</th>
+ <th class="p-1.5 sm:p-2">الرموز</th>
+ <th class="p-1.5 sm:p-2 hidden sm:table-cell">الاستجابة</th>
+ <th class="p-1.5 sm:p-2">الحالة</th>
  </tr>
  </thead>
  <tbody id="gemini-logs-body" class="divide-y divide-white/5">
@@ -1465,9 +1465,9 @@
     <h2 class="text-base sm:text-xl font-bold text-white">إدارة بنك الاختبارات</h2>
     <p class="text-gray-400 text-xs hidden sm:block mt-0.5">عرض وتعديل واستعادة وحذف الاختبارات المولدة ذكياً واستطلاعات الرأي</p>
   </div>
-  <div class="flex items-center gap-2 self-stretch lg:self-auto justify-start lg:justify-end overflow-x-auto custom-scrollbar pb-1 lg:pb-0">
+  <div class="flex flex-wrap items-center gap-2 self-stretch lg:self-auto justify-start lg:justify-end">
     <!-- Sub-Tabs: Active Quizzes vs Trash vs Polls -->
-    <div class="inline-flex p-1 rounded-xl bg-black/40 border border-white/10 shrink-0 gap-1">
+    <div class="flex flex-wrap p-1 rounded-xl bg-black/40 border border-white/10 max-w-full gap-1">
       <button id="btn-quiz-subtab-active" type="button" onclick="AdminApp.switchQuizSubTab('active')" class="text-xs px-3 py-1.5 rounded-lg transition font-medium bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center gap-1.5 shrink-0">
         <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
         <span>النشطة</span>
@@ -1509,8 +1509,8 @@
 
  <!-- Table -->
  <div class="glass rounded-xl overflow-hidden border border-white/5">
-  <div class="hidden md:block overflow-x-auto">
- <table class="w-full text-right text-xs min-w-[850px]">
+  <div class="hidden xl:block">
+ <table class="w-full text-right text-xs table-auto">
  <thead class="bg-white/5 text-gray-400 border-b border-white/5 sticky top-0">
  <tr>
  <th class="p-2.5 font-semibold">اسم الاختبار</th>
@@ -1532,7 +1532,7 @@
  </div>
 
   <!-- Mobile Cards View -->
-  <div id="quizzes-mobile-cards" class="block md:hidden p-3 space-y-2.5">
+  <div id="quizzes-mobile-cards" class="block xl:hidden p-3 space-y-2.5">
     <p class="p-6 text-center text-xs text-gray-400">جاري تحميل الاختبارات...</p>
   </div>
  </div>
@@ -1570,8 +1570,8 @@
 
     <!-- Trash Table -->
     <div class="glass rounded-xl overflow-hidden border border-white/5">
-      <div class="hidden md:block overflow-x-auto">
-        <table class="w-full text-right text-xs min-w-[850px]">
+      <div class="hidden xl:block">
+        <table class="w-full text-right text-xs table-auto">
         <thead class="bg-white/5 text-gray-400 border-b border-white/5 sticky top-0">
         <tr>
         <th class="p-2.5 font-semibold">اسم الاختبار</th>
@@ -1593,7 +1593,7 @@
       </div>
 
       <!-- Trash Mobile Cards View -->
-      <div id="quizzes-trash-mobile-cards" class="block md:hidden p-3 space-y-2.5">
+      <div id="quizzes-trash-mobile-cards" class="block xl:hidden p-3 space-y-2.5">
         <p class="p-6 text-center text-xs text-gray-400">سلة المحذوفات فارغة.</p>
       </div>
     </div>
@@ -1621,8 +1621,8 @@
     </div>
 
     <!-- Polls Table (Desktop View) -->
-    <div class="glass rounded-xl overflow-x-auto border border-white/10 hidden md:block">
-      <table class="w-full text-right text-xs">
+    <div class="glass rounded-xl overflow-hidden border border-white/10 hidden xl:block">
+      <table class="w-full text-right text-xs table-auto">
         <thead class="bg-white/5 text-gray-300 border-b border-white/10">
           <tr>
             <th class="p-3 font-semibold">السؤال / العنوان</th>
@@ -1642,7 +1642,7 @@
     </div>
 
     <!-- Polls Mobile Cards View -->
-    <div id="quizzes-polls-mobile-cards" class="block md:hidden space-y-2.5">
+    <div id="quizzes-polls-mobile-cards" class="block xl:hidden space-y-2.5">
       <p class="p-6 text-center text-xs text-gray-400">جارٍ جلب استطلاعات الرأي...</p>
     </div>
   </div>
@@ -1650,86 +1650,132 @@
 
  <!-- Template for Cache & Pre-Warm Management -->
     <template id="tpl-cache">
-    <div class="space-y-3 sm:space-y-4">
+    <div class="space-y-4">
         <!-- Header -->
         <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 shrink-0">
             <div>
                 <h2 class="text-base sm:text-2xl font-bold text-white">ذاكرة الكاش والتجهيز المسبق</h2>
-                <p class="text-gray-400 text-xs hidden sm:block mt-0.5">استخراج وفهرسة نصوص المقررات لتوليد الاختبارات فورياً</p>
+                <p class="text-gray-400 text-xs hidden sm:block mt-0.5">استخراج وفهرسة نصوص الشباتر لتوليد الاختبارات فورياً ومتابعة سلامة الكاش</p>
             </div>
             <div class="flex items-center gap-2 shrink-0 flex-wrap">
-                <button onclick="AdminApp.migrateCacheHierarchy()" class="btn btn-secondary text-xs py-1.5 px-3" title="ترتيب ملفات الكاش في مجلدات حسب التخصص والمستوى والمقرر">ترتيب المجلدات</button>
-                <button onclick="AdminApp.scanDriveCatalog()" class="btn btn-secondary text-xs py-1.5 px-3">فحص وتحديث الفهرس</button>
-                <button id="btn-prewarm-now" onclick="AdminApp.runPrewarmCache()" class="btn btn-primary text-xs py-1.5 px-3.5 font-semibold">بدء التجهيز الشامل</button>
+                <button onclick="AdminApp.migrateCacheHierarchy()" class="btn btn-secondary text-xs py-1.5 px-3 inline-flex items-center gap-1.5" title="ترتيب ملفات الكاش في مجلدات حسب التخصص والمستوى والمقرر">
+                    <svg class="w-3.5 h-3.5 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"></path></svg>
+                    <span>ترتيب المجلدات</span>
+                </button>
+                <button onclick="AdminApp.scanDriveCatalog()" class="btn btn-secondary text-xs py-1.5 px-3 inline-flex items-center gap-1.5">
+                    <svg class="w-3.5 h-3.5 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                    <span>فحص وتحديث الفهرس</span>
+                </button>
+                <button id="btn-prewarm-now" onclick="AdminApp.runPrewarmCache()" class="btn btn-primary text-xs py-1.5 px-3.5 font-semibold inline-flex items-center gap-1.5">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                    <span>بدء التجهيز الشامل</span>
+                </button>
             </div>
         </div>
 
-        <!-- Summary Stats (Uniform, subtle styling) -->
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 shrink-0">
-            <div class="glass p-3 rounded-xl border border-white/10 hover:border-white/15 transition">
-                <span class="text-[11px] text-gray-400 block font-medium">الملفات في الكاش</span>
-                <span class="text-xl sm:text-2xl font-bold text-white font-mono block my-0.5" id="cache-count-display">0</span>
-                <span class="text-[11px] text-gray-400 font-mono block" id="cache-size-display">0 KB</span>
+        <!-- Summary Stats -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
+            <div class="glass p-3.5 rounded-xl border border-white/10 hover:border-white/20 transition flex flex-col justify-between gap-1.5">
+                <div class="flex items-center justify-between">
+                    <span class="text-[11px] text-gray-400 font-medium">الملفات في الكاش</span>
+                    <span class="w-7 h-7 rounded-lg bg-white/[0.05] border border-white/10 flex items-center justify-center text-gray-300">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2"></path></svg>
+                    </span>
+                </div>
+                <span class="text-xl sm:text-2xl font-bold text-white font-mono" id="cache-count-display">0</span>
+                <div class="flex items-center justify-between gap-2 text-[11px]">
+                    <span class="text-gray-400 font-mono" id="cache-size-display">0 KB</span>
+                    <span class="text-emerald-300/90 font-medium" id="cache-health-mini">يعمل بكفاءة</span>
+                </div>
             </div>
-            <div class="glass p-3 rounded-xl border border-white/10 hover:border-white/15 transition">
-                <span class="text-[11px] text-gray-400 block font-medium">الملفات المعلقة</span>
-                <span class="text-xl sm:text-2xl font-bold text-white font-mono block my-0.5" id="uncached-count-display">0</span>
-                <span class="text-[11px] text-gray-400 block">بانتظار الاستخراج</span>
+
+            <div class="glass p-3.5 rounded-xl border border-white/10 hover:border-white/20 transition flex flex-col justify-between gap-1.5">
+                <div class="flex items-center justify-between">
+                    <span class="text-[11px] text-gray-400 font-medium">الملفات المعلقة</span>
+                    <span class="w-7 h-7 rounded-lg bg-white/[0.05] border border-white/10 flex items-center justify-center text-amber-300/90">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    </span>
+                </div>
+                <span class="text-xl sm:text-2xl font-bold text-white font-mono" id="uncached-count-display">0</span>
+                <span class="text-[11px] text-gray-400 block" id="uncached-sub-display">بانتظار الاستخراج</span>
             </div>
-            <div class="glass p-3 rounded-xl border border-white/10 hover:border-white/15 transition">
-                <span class="text-[11px] text-gray-400 block font-medium">المواد الجاهزة</span>
-                <span class="text-xl sm:text-2xl font-bold text-white font-mono block my-0.5" id="subjects-with-files-display">0</span>
-                <span class="text-[11px] text-gray-400 block">من إجمالي المواد</span>
+
+            <div class="glass p-3.5 rounded-xl border border-white/10 hover:border-white/20 transition flex flex-col justify-between gap-1.5">
+                <div class="flex items-center justify-between">
+                    <span class="text-[11px] text-gray-400 font-medium">المواد المرتبطة</span>
+                    <span class="w-7 h-7 rounded-lg bg-white/[0.05] border border-white/10 flex items-center justify-center text-gray-300">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg>
+                    </span>
+                </div>
+                <span class="text-xl sm:text-2xl font-bold text-white font-mono" id="subjects-with-files-display">0</span>
+                <span class="text-[11px] text-gray-400 block">مادة مفعلة بملفات Drive</span>
             </div>
-            <div class="glass p-3 rounded-xl border border-white/10 hover:border-white/15 transition">
-                <span class="text-[11px] text-gray-400 block font-medium">سياسة الاحتفاظ بالكاش</span>
-                <span class="text-xl sm:text-2xl font-bold text-white block my-0.5">دائم</span>
+
+            <div class="glass p-3.5 rounded-xl border border-white/10 hover:border-white/20 transition flex flex-col justify-between gap-1.5">
+                <div class="flex items-center justify-between">
+                    <span class="text-[11px] text-gray-400 font-medium">سياسة الاحتفاظ بالكاش</span>
+                    <span class="w-7 h-7 rounded-lg bg-white/[0.05] border border-white/10 flex items-center justify-center text-gray-300">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
+                    </span>
+                </div>
+                <span class="text-xl sm:text-2xl font-bold text-white">دائم</span>
                 <span class="text-[11px] text-gray-400 block">يُحذف فقط عند الحذف من Drive</span>
             </div>
         </div>
 
-        <!-- Status Notice & Last Scan Label -->
-        <div class="bg-black/30 border border-white/10 p-2.5 sm:p-3 rounded-xl text-gray-300 text-xs flex flex-col sm:flex-row justify-between items-start sm:items-center gap-1.5 shrink-0">
-            <div>
-                <strong class="text-white">التجهيز المسبق:</strong>
-                استخراج نصوص الشباتر يحفظ وقت الطلاب أثناء الاختبارات ويتيح التوليد الفوري دون انتظار.
+        <!-- Dynamic Health & Failure Alerts (Only visible when issues exist) -->
+        <div id="cache-health-alerts" class="hidden space-y-2 shrink-0"></div>
+
+        <!-- Status Notice & Last Scan / Sync Strip -->
+        <div class="bg-black/30 border border-white/10 p-3 rounded-xl text-gray-300 text-xs flex flex-col md:flex-row justify-between items-start md:items-center gap-2 shrink-0">
+            <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-sm bg-emerald-400 shrink-0"></span>
+                <span><strong class="text-white">التجهيز المسبق:</strong> استخراج نصوص الشباتر يتيح توليد الاختبارات فوراً مع بقاء الكاش دائماً ما دام الملف موجوداً في Drive.</span>
             </div>
-            <div id="cache-last-scan-label" class="text-[11px] text-gray-400 font-mono">آخر فحص: نشط</div>
+            <div class="flex items-center gap-3 text-[11px] text-gray-400 font-mono shrink-0 flex-wrap">
+                <span id="cache-last-scan-label">آخر فحص: نشط</span>
+                <span class="text-white/20">|</span>
+                <span id="cache-last-cron-label">آخر مزامنة تلقائية: -</span>
+            </div>
         </div>
 
         <!-- Pre-Warm Progress Box & Terminal Console -->
-        <div id="prewarm-progress-box" class="hidden glass p-3 sm:p-4 rounded-xl space-y-2 shrink-0">
+        <div id="prewarm-progress-box" class="hidden glass p-3.5 sm:p-4 rounded-xl border border-white/10 space-y-2.5 shrink-0">
             <div class="flex justify-between items-center text-xs">
-                <span id="prewarm-status-msg" class="text-gray-300 font-medium">جاري معالجة واستخراج الملفات...</span>
+                <span id="prewarm-status-msg" class="text-gray-200 font-medium">جاري معالجة واستخراج الملفات...</span>
                 <span id="prewarm-pct" class="font-mono font-bold text-white">0%</span>
             </div>
-            <div class="w-full bg-black/40 rounded-full h-2 overflow-hidden border border-white/10">
-                <div id="prewarm-bar" class="bg-slate-300 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
+            <div class="w-full bg-black/40 rounded-lg h-2 overflow-hidden border border-white/10">
+                <div id="prewarm-bar" class="bg-slate-300 h-2 rounded-lg transition-all duration-300" style="width: 0%"></div>
             </div>
             <div id="prewarm-log-console" class="bg-black/40 border border-white/10 rounded-lg p-2.5 font-mono text-[11px] text-gray-300 max-h-36 overflow-y-auto space-y-1 custom-scrollbar">
             </div>
         </div>
 
         <!-- Full-Width File Management Container -->
-        <div class="glass rounded-xl p-3 sm:p-4 shrink-0 flex flex-col">
+        <div class="glass rounded-xl p-3.5 sm:p-4 border border-white/10 shrink-0 flex flex-col">
             <!-- Header Tabs & Controls Bar -->
-            <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-white/10 pb-3 mb-3">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-white/10 pb-3 mb-3">
                 <!-- Navigation Sub-Tabs -->
-                <div class="flex items-center gap-2">
-                    <button type="button" id="cache-tab-btn-stored" onclick="AdminApp.switchCacheSubTab('cached')" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-2 bg-white/10 text-white border border-white/15">
-                        <span>الملفات المخزنة في الكاش</span>
+                <div class="flex items-center gap-2 flex-wrap">
+                    <button type="button" id="cache-tab-btn-stored" onclick="AdminApp.switchCacheSubTab('cached')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-2 bg-white/10 text-white border border-white/15">
+                        <span>الملفات المخزنة</span>
                         <span id="cached-table-count" class="bg-white/10 px-1.5 py-0.5 rounded text-[11px] font-mono text-gray-200">0</span>
                     </button>
-                    <button type="button" id="cache-tab-btn-pending" onclick="AdminApp.switchCacheSubTab('uncached')" class="px-3.5 py-1.5 rounded-lg text-xs font-medium transition flex items-center gap-2 text-gray-400 hover:text-white hover:bg-white/5 border border-transparent">
+                    <button type="button" id="cache-tab-btn-pending" onclick="AdminApp.switchCacheSubTab('uncached')" class="px-3 py-1.5 rounded-lg text-xs font-medium transition flex items-center gap-2 text-gray-400 hover:text-white hover:bg-white/5 border border-transparent">
                         <span>الملفات المعلقة</span>
                         <span id="uncached-table-count" class="bg-white/5 px-1.5 py-0.5 rounded text-[11px] font-mono text-gray-400">0</span>
                     </button>
+                    <button type="button" id="cache-tab-btn-failed" onclick="AdminApp.switchCacheSubTab('failed')" class="px-3 py-1.5 rounded-lg text-xs font-medium transition flex items-center gap-2 text-gray-400 hover:text-white hover:bg-white/5 border border-transparent">
+                        <span>ملفات فشل تخزينها</span>
+                        <span id="failed-table-count" class="bg-white/5 px-1.5 py-0.5 rounded text-[11px] font-mono text-gray-400">0</span>
+                    </button>
                 </div>
 
-                <!-- Live Search & Filter (for Stored Files) -->
+                <!-- Live Search & Filter (Works across all 3 sub-tabs) -->
                 <div id="cache-filter-controls" class="flex items-center gap-2 flex-wrap">
-                    <div class="relative min-w-[200px] flex-1 sm:flex-initial">
-                        <input type="text" id="cache-search-input" oninput="AdminApp.onCacheSearch(this.value)" placeholder="بحث في الشباتر (الاسم، المعرف)..." class="input-field text-xs py-1.5 px-2.5 h-8 w-full pr-8">
+                    <div class="relative min-w-0 w-full sm:w-56 flex-1 sm:flex-initial">
+                        <input type="text" id="cache-search-input" oninput="AdminApp.onCacheSearch(this.value)" placeholder="بحث في الشباتر (الاسم، المعرف، المادة)..." class="input-field text-xs py-1.5 px-2.5 h-8 w-full pr-8">
                         <svg class="w-3.5 h-3.5 text-gray-400 absolute right-2.5 top-2.5 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
                         </svg>
@@ -1737,14 +1783,14 @@
                     <select id="cache-subject-filter" onchange="AdminApp.onCacheSubjectFilter(this.value)" class="input-field text-xs py-1 px-2 h-8 w-auto">
                         <option value="all">جميع المواد</option>
                     </select>
-                    <button onclick="AdminApp.clearCache()" class="btn btn-secondary hover:text-red-400 hover:border-red-500/30 text-xs py-1 px-2.5 h-8 whitespace-nowrap" title="تفريغ الكاش بالكامل">تفريغ الكاش</button>
+                    <button id="btn-clear-all-cache" onclick="AdminApp.clearCache()" class="btn btn-secondary hover:text-red-400 hover:border-red-500/30 text-xs py-1 px-2.5 h-8 whitespace-nowrap" title="تفريغ الكاش بالكامل">تفريغ الكاش</button>
                 </div>
             </div>
 
             <!-- Optional Pending Notice Bar (Visible inside Cached tab when pending files exist) -->
-            <div id="cache-pending-alert" class="hidden mb-3 p-2.5 rounded-lg bg-white/[0.03] border border-white/10 flex items-center justify-between gap-2 text-xs">
+            <div id="cache-pending-alert" class="hidden mb-3 p-2.5 rounded-lg bg-white/[0.03] border border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div class="flex items-center gap-2 text-gray-300">
-                    <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                    <span class="w-2 h-2 rounded-sm bg-amber-400 shrink-0"></span>
                     <span>يوجد <strong class="text-white font-mono" id="pending-alert-count">0</strong> ملف معلق بانتظار الاستخراج.</span>
                 </div>
                 <div class="flex items-center gap-2">
@@ -1753,22 +1799,23 @@
                 </div>
             </div>
 
-            <!-- Panel 1: Cached Files View (Spacious Full Width) -->
+            <!-- Panel 1: Cached Files View -->
             <div id="panel-cached-files" class="flex flex-col">
-                <div class="overflow-x-auto rounded-lg border border-white/10 bg-black/20">
-                    <table class="w-full text-right text-xs">
+                <div class="max-h-[560px] overflow-y-auto overflow-x-auto rounded-lg border border-white/10 bg-black/20 custom-scrollbar">
+                    <table class="w-full text-right text-xs table-auto">
                         <thead class="bg-white/5 text-gray-400 border-b border-white/10 sticky top-0 z-10 backdrop-blur-sm">
                             <tr>
                                 <th class="p-2.5 font-semibold">المادة والتخصص</th>
                                 <th class="p-2.5 font-semibold">الشابتر / الملف</th>
-                                <th class="p-2.5 font-semibold hidden md:table-cell">المسار في الكاش</th>
+                                <th class="p-2.5 font-semibold hidden xl:table-cell">المسار في الكاش</th>
+                                <th class="p-2.5 font-semibold text-center">الحالة</th>
                                 <th class="p-2.5 font-semibold text-center">الحجم</th>
                                 <th class="p-2.5 font-semibold text-center">الإجراء</th>
                             </tr>
                         </thead>
                         <tbody id="cached-files-list" class="divide-y divide-white/5">
                             <tr>
-                                <td colspan="5" class="p-6 text-center text-gray-500">جاري التحميل...</td>
+                                <td colspan="6" class="p-6 text-center text-gray-500">جاري التحميل...</td>
                             </tr>
                         </tbody>
                     </table>
@@ -1779,10 +1826,10 @@
                 </div>
             </div>
 
-            <!-- Panel 2: Pending / Uncached Files View (Full Width) -->
+            <!-- Panel 2: Pending / Uncached Files View -->
             <div id="panel-uncached-files" class="hidden flex flex-col">
-                <div class="overflow-x-auto rounded-lg border border-white/10 bg-black/20">
-                    <table class="w-full text-right text-xs">
+                <div class="max-h-[560px] overflow-y-auto overflow-x-auto rounded-lg border border-white/10 bg-black/20 custom-scrollbar">
+                    <table class="w-full text-right text-xs table-auto">
                         <thead class="bg-white/5 text-gray-400 border-b border-white/10 sticky top-0 z-10 backdrop-blur-sm">
                             <tr>
                                 <th class="p-2.5 font-semibold">المادة والتخصص</th>
@@ -1798,31 +1845,60 @@
                         </tbody>
                     </table>
                 </div>
-                <div class="pt-2.5 mt-2 flex justify-between items-center text-xs">
-                    <span class="text-gray-400 text-[11px]">تجهيز جميع الملفات المعلقة بالتتابع:</span>
+                <div class="pt-2.5 mt-2 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-xs">
+                    <span id="uncached-showing-count" class="text-gray-400 text-[11px] font-mono">عرض 0 ملف معلق</span>
                     <button id="btn-prewarm-pending" onclick="AdminApp.prewarmPendingFilesOnly()" class="btn btn-secondary text-xs py-1.5 px-3 font-semibold">بدء تجهيز المعلقة الآن</button>
+                </div>
+            </div>
+
+            <!-- Panel 3: Failed Files Diagnostics View -->
+            <div id="panel-failed-files" class="hidden flex flex-col">
+                <div class="max-h-[560px] overflow-y-auto overflow-x-auto rounded-lg border border-white/10 bg-black/20 custom-scrollbar">
+                    <table class="w-full text-right text-xs table-auto">
+                        <thead class="bg-white/5 text-gray-400 border-b border-white/10 sticky top-0 z-10 backdrop-blur-sm">
+                            <tr>
+                                <th class="p-2.5 font-semibold">المادة والتخصص</th>
+                                <th class="p-2.5 font-semibold">الشابتر / الملف</th>
+                                <th class="p-2.5 font-semibold">سبب تعذر الكاش</th>
+                                <th class="p-2.5 font-semibold text-center">المحاولات</th>
+                                <th class="p-2.5 font-semibold text-center">الإجراء</th>
+                            </tr>
+                        </thead>
+                        <tbody id="failed-files-list" class="divide-y divide-white/5">
+                            <tr>
+                                <td colspan="5" class="p-6 text-center text-gray-500">لا توجد ملفات فاشلة</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="pt-2.5 mt-2 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-xs">
+                    <span id="failed-showing-count" class="text-gray-400 text-[11px] font-mono">0 ملف يحتاج مراجعة</span>
+                    <button id="btn-retry-failed" onclick="AdminApp.retryFailedFiles()" class="btn btn-secondary text-xs py-1.5 px-3 font-semibold">إعادة محاولة الكل</button>
                 </div>
             </div>
         </div>
 
         <!-- Automation Settings -->
-        <div class="glass rounded-xl p-3 sm:p-4 shrink-0">
-            <div class="flex justify-between items-center border-b border-white/10 pb-2 mb-3">
-                <h3 class="text-xs sm:text-sm font-bold text-white">إعدادات الأتمتة والفحص التلقائي</h3>
-                <button onclick="AdminApp.saveCacheSettings()" class="btn btn-primary text-xs py-1 px-3 font-medium">حفظ الإعدادات</button>
+        <div class="glass rounded-xl p-3.5 sm:p-4 border border-white/10 shrink-0">
+            <div class="flex justify-between items-center border-b border-white/10 pb-2.5 mb-3">
+                <div>
+                    <h3 class="text-xs sm:text-sm font-bold text-white">إعدادات الأتمتة والفحص التلقائي</h3>
+                    <p class="text-[11px] text-gray-400 mt-0.5">مزامنة الفهرس مع Google Drive، حذف الشباتر المحذوفة، وتجهيز الجديدة تلقائياً</p>
+                </div>
+                <button onclick="AdminApp.saveCacheSettings()" class="btn btn-primary text-xs py-1.5 px-3 font-medium">حفظ الإعدادات</button>
             </div>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                <label class="flex items-start gap-2.5 cursor-pointer select-none bg-black/30 p-2.5 rounded-xl border border-white/5 hover:border-white/10 transition">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <label class="flex items-start gap-2.5 cursor-pointer select-none bg-black/30 p-3 rounded-xl border border-white/5 hover:border-white/15 transition">
                     <input type="checkbox" id="cache-auto-prewarm" class="mt-0.5 w-4 h-4 rounded bg-black/50 border-white/20 text-slate-400 focus:ring-0">
                     <div>
                         <span class="block text-xs font-semibold text-white">تجهيز الكاش تلقائياً عند إضافة شباتر جديدة</span>
-                        <span class="block text-[10px] text-gray-400 mt-0.5">سحب وتخزين الشباتر الجديدة تلقائياً أثناء المزامنة الدورية.</span>
+                        <span class="block text-[11px] text-gray-400 mt-0.5">سحب وتخزين الشباتر الجديدة تلقائياً أثناء المزامنة الدورية (حتى 5 ملفات لكل تشغيل).</span>
                     </div>
                 </label>
-                <div class="bg-black/30 p-2.5 rounded-xl border border-white/5 flex items-center justify-between gap-2">
+                <div class="bg-black/30 p-3 rounded-xl border border-white/5 flex items-center justify-between gap-2">
                     <div>
-                        <label class="block text-xs font-semibold text-white">الجدول الدوري للتخزين:</label>
-                        <span class="block text-[10px] text-gray-400">فحص دوري للتأكد من اكتمال النصوص.</span>
+                        <label class="block text-xs font-semibold text-white">الجدول الدوري للمزامنة:</label>
+                        <span class="block text-[11px] text-gray-400 mt-0.5">يفحص التعديلات والحذف من Drive وفق الفترة المحددة.</span>
                     </div>
                     <select id="cache-periodic-schedule" class="input-field text-xs w-auto">
                         <option value="daily_12pm">يومياً الساعة 12 ظهراً (مستحسن)</option>
@@ -2216,7 +2292,7 @@
  </div>
 
  <!-- Tab Navigation inside Snapshot Modal -->
- <div class="flex border-b border-white/10 my-3 gap-1.5 shrink-0 overflow-x-auto pb-1 custom-scrollbar">
+ <div class="flex flex-wrap border-b border-white/10 my-3 gap-1.5 shrink-0">
  <button onclick="AdminApp.switchSnapshotModalTab('overview')" id="snap-nav-overview" class="snap-modal-tab-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-sky-600/30 text-sky-300 border border-sky-500/30 flex items-center gap-1.5 whitespace-nowrap">
  مقارنة حية
  </button>
@@ -2289,7 +2365,7 @@
 
  <!-- TAB 3: OTHER CONTENT -->
  <div id="snap-tab-content-content" class="hidden space-y-4">
- <div class="flex gap-2 border-b border-white/10 pb-2 overflow-x-auto">
+ <div class="flex flex-wrap gap-2 border-b border-white/10 pb-2">
  <button onclick="AdminApp.switchSnapshotContentSubTab('classes')" id="snap-subtab-btn-classes" class="text-xs px-3 py-1.5 rounded-md bg-emerald-500/20 text-emerald-300 font-semibold border border-emerald-500/30 whitespace-nowrap">الجداول الدراسية</button>
  <button onclick="AdminApp.switchSnapshotContentSubTab('announcements')" id="snap-subtab-btn-announcements" class="text-xs px-3 py-1.5 rounded-md text-gray-400 hover:text-white whitespace-nowrap">الإعلانات والمهام</button>
  <button onclick="AdminApp.switchSnapshotContentSubTab('events')" id="snap-subtab-btn-events" class="text-xs px-3 py-1.5 rounded-md text-gray-400 hover:text-white whitespace-nowrap">التقويم والأحداث</button>

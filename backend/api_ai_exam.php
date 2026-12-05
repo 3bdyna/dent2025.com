@@ -449,6 +449,7 @@ function downloadGoogleDriveFileToDisk($driveLink, $destPath) {
     ];
 
     $downloaded = false;
+    $lastFailureReason = 'تعذر تنزيل الملف من Google Drive.';
     foreach ($downloadUrls as $url) {
         $fp = fopen($destPath, 'wb');
         if (!$fp) break;
@@ -458,14 +459,26 @@ function downloadGoogleDriveFileToDisk($driveLink, $destPath) {
         curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
         curl_setopt($ch, CURLOPT_COOKIEJAR, $cookieFile);
         curl_setopt($ch, CURLOPT_COOKIEFILE, $cookieFile);
-        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
-        curl_setopt($ch, CURLOPT_TIMEOUT, 15);
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 6);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 45);
         curl_setopt($ch, CURLOPT_USERAGENT, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
         curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
         curl_exec($ch);
         $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $effectiveUrl = (string) curl_getinfo($ch, CURLINFO_EFFECTIVE_URL);
+        $curlErr = curl_error($ch);
         curl_close($ch);
         fclose($fp);
+
+        if ($curlErr) {
+            $lastFailureReason = 'انتهت مهلة تنزيل الملف من Google Drive أو تعذر الاتصال.';
+        } elseif ($httpCode === 404) {
+            $lastFailureReason = 'الملف غير موجود أو تم حذفه من Google Drive (404).';
+        } elseif ($httpCode === 403 || stripos($effectiveUrl, 'accounts.google.com') !== false) {
+            $lastFailureReason = 'الملف خاص أو يتطلب صلاحية وصول في Google Drive.';
+        } elseif ($httpCode === 429) {
+            $lastFailureReason = 'تم تجاوز حد الطلبات من Google Drive مؤقتاً (429).';
+        }
 
         $fileSize = file_exists($destPath) ? filesize($destPath) : 0;
         if ($fileSize > 2000) {
@@ -481,8 +494,8 @@ function downloadGoogleDriveFileToDisk($driveLink, $destPath) {
                 curl_setopt($ch2, CURLOPT_FOLLOWLOCATION, true);
                 curl_setopt($ch2, CURLOPT_COOKIEJAR, $cookieFile);
                 curl_setopt($ch2, CURLOPT_COOKIEFILE, $cookieFile);
-                curl_setopt($ch2, CURLOPT_CONNECTTIMEOUT, 5);
-                curl_setopt($ch2, CURLOPT_TIMEOUT, 15);
+                curl_setopt($ch2, CURLOPT_CONNECTTIMEOUT, 6);
+                curl_setopt($ch2, CURLOPT_TIMEOUT, 45);
                 curl_setopt($ch2, CURLOPT_USERAGENT, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
                 curl_setopt($ch2, CURLOPT_SSL_VERIFYPEER, false);
                 curl_exec($ch2);
@@ -497,8 +510,8 @@ function downloadGoogleDriveFileToDisk($driveLink, $destPath) {
                 curl_setopt($ch3, CURLOPT_FOLLOWLOCATION, true);
                 curl_setopt($ch3, CURLOPT_COOKIEJAR, $cookieFile);
                 curl_setopt($ch3, CURLOPT_COOKIEFILE, $cookieFile);
-                curl_setopt($ch3, CURLOPT_CONNECTTIMEOUT, 5);
-                curl_setopt($ch3, CURLOPT_TIMEOUT, 15);
+                curl_setopt($ch3, CURLOPT_CONNECTTIMEOUT, 6);
+                curl_setopt($ch3, CURLOPT_TIMEOUT, 45);
                 curl_setopt($ch3, CURLOPT_USERAGENT, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
                 curl_setopt($ch3, CURLOPT_SSL_VERIFYPEER, false);
                 curl_exec($ch3);
@@ -509,8 +522,18 @@ function downloadGoogleDriveFileToDisk($driveLink, $destPath) {
         }
 
         if ($fileSize > 2000) {
-            $headCheck = file_get_contents($destPath, false, null, 0, 100);
-            if (strpos($headCheck, '%PDF') !== false || strpos($headCheck, 'PK') !== false || $fileSize > 500000) {
+            $headCheck = file_get_contents($destPath, false, null, 0, 512);
+            $looksHtml = (stripos($headCheck, '<!DOCTYPE') !== false || stripos($headCheck, '<html') !== false);
+            if ($looksHtml) {
+                $htmlBody = file_get_contents($destPath, false, null, 0, 8192);
+                if (stripos($htmlBody, 'ServiceLogin') !== false || stripos($htmlBody, 'accounts.google.com') !== false) {
+                    $lastFailureReason = 'الملف خاص أو يتطلب تسجيل دخول في Google Drive.';
+                } elseif (stripos($htmlBody, 'Quota exceeded') !== false || stripos($htmlBody, 'too many users') !== false) {
+                    $lastFailureReason = 'تم تجاوز حد التنزيل لهذا الملف على Google Drive مؤقتاً.';
+                } else {
+                    $lastFailureReason = 'رابط الملف أعاد صفحة ويب غير قابلة للاستخراج (قد يكون ملف Google Docs/Slides أو مقيداً).';
+                }
+            } elseif (strpos($headCheck, '%PDF') !== false || strpos($headCheck, 'PK') !== false || $fileSize > 500000) {
                 $downloaded = true;
                 break;
             }
@@ -519,7 +542,7 @@ function downloadGoogleDriveFileToDisk($driveLink, $destPath) {
 
     @unlink($cookieFile);
     if (!$downloaded || !file_exists($destPath) || filesize($destPath) < 500) {
-        return ['success' => false, 'message' => 'Could not download file from Google Drive.'];
+        return ['success' => false, 'message' => $lastFailureReason];
     }
 
     return ['success' => true, 'file_path' => $destPath, 'file_size' => filesize($destPath)];
@@ -765,12 +788,53 @@ function setLocalDocumentTextCache($fileId, $text, $meta = []) {
         'cached_at' => date('Y-m-d H:i:s')
     ];
 
-    // Remove from uncached list if present
+    // Remove from uncached and failed lists if present
     if (isset($metaStore['uncached_files']) && is_array($metaStore['uncached_files'])) {
         $metaStore['uncached_files'] = array_values(array_filter($metaStore['uncached_files'], function($u) use ($cleanId) {
             return ($u['file_id'] ?? '') !== $cleanId;
         }));
     }
+    if (isset($metaStore['failed_files']) && is_array($metaStore['failed_files'])) {
+        unset($metaStore['failed_files'][$cleanId]);
+    }
+    saveCacheMetaStore($metaStore);
+}
+
+/**
+ * Records a persistent cache extraction failure so admins see exactly which
+ * files failed and why, and cron_sync doesn't block healthy files behind them.
+ */
+function recordCacheFileFailure($fileId, $meta = [], $errorMessage = 'تعذر استخراج الملف') {
+    if (empty($fileId)) return;
+    $cleanId = preg_replace('/[^a-zA-Z0-9_-]/', '', $fileId);
+    if (empty($cleanId)) return;
+
+    $metaStore = getCacheMetaStore();
+    if (!isset($metaStore['failed_files']) || !is_array($metaStore['failed_files'])) {
+        $metaStore['failed_files'] = [];
+    }
+
+    $existing = $metaStore['failed_files'][$cleanId] ?? [];
+    $enriched = enrichCacheMetaFromSubject($meta);
+    $spec = !empty($enriched['specialty']) ? strtolower(trim($enriched['specialty'])) : ($existing['specialty'] ?? 'unassigned');
+    if (!in_array($spec, ['dentistry', 'medicine', 'pre-med', 'unassigned'], true)) {
+        $spec = 'unassigned';
+    }
+    $year = ($spec === 'pre-med') ? 1 : (isset($enriched['year']) && $enriched['year'] !== '' ? intval($enriched['year']) : ($existing['year'] ?? 1));
+    $sem = (isset($enriched['semester']) && $enriched['semester'] !== '' ? intval($enriched['semester']) : ($existing['semester'] ?? 1));
+
+    $metaStore['failed_files'][$cleanId] = [
+        'file_id' => $cleanId,
+        'file_name' => $enriched['file_name'] ?? ($existing['file_name'] ?? ('ملف ' . substr($cleanId, 0, 8))),
+        'subject_name' => $enriched['subject_name'] ?? ($existing['subject_name'] ?? 'مادة دراسية'),
+        'subject_id' => $enriched['subject_id'] ?? ($existing['subject_id'] ?? null),
+        'specialty' => $spec,
+        'year' => $year,
+        'semester' => $sem,
+        'error' => mb_substr(trim((string)$errorMessage) ?: 'تعذر استخراج الملف', 0, 220),
+        'attempts' => intval($existing['attempts'] ?? 0) + 1,
+        'last_attempt_at' => date('Y-m-d H:i:s')
+    ];
     saveCacheMetaStore($metaStore);
 }
 
@@ -898,9 +962,12 @@ function getSystemCacheStats() {
 
     $count = 0;
     $totalBytes = 0;
+    $brokenCachedCount = 0;
+    $scannedCachedCount = 0;
     $cachedFiles = [];
     $meta = getCacheMetaStore();
     $filesMeta = $meta['files_meta'] ?? [];
+    $failedFilesMap = (isset($meta['failed_files']) && is_array($meta['failed_files'])) ? $meta['failed_files'] : [];
     $metaChanged = false;
 
     // Build subject lookup map from DB if available
@@ -984,6 +1051,23 @@ function getSystemCacheStats() {
                     $metaChanged = true;
                 }
 
+                // Inspect file health cheaply without loading huge files into RAM
+                $healthStatus = 'healthy';
+                $snippet = @file_get_contents($f->getPathname(), false, null, 0, 320);
+                if ($sz <= 150 || $snippet === false || strlen(trim($snippet)) === 0) {
+                    $healthStatus = 'broken_empty';
+                    $brokenCachedCount++;
+                } elseif (strpos($snippet, '[DOCUMENT_TYPE: SCANNED_PDF_IMAGE_BASED]') === 0) {
+                    $healthStatus = 'scanned_pdf';
+                    $scannedCachedCount++;
+                } elseif ($sz < 1024) {
+                    $fullTiny = @file_get_contents($f->getPathname());
+                    if ($fullTiny === false || strlen(trim($fullTiny)) <= 150) {
+                        $healthStatus = 'broken_empty';
+                        $brokenCachedCount++;
+                    }
+                }
+
                 $cachedFiles[] = [
                     'file_id' => $cleanId,
                     'subject_name' => $subName,
@@ -994,6 +1078,7 @@ function getSystemCacheStats() {
                     'semester' => $semester,
                     'rel_path' => $relPath,
                     'size_bytes' => $sz,
+                    'health_status' => $healthStatus,
                     'mtime' => $m['cached_at'] ?? date('Y-m-d H:i:s', $f->getMTime()),
                     'size_formatted' => ($sz > 1048576) ? round($sz / 1048576, 2) . ' MB' : round($sz / 1024, 1) . ' KB'
                 ];
@@ -1013,6 +1098,34 @@ function getSystemCacheStats() {
         : round($totalBytes / 1024, 1) . ' KB';
 
     $uncached = $meta['uncached_files'] ?? [];
+    // Attach failure details onto uncached items if they previously failed
+    foreach ($uncached as &$uItem) {
+        $ufid = $uItem['file_id'] ?? '';
+        if ($ufid && isset($failedFilesMap[$ufid])) {
+            $uItem['last_error'] = $failedFilesMap[$ufid]['error'] ?? null;
+            $uItem['attempts'] = $failedFilesMap[$ufid]['attempts'] ?? 1;
+            $uItem['last_attempt_at'] = $failedFilesMap[$ufid]['last_attempt_at'] ?? null;
+        }
+    }
+    unset($uItem);
+
+    $failedFilesList = array_values($failedFilesMap);
+    usort($failedFilesList, function($a, $b) {
+        return strcmp($b['last_attempt_at'] ?? '', $a['last_attempt_at'] ?? '');
+    });
+
+    $driveScraperErr = null;
+    $errFile = __DIR__ . '/gemini_keys_data/drive_scraper_error.json';
+    if (file_exists($errFile)) {
+        $errData = json_decode(@file_get_contents($errFile), true);
+        if (is_array($errData) && !empty($errData['timestamp'])) {
+            $ts = strtotime($errData['timestamp']);
+            if ($ts && (time() - $ts) < 7 * 86400) {
+                $driveScraperErr = $errData;
+            }
+        }
+    }
+
     if (isset($meta['catalog_summary']) && is_array($meta['catalog_summary'])) {
         $catalogSummary = $meta['catalog_summary'];
         $catalogSummary['cached_count'] = $count;
@@ -1031,11 +1144,16 @@ function getSystemCacheStats() {
         'text_cache_count' => $count,
         'text_cache_size_bytes' => $totalBytes,
         'text_cache_size_formatted' => $sizeFormatted,
+        'broken_cached_count' => $brokenCachedCount,
+        'scanned_cached_count' => $scannedCachedCount,
         'gemini_cached_files_count' => $geminiCount,
+        'has_gemini_keys' => count(getGeminiRawApiKeys()) > 0,
+        'drive_scraper_error' => $driveScraperErr,
         'cache_dir_path' => 'backend/gemini_keys_data/text_cache/',
         'settings' => $meta,
         'catalog_summary' => $catalogSummary,
         'uncached_files' => $uncached,
+        'failed_files' => $failedFilesList,
         'cached_files' => array_reverse($cachedFiles)
     ];
 }
@@ -4777,22 +4895,26 @@ if ($action === 'prewarm_cache' && $_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
 
                 // Extract and cache
+                $itemMeta = [
+                    'subject_name' => $subName,
+                    'file_name' => $fName,
+                    'subject_id' => $sub['id'],
+                    'specialty' => $sub['specialty'] ?? '',
+                    'year' => isset($sub['year']) ? intval($sub['year']) : 1,
+                    'semester' => isset($sub['semester']) ? intval($sub['semester']) : 1
+                ];
                 try {
-                    $ext = performDriveExtraction($fId, [
-                        'subject_name' => $subName,
-                        'file_name' => $fName,
-                        'subject_id' => $sub['id'],
-                        'specialty' => $sub['specialty'] ?? '',
-                        'year' => isset($sub['year']) ? intval($sub['year']) : 1,
-                        'semester' => isset($sub['semester']) ? intval($sub['semester']) : 1
-                    ]);
+                    $ext = performDriveExtraction($fId, $itemMeta);
                     if ($ext['success']) {
                         $newlyCached++;
                         $log[] = "تم تخزين: $subName — $fName";
                     } else {
-                        $errors[] = "تعذر استخراج: $subName — $fName (" . ($ext['message'] ?? 'خطأ') . ")";
+                        $errMsg = $ext['message'] ?? 'خطأ';
+                        recordCacheFileFailure($fId, $itemMeta, $errMsg);
+                        $errors[] = "تعذر استخراج: $subName — $fName ($errMsg)";
                     }
                 } catch (Throwable $ex) {
+                    recordCacheFileFailure($fId, $itemMeta, $ex->getMessage());
                     $errors[] = "خطأ: $subName — $fName: " . $ex->getMessage();
                 }
 
@@ -4933,22 +5055,26 @@ if ($action === 'prewarm_subject') {
             continue;
         }
 
+        $itemMeta = [
+            'subject_name' => $subjectName,
+            'file_name' => $fName,
+            'subject_id' => $subjectId,
+            'specialty' => $specialty,
+            'year' => $year,
+            'semester' => $semester
+        ];
         try {
-            $ext = performDriveExtraction($fId, [
-                'subject_name' => $subjectName,
-                'file_name' => $fName,
-                'subject_id' => $subjectId,
-                'specialty' => $specialty,
-                'year' => $year,
-                'semester' => $semester
-            ]);
+            $ext = performDriveExtraction($fId, $itemMeta);
             if ($ext['success']) {
                 $newlyCached++;
                 $log[] = "تم استخراج وتخزين: $fName";
             } else {
-                $errors[] = "تعذر استخراج: $fName (" . ($ext['message'] ?? 'خطأ') . ")";
+                $errMsg = $ext['message'] ?? 'خطأ';
+                recordCacheFileFailure($fId, $itemMeta, $errMsg);
+                $errors[] = "تعذر استخراج: $fName ($errMsg)";
             }
         } catch (Throwable $ex) {
+            recordCacheFileFailure($fId, $itemMeta, $ex->getMessage());
             $errors[] = "خطأ: $fName: " . $ex->getMessage();
         }
     }
@@ -5111,6 +5237,9 @@ function syncDriveCacheCatalog($pdo, $forceDriveRefresh = true) {
                 }
                 unset($cachedDiskIds[$cachedFid]);
                 unset($metaStore['files_meta'][$cachedFid]);
+                if (isset($metaStore['failed_files'][$cachedFid])) {
+                    unset($metaStore['failed_files'][$cachedFid]);
+                }
                 if (isset($geminiStore['gdrive_' . $cachedFid])) {
                     unset($geminiStore['gdrive_' . $cachedFid]);
                     $geminiChanged = true;
@@ -5228,31 +5357,48 @@ if ($action === 'cron_sync') {
     $newFiles = $syncRes['uncached_files'];
     $prunedCount = $syncRes['pruned_count'];
 
-    // Auto-prewarm: extract text for new uncached files (max 5 per cron run to stay fast)
+    // Auto-prewarm: extract text for new uncached files (max 5 per cron run to stay fast).
+    // Prioritize fresh/unattempted files first so persistently failing files never block valid chapters.
     $metaStore = getCacheMetaStore();
+    $failedMap = (isset($metaStore['failed_files']) && is_array($metaStore['failed_files'])) ? $metaStore['failed_files'] : [];
+    $nowTs = time();
+    $sortedQueue = $newFiles;
+    usort($sortedQueue, function($a, $b) use ($failedMap, $nowTs) {
+        $fa = $failedMap[$a['file_id'] ?? ''] ?? null;
+        $fb = $failedMap[$b['file_id'] ?? ''] ?? null;
+        $aScore = !$fa ? 0 : (((($nowTs - strtotime($fa['last_attempt_at'] ?? '')) >= 86400) ? 1 : 2));
+        $bScore = !$fb ? 0 : (((($nowTs - strtotime($fb['last_attempt_at'] ?? '')) >= 86400) ? 1 : 2));
+        if ($aScore !== $bScore) return $aScore - $bScore;
+        return intval($fa['attempts'] ?? 0) - intval($fb['attempts'] ?? 0);
+    });
+
     $prewarmedCount = 0;
     $prewarmedIds = [];
     $prewarmedErrors = [];
     $maxPerRun = (!isset($metaStore['auto_prewarm_on_upload']) || !empty($metaStore['auto_prewarm_on_upload'])) ? 5 : 0;
-    foreach (array_slice($newFiles, 0, $maxPerRun) as $nf) {
+    foreach (array_slice($sortedQueue, 0, $maxPerRun) as $nf) {
+        $nfSpec = !empty($nf['specialty']) ? strtolower(trim($nf['specialty'])) : 'unassigned';
+        $nfYear = ($nfSpec === 'pre-med') ? 1 : ($nf['year'] ?? 1);
+        $nfMeta = [
+            'subject_name' => $nf['subject_name'],
+            'file_name' => $nf['file_name'],
+            'subject_id' => $nf['subject_id'],
+            'specialty' => $nfSpec,
+            'year' => $nfYear,
+            'semester' => $nf['semester'] ?? 1
+        ];
         try {
-            $nfSpec = !empty($nf['specialty']) ? strtolower(trim($nf['specialty'])) : 'unassigned';
-            $nfYear = ($nfSpec === 'pre-med') ? 1 : ($nf['year'] ?? 1);
-            $res = performDriveExtraction($nf['file_id'], [
-                'subject_name' => $nf['subject_name'],
-                'file_name' => $nf['file_name'],
-                'subject_id' => $nf['subject_id'],
-                'specialty' => $nfSpec,
-                'year' => $nfYear,
-                'semester' => $nf['semester'] ?? 1
-            ]);
+            $res = performDriveExtraction($nf['file_id'], $nfMeta);
             if ($res['success']) {
                 $prewarmedCount++;
                 $prewarmedIds[$nf['file_id']] = true;
             } else {
-                $prewarmedErrors[] = $nf['file_name'] . ': ' . ($res['message'] ?? 'فشل');
+                $errMsg = $res['message'] ?? 'فشل';
+                recordCacheFileFailure($nf['file_id'], $nfMeta, $errMsg);
+                $prewarmedErrors[] = $nf['file_name'] . ': ' . $errMsg;
             }
         } catch (Throwable $e) {
+            recordCacheFileFailure($nf['file_id'], $nfMeta, $e->getMessage());
             $prewarmedErrors[] = $nf['file_name'] . ': ' . $e->getMessage();
         }
     }
@@ -5352,7 +5498,12 @@ if ($action === 'prewarm_single_file') {
             'stats' => getSystemCacheStats()
         ]);
     } else {
-        sendResponse(false, "تعذر استخراج الملف: " . ($res['message'] ?? 'خطأ'));
+        $errMsg = $res['message'] ?? 'خطأ';
+        recordCacheFileFailure($fileId, $meta, $errMsg);
+        sendResponse(false, [
+            'message' => "تعذر استخراج الملف: " . $errMsg,
+            'stats' => getSystemCacheStats()
+        ]);
     }
 }
 
@@ -5515,6 +5666,7 @@ if ($action === 'clear_cache' && $_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
         $metaStore['files_meta'] = [];
+        $metaStore['failed_files'] = [];
         $metaStore['uncached_files'] = $rebuiltUncached;
         if (isset($metaStore['catalog_summary'])) {
             $metaStore['catalog_summary']['cached_count'] = 0;

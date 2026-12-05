@@ -2393,10 +2393,10 @@ window.AdminApp = {
                     const safeLinkId = parseInt(l.id, 10) || 0;
 
                     return `
-                        <div class="flex justify-between items-center bg-black/30 p-2 rounded-lg border border-white/5 text-xs gap-2 min-w-0 overflow-hidden">
-                            <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="text-gray-300 hover:text-white flex items-center gap-1.5 min-w-0 flex-1 truncate">
+                        <div class="flex justify-between items-start sm:items-center bg-black/30 p-2 rounded-lg border border-white/5 text-xs gap-2 min-w-0">
+                            <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="text-gray-300 hover:text-white flex items-start gap-1.5 min-w-0 flex-1">
                                 <span class="shrink-0">${icon}</span>
-                                <span class="truncate min-w-0">${safeTitle}</span>
+                                <span class="break-words [overflow-wrap:anywhere] min-w-0 leading-snug">${safeTitle}</span>
                             </a>
                             <button onclick="AdminApp.deleteLink(${safeLinkId})" class="text-red-400 hover:text-red-300 text-[11px] px-2 py-0.5 bg-red-500/10 hover:bg-red-500/20 rounded border border-red-500/20 shrink-0">حذف</button>
                         </div>
@@ -2819,9 +2819,9 @@ window.AdminApp = {
         document.querySelectorAll('#classes-day-tabs .day-tab-btn').forEach(btn => {
             const isSelected = !isAllWeek && (btn.dataset.day === this.selectedClassDay);
             if (isSelected) {
-                btn.className = 'day-tab-btn py-1.5 px-3 rounded-lg text-xs font-semibold bg-white/20 text-white shadow border border-white/20 transition text-center whitespace-nowrap';
+                btn.className = 'day-tab-btn flex-1 min-w-[68px] py-1.5 px-2.5 rounded-lg text-xs font-semibold bg-white/20 text-white shadow border border-white/20 transition text-center whitespace-nowrap';
             } else {
-                btn.className = 'day-tab-btn py-1.5 px-3 rounded-lg text-xs font-medium text-gray-400 hover:text-white transition text-center whitespace-nowrap';
+                btn.className = 'day-tab-btn flex-1 min-w-[68px] py-1.5 px-2.5 rounded-lg text-xs font-medium text-gray-400 hover:text-white transition text-center whitespace-nowrap';
             }
         });
 
@@ -2860,24 +2860,24 @@ window.AdminApp = {
 
                 return `
                     <div class="glass p-3.5 rounded-xl border border-white/10 hover:border-white/25 transition-all duration-200 flex flex-col justify-between gap-2.5 relative group shadow-sm min-w-0">
-                        <div class="flex items-center justify-between gap-2 border-b border-white/5 pb-2">
-                            <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-white/10 text-gray-200 font-mono text-xs font-semibold" dir="ltr">
+                        <div class="flex flex-wrap items-center justify-between gap-1.5 border-b border-white/5 pb-2">
+                            <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-white/10 text-gray-200 font-mono text-xs font-semibold whitespace-nowrap shrink-0" dir="ltr">
                                 <svg class="w-3 h-3 text-sky-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                                 <span>${safeStartTime} - ${safeEndTime}</span>
                             </span>
-                            <button onclick="AdminApp.deleteClass('${safeClassId}')" class="text-rose-400 hover:text-rose-300 hover:bg-rose-500/15 border border-rose-500/20 px-2 py-0.5 rounded-md text-xs transition inline-flex items-center gap-1 font-medium" title="حذف الحصة">
+                            <button onclick="AdminApp.deleteClass('${safeClassId}')" class="text-rose-400 hover:text-rose-300 hover:bg-rose-500/15 border border-rose-500/20 px-2 py-0.5 rounded-md text-xs transition inline-flex items-center gap-1 font-medium whitespace-nowrap shrink-0" title="حذف الحصة">
                                 <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
                                 <span>حذف</span>
                             </button>
                         </div>
-                        <div>
+                        <div class="min-w-0">
                             <h5 class="font-bold text-white text-sm sm:text-base leading-snug break-words">${safeSubject}</h5>
                         </div>
-                        <div class="flex items-center justify-between text-xs pt-1 border-t border-white/5 gap-2">
-                            <span class="px-2 py-0.5 rounded-lg text-[11px] font-medium ${typeBadgeClass}">
+                        <div class="flex flex-wrap items-center justify-between text-xs pt-1.5 border-t border-white/5 gap-1.5">
+                            <span class="px-2 py-0.5 rounded-lg text-[11px] font-medium whitespace-nowrap ${typeBadgeClass}">
                                 ${safeType}
                             </span>
-                            <span class="text-gray-400 text-[11px] font-medium truncate" title="${safeGroupName}">${safeGroupName}</span>
+                            <span class="text-gray-400 text-[11px] font-medium break-words leading-snug">${safeGroupName}</span>
                         </div>
                     </div>
                 `;
@@ -2891,12 +2891,12 @@ window.AdminApp = {
         const sortByStart = (a, b) => String(a.start_time || '').localeCompare(String(b.start_time || ''));
 
         if (isAllWeek) {
-            // Full Week Grid View: horizontal scroll wrapper, min-w-[1050px], each day gets at least 200px
+            // Responsive Full Week Grid View: adapts columns cleanly without horizontal overflow
             let weekColsHtml = days.map(day => {
                 const dayClasses = (this.classesData || []).filter(c => c.day === day && matchesGroupFilter(c)).sort(sortByStart);
 
                 return `
-                    <div class="bg-black/30 rounded-2xl p-3 border border-white/10 flex flex-col min-w-[200px] shrink-0">
+                    <div class="bg-black/30 rounded-2xl p-3 border border-white/10 flex flex-col min-w-0">
                         <div class="text-sm font-bold text-center text-primary bg-primary/10 py-2 rounded-xl mb-3 border border-primary/20 flex items-center justify-center gap-1.5">
                             <span>${day}</span>
                             <span class="bg-black/40 text-xs px-1.5 py-0.5 rounded-lg font-mono text-gray-300">(${dayClasses.length})</span>
@@ -2907,10 +2907,8 @@ window.AdminApp = {
             }).join('');
 
             container.innerHTML = `
-                <div class="overflow-x-auto pb-4 custom-scrollbar">
-                    <div class="grid grid-cols-5 gap-3 min-w-[1050px]">
-                        ${weekColsHtml}
-                    </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5 gap-3.5 w-full">
+                    ${weekColsHtml}
                 </div>
             `;
         } else {
@@ -5116,13 +5114,13 @@ window.AdminApp = {
                     const modelName = log.model || 'gemini-3.5-flash-lite';
                     return `
                         <tr class="hover:bg-white/5 transition">
-                            <td class="p-3 font-mono text-xs text-gray-300">${this.escapeHtml(log.timestamp || '')}</td>
-                            <td class="p-3 font-mono text-xs text-gray-400">${this.escapeHtml(log.key_masked || '')}</td>
-                            <td class="p-3"><span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-mono bg-indigo-500/15 text-indigo-300 border border-indigo-500/25">${this.escapeHtml(modelName)}</span></td>
-                            <td class="p-3 font-mono text-white">${this.escapeHtml(String(log.num_questions || '-'))}</td>
-                            <td class="p-3 font-mono text-blue-300">${(log.total_tokens || 0).toLocaleString()}</td>
-                            <td class="p-3 font-mono text-gray-300">${log.latency_ms || 0} ms</td>
-                            <td class="p-3 font-mono">${statusTag}</td>
+                            <td class="p-1.5 sm:p-2 font-mono text-[11px] sm:text-xs text-gray-300 break-words">${this.escapeHtml(log.timestamp || '')}</td>
+                            <td class="p-1.5 sm:p-2 font-mono text-[11px] sm:text-xs text-gray-400 break-all">${this.escapeHtml(log.key_masked || '')}</td>
+                            <td class="p-1.5 sm:p-2"><span class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] sm:text-[11px] font-mono bg-indigo-500/15 text-indigo-300 border border-indigo-500/25 break-all">${this.escapeHtml(modelName)}</span></td>
+                            <td class="p-1.5 sm:p-2 font-mono text-white hidden sm:table-cell">${this.escapeHtml(String(log.num_questions || '-'))}</td>
+                            <td class="p-1.5 sm:p-2 font-mono text-blue-300">${(log.total_tokens || 0).toLocaleString()}</td>
+                            <td class="p-1.5 sm:p-2 font-mono text-gray-300 hidden sm:table-cell">${log.latency_ms || 0} ms</td>
+                            <td class="p-1.5 sm:p-2 font-mono">${statusTag}</td>
                         </tr>
                     `;
                 }).join('');
@@ -5580,15 +5578,15 @@ window.AdminApp = {
             let chaptersDropdownHTML = '';
             if (chapList.length === 1) {
                 chaptersDropdownHTML = `
-                    <div class="max-w-[220px] truncate text-gray-300 font-medium" title="${this.escapeHtml(chapList[0])}">
+                    <div class="text-gray-300 font-medium break-words leading-snug">
                         ${this.escapeHtml(chapList[0])}
                     </div>
                 `;
             } else {
                 chaptersDropdownHTML = `
-                    <details class="group max-w-[250px] text-xs select-none" onclick="event.stopPropagation()">
+                    <details class="group text-xs select-none min-w-0" onclick="event.stopPropagation()">
                         <summary class="list-none flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg bg-black/40 border border-white/10 text-emerald-400 font-medium cursor-pointer hover:border-emerald-500/40 hover:bg-emerald-500/5 transition">
-                            <span class="truncate">الشابترات (${chapList.length})</span>
+                            <span class="whitespace-nowrap">الشابترات (${chapList.length})</span>
                             <span class="text-[10px] text-gray-400 group-open:rotate-180 transition-transform">▼</span>
                         </summary>
                         <div class="mt-1.5 p-2 bg-black/60 border border-white/10 rounded-lg max-h-40 overflow-y-auto space-y-1">
@@ -5624,15 +5622,15 @@ window.AdminApp = {
 
             html += `
                 <tr class="hover:bg-white/5 transition ${isHidden ? 'bg-amber-500/[0.02]' : ''}">
-                    <td class="p-4 font-semibold text-white">${this.escapeHtml(q.quiz_name)}</td>
-                    <td class="p-4 text-gray-300">${this.escapeHtml(q.subject_name || 'مادة دراسية')}</td>
-                    <td class="p-4">${chaptersDropdownHTML}</td>
-                    <td class="p-4 text-center text-xs text-gray-300">${this.escapeHtml(scopeLabel)}</td>
-                    <td class="p-4 text-center font-bold text-gray-300">${q.num_questions}</td>
-                    <td class="p-4 text-center">${statusBadge}</td>
-                    <td class="p-4 text-center text-xs text-gray-400 font-mono">${q.created_at || 'N/A'}</td>
-                    <td class="p-4 text-center">
-                        <div class="flex items-center justify-center gap-1.5 whitespace-nowrap">
+                    <td class="p-2.5 font-semibold text-white break-words leading-snug">${this.escapeHtml(q.quiz_name)}</td>
+                    <td class="p-2.5 text-gray-300 break-words leading-snug">${this.escapeHtml(q.subject_name || 'مادة دراسية')}</td>
+                    <td class="p-2.5">${chaptersDropdownHTML}</td>
+                    <td class="p-2.5 text-center text-xs text-gray-300">${this.escapeHtml(scopeLabel)}</td>
+                    <td class="p-2.5 text-center font-bold text-gray-300">${q.num_questions}</td>
+                    <td class="p-2.5 text-center">${statusBadge}</td>
+                    <td class="p-2.5 text-center text-xs text-gray-400 font-mono">${q.created_at || 'N/A'}</td>
+                    <td class="p-2.5 text-center">
+                        <div class="flex flex-wrap items-center justify-center gap-1">
                             <button onclick="AdminApp.takeQuiz('${q.id}')" class="btn btn-primary !min-h-0 !h-8 !py-0 !px-2.5 text-xs font-semibold flex items-center gap-1 bg-emerald-600/30 hover:bg-emerald-600/50 text-emerald-300 border border-emerald-500/40 shadow-sm" title="خوض / تجربة الاختبار الآن">
                                 <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
                                 <span>بدء</span>
@@ -5673,7 +5671,7 @@ window.AdminApp = {
                     </div>
                     <div class="pt-1 text-xs">
                         ${chapList.length === 1
-                            ? `<div class="truncate text-gray-300"><span class="text-gray-500">الشابتر: </span>${this.escapeHtml(chapList[0])}</div>`
+                            ? `<div class="break-words text-gray-300 leading-snug"><span class="text-gray-500">الشابتر: </span>${this.escapeHtml(chapList[0])}</div>`
                             : `<details class="group select-none" onclick="event.stopPropagation()">
                                 <summary class="cursor-pointer text-emerald-400 flex items-center justify-between gap-1 py-1 px-2 rounded bg-white/5 border border-white/5">
                                     <span>الشابترات المشمولة (${chapList.length})</span>
@@ -6086,20 +6084,20 @@ window.AdminApp = {
 
             desktopHtml += `
             <tr class="hover:bg-white/[0.03] transition border-b border-white/5 cursor-pointer" onclick="AdminApp.toggleAdminPollDetails('${safeId}')">
-              <td class="p-3">
-                <div class="font-semibold text-white max-w-[280px] truncate" title="${esc(p.question)}">${esc(p.question)}</div>
-                <div class="text-[10px] text-gray-400 mt-0.5 max-w-[280px] truncate" title="${esc(optionsSummary)}">${esc(optionsSummary)}</div>
+              <td class="p-2.5">
+                <div class="font-semibold text-white break-words leading-snug">${esc(p.question)}</div>
+                <div class="text-[10px] text-gray-400 mt-0.5 break-words leading-snug">${esc(optionsSummary)}</div>
               </td>
-              <td class="p-3 text-center text-gray-300 font-mono text-[11px]">${esc(cohortStr)}</td>
-              <td class="p-3 text-center">
+              <td class="p-2.5 text-center text-gray-300 font-mono text-[11px]">${esc(cohortStr)}</td>
+              <td class="p-2.5 text-center">
                 <span class="inline-flex items-center px-2 py-0.5 rounded-lg bg-white/5 border border-white/10 text-white font-mono text-xs">
                   ${total}
                 </span>
               </td>
-              <td class="p-3 text-center">${statusBadge}</td>
-              <td class="p-3 text-center text-gray-400 text-[11px] font-mono">${expiryStr}</td>
-              <td class="p-3 text-center" onclick="event.stopPropagation()">
-                <div class="inline-flex items-center gap-1.5 justify-center">
+              <td class="p-2.5 text-center">${statusBadge}</td>
+              <td class="p-2.5 text-center text-gray-400 text-[11px] font-mono">${expiryStr}</td>
+              <td class="p-2.5 text-center" onclick="event.stopPropagation()">
+                <div class="flex flex-wrap items-center gap-1 justify-center">
                   <button type="button" onclick="AdminApp.toggleAdminPollDetails('${safeId}')" class="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-gray-200 border border-white/10 transition text-[11px]" title="عرض تفاصيل النتائج">
                     النتائج
                   </button>
@@ -6329,20 +6327,20 @@ window.AdminApp = {
 
             html += `
                 <tr class="hover:bg-white/5 transition bg-rose-500/[0.02]">
-                    <td class="p-4 font-semibold text-white">
+                    <td class="p-2.5 font-semibold text-white break-words leading-snug">
                         <div class="flex items-center gap-2">
-                            <span class="text-rose-400 font-mono text-xs">🗑️</span>
+                            <span class="text-rose-400 font-mono text-xs shrink-0">🗑️</span>
                             <span>${this.escapeHtml(q.quiz_name)}</span>
                         </div>
                     </td>
-                    <td class="p-4 text-gray-300">${this.escapeHtml(q.subject_name || 'مادة دراسية')}</td>
-                    <td class="p-4 text-gray-400 max-w-[200px] truncate" title="${this.escapeHtml(rawChap)}">${this.escapeHtml(rawChap)}</td>
-                    <td class="p-4 text-center font-bold text-gray-300">${q.num_questions}</td>
-                    <td class="p-4 text-center text-xs text-gray-400 font-mono">${q.deleted_at || 'N/A'}</td>
-                    <td class="p-4 text-center">${daysBadge}</td>
-                    <td class="p-4 text-center text-xs text-gray-300">${this.escapeHtml(q.deleted_by || 'مشرف')}</td>
-                    <td class="p-4 text-center">
-                        <div class="flex items-center justify-center gap-1.5">
+                    <td class="p-2.5 text-gray-300 break-words leading-snug">${this.escapeHtml(q.subject_name || 'مادة دراسية')}</td>
+                    <td class="p-2.5 text-gray-400 break-words leading-snug">${this.escapeHtml(rawChap)}</td>
+                    <td class="p-2.5 text-center font-bold text-gray-300">${q.num_questions}</td>
+                    <td class="p-2.5 text-center text-xs text-gray-400 font-mono">${q.deleted_at || 'N/A'}</td>
+                    <td class="p-2.5 text-center">${daysBadge}</td>
+                    <td class="p-2.5 text-center text-xs text-gray-300">${this.escapeHtml(q.deleted_by || 'مشرف')}</td>
+                    <td class="p-2.5 text-center">
+                        <div class="flex flex-wrap items-center justify-center gap-1">
                             <button onclick="AdminApp.restoreQuiz('${q.id}')" class="btn btn-primary text-xs px-2.5 py-1.5 font-semibold flex items-center gap-1 bg-emerald-600/30 hover:bg-emerald-600/50 text-emerald-300 border border-emerald-500/40" title="استعادة الاختبار إلى بنك الأسئلة">
                                 <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>
                                 <span>استعادة</span>
@@ -8737,7 +8735,14 @@ window.AdminApp = {
                     this.loadCacheStats();
                 }
             } else {
-                this.showToast(res.message || res.data?.message || 'فشل استخراج الملف', true);
+                const errMsg = res.data?.message || res.message || 'فشل استخراج الملف';
+                this.showToast(errMsg, true);
+                if (res.data && res.data.stats) {
+                    this.cacheStatsData = res.data.stats;
+                    this.renderCacheTab(res.data.stats);
+                } else {
+                    this.loadCacheStats();
+                }
             }
         })
         .catch(err => {
@@ -8758,6 +8763,34 @@ window.AdminApp = {
             u.specialty || '',
             u.year || '',
             u.semester || ''
+        );
+    },
+
+    retryFailedByIndex(idx) {
+        const f = (this._renderedFailedFiles || [])[idx];
+        if (!f || !f.file_id) return;
+        this.prewarmSingleFile(
+            f.file_id,
+            f.file_name || f.file_id,
+            f.subject_name || 'مادة دراسية',
+            f.subject_id || '',
+            f.specialty || '',
+            f.year || '',
+            f.semester || ''
+        );
+    },
+
+    reextractBrokenByIndex(idx) {
+        const f = (this._renderedCachedFiles || [])[idx];
+        if (!f || !f.file_id) return;
+        this.prewarmSingleFile(
+            f.file_id,
+            f.file_name || f.file_id,
+            f.subject_name || 'مادة دراسية',
+            f.subject_id || '',
+            f.specialty || '',
+            f.year || '',
+            f.semester || ''
         );
     },
 
@@ -8794,47 +8827,66 @@ window.AdminApp = {
         this.cacheSubTab = tab;
         const panelCached = document.getElementById('panel-cached-files');
         const panelUncached = document.getElementById('panel-uncached-files');
+        const panelFailed = document.getElementById('panel-failed-files');
         const btnStored = document.getElementById('cache-tab-btn-stored');
         const btnPending = document.getElementById('cache-tab-btn-pending');
-        const filterControls = document.getElementById('cache-filter-controls');
+        const btnFailed = document.getElementById('cache-tab-btn-failed');
+        const clearAllBtn = document.getElementById('btn-clear-all-cache');
 
-        if (tab === 'uncached') {
-            if (panelCached) panelCached.classList.add('hidden');
-            if (panelUncached) panelUncached.classList.remove('hidden');
+        const inactiveCls = 'px-3 py-1.5 rounded-lg text-xs font-medium transition flex items-center gap-2 text-gray-400 hover:text-white hover:bg-white/5 border border-transparent';
+        const activeCls = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-2 bg-white/10 text-white border border-white/15';
 
-            if (btnStored) {
-                btnStored.className = 'px-3.5 py-1.5 rounded-lg text-xs font-medium transition flex items-center gap-2 text-gray-400 hover:text-white hover:bg-white/5 border border-transparent';
-            }
-            if (btnPending) {
-                btnPending.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-2 bg-white/10 text-white border border-white/15';
-            }
-            if (filterControls) filterControls.classList.add('hidden');
-        } else {
-            if (panelCached) panelCached.classList.remove('hidden');
-            if (panelUncached) panelUncached.classList.add('hidden');
+        if (panelCached) panelCached.classList.toggle('hidden', tab !== 'cached');
+        if (panelUncached) panelUncached.classList.toggle('hidden', tab !== 'uncached');
+        if (panelFailed) panelFailed.classList.toggle('hidden', tab !== 'failed');
 
-            if (btnStored) {
-                btnStored.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-2 bg-white/10 text-white border border-white/15';
-            }
-            if (btnPending) {
-                btnPending.className = 'px-3.5 py-1.5 rounded-lg text-xs font-medium transition flex items-center gap-2 text-gray-400 hover:text-white hover:bg-white/5 border border-transparent';
-            }
-            if (filterControls) filterControls.classList.remove('hidden');
-        }
+        if (btnStored) btnStored.className = (tab === 'cached') ? activeCls : inactiveCls;
+        if (btnPending) btnPending.className = (tab === 'uncached') ? activeCls : inactiveCls;
+        if (btnFailed) btnFailed.className = (tab === 'failed') ? activeCls : inactiveCls;
+        if (clearAllBtn) clearAllBtn.classList.toggle('hidden', tab !== 'cached');
     },
 
     onCacheSearch(query) {
         this.cacheSearchQuery = (query || '').toLowerCase().trim();
         if (this.lastCacheData) {
-            this.renderCachedFilesListOnly();
+            this.renderCacheActiveLists();
         }
     },
 
     onCacheSubjectFilter(subject) {
         this.cacheSubjectFilter = subject || 'all';
         if (this.lastCacheData) {
-            this.renderCachedFilesListOnly();
+            this.renderCacheActiveLists();
         }
+    },
+
+    filterCacheItems(items) {
+        let out = items || [];
+        if (this.cacheSubjectFilter && this.cacheSubjectFilter !== 'all') {
+            out = out.filter(f => f.subject_name === this.cacheSubjectFilter);
+        }
+        if (this.cacheSearchQuery) {
+            const q = this.cacheSearchQuery;
+            out = out.filter(f => {
+                const sName = (f.subject_name || '').toLowerCase();
+                const fName = (f.file_name || '').toLowerCase();
+                const fId = (f.file_id || '').toLowerCase();
+                const relPath = (f.rel_path || '').toLowerCase();
+                const errStr = (f.error || f.last_error || '').toLowerCase();
+                return sName.includes(q) || fName.includes(q) || fId.includes(q) || relPath.includes(q) || errStr.includes(q);
+            });
+        }
+        return out;
+    },
+
+    renderCacheActiveLists() {
+        if (!this.lastCacheData) return;
+        const isFocused = Boolean(this.focusMode && this.focusMode.enabled);
+        const uncachedFiles = (this.lastCacheData.uncached_files || []).filter(u => this.matchesFocusTrack(u));
+        const failedFiles = (this.lastCacheData.failed_files || []).filter(f => this.matchesFocusTrack(f));
+        this.renderCachedFilesListOnly();
+        this.renderUncachedFilesList(uncachedFiles, isFocused);
+        this.renderFailedFilesList(failedFiles, isFocused);
     },
 
     getTrackBadge(spec, year, sem) {
@@ -8856,27 +8908,33 @@ window.AdminApp = {
         this.lastCacheData = data;
         const countEl = document.getElementById('cache-count-display');
         const sizeEl = document.getElementById('cache-size-display');
+        const healthMiniEl = document.getElementById('cache-health-mini');
         const uncachedCountEl = document.getElementById('uncached-count-display');
+        const uncachedSubEl = document.getElementById('uncached-sub-display');
         const subsWithFilesEl = document.getElementById('subjects-with-files-display');
         const autoCheck = document.getElementById('cache-auto-prewarm');
         const scheduleSel = document.getElementById('cache-periodic-schedule');
         const lastScanLbl = document.getElementById('cache-last-scan-label');
+        const lastCronLbl = document.getElementById('cache-last-cron-label');
         const cachedTableCount = document.getElementById('cached-table-count');
         const uncachedTableCount = document.getElementById('uncached-table-count');
+        const failedTableCount = document.getElementById('failed-table-count');
         const pendingAlert = document.getElementById('cache-pending-alert');
         const pendingAlertCount = document.getElementById('pending-alert-count');
         const subjectFilterSel = document.getElementById('cache-subject-filter');
+        const healthAlertsEl = document.getElementById('cache-health-alerts');
 
         const summary = data.catalog_summary || {};
         const rawCachedFiles = data.cached_files || [];
         const rawUncachedFiles = data.uncached_files || [];
+        const rawFailedFiles = data.failed_files || [];
 
-        // Check if Academic Focus Mode is active
         const isFocused = Boolean(this.focusMode && this.focusMode.enabled);
         let cachedFiles = rawCachedFiles.filter(f => this.matchesFocusTrack(f));
         let uncachedFiles = rawUncachedFiles.filter(u => this.matchesFocusTrack(u));
+        let failedFiles = rawFailedFiles.filter(f => this.matchesFocusTrack(f));
+        let brokenCached = cachedFiles.filter(f => f.health_status === 'broken_empty');
 
-        // Compute stats (focused or global)
         let totalBytes = 0;
         cachedFiles.forEach(f => { totalBytes += (f.size_bytes || 0); });
         const sizeFormatted = (totalBytes > 1048576) 
@@ -8886,10 +8944,29 @@ window.AdminApp = {
         const distinctSubjects = new Set();
         cachedFiles.forEach(f => { if (f.subject_name) distinctSubjects.add(f.subject_name); });
         uncachedFiles.forEach(u => { if (u.subject_name) distinctSubjects.add(u.subject_name); });
+        failedFiles.forEach(f => { if (f.subject_name) distinctSubjects.add(f.subject_name); });
 
         if (countEl) countEl.innerText = cachedFiles.length;
         if (sizeEl) sizeEl.innerText = `${isFocused ? sizeFormatted : (data.text_cache_size_formatted || '0 KB')} نصوص مستخرجة`;
+        if (healthMiniEl) {
+            if (brokenCached.length > 0) {
+                healthMiniEl.className = 'text-rose-300 font-medium';
+                healthMiniEl.innerText = `${brokenCached.length} تالف`;
+            } else {
+                healthMiniEl.className = 'text-emerald-300/90 font-medium';
+                healthMiniEl.innerText = 'يعمل بكفاءة';
+            }
+        }
         if (uncachedCountEl) uncachedCountEl.innerText = uncachedFiles.length;
+        if (uncachedSubEl) {
+            if (failedFiles.length > 0) {
+                uncachedSubEl.className = 'text-[11px] text-rose-300 block';
+                uncachedSubEl.innerText = `${failedFiles.length} ملف فشل استخراجه`;
+            } else {
+                uncachedSubEl.className = 'text-[11px] text-gray-400 block';
+                uncachedSubEl.innerText = uncachedFiles.length > 0 ? 'بانتظار الاستخراج' : 'مكتمل بالكامل';
+            }
+        }
         if (subsWithFilesEl) {
             subsWithFilesEl.innerText = isFocused ? `${distinctSubjects.size} مادة` : `${summary.subjects_with_files || distinctSubjects.size || 0} مادة`;
         }
@@ -8897,12 +8974,84 @@ window.AdminApp = {
         if (cachedTableCount) cachedTableCount.innerText = cachedFiles.length;
         if (uncachedTableCount) {
             uncachedTableCount.innerText = uncachedFiles.length;
-            if (uncachedFiles.length > 0) {
-                uncachedTableCount.classList.remove('text-gray-400', 'bg-white/5');
-                uncachedTableCount.classList.add('text-amber-300', 'bg-amber-500/20');
+            uncachedTableCount.className = uncachedFiles.length > 0
+                ? 'bg-amber-500/15 px-1.5 py-0.5 rounded text-[11px] font-mono text-amber-300'
+                : 'bg-white/5 px-1.5 py-0.5 rounded text-[11px] font-mono text-gray-400';
+        }
+        if (failedTableCount) {
+            failedTableCount.innerText = failedFiles.length;
+            failedTableCount.className = failedFiles.length > 0
+                ? 'bg-rose-500/15 px-1.5 py-0.5 rounded text-[11px] font-mono text-rose-300'
+                : 'bg-white/5 px-1.5 py-0.5 rounded text-[11px] font-mono text-gray-400';
+        }
+
+        // Build actionable health alerts banner
+        if (healthAlertsEl) {
+            const alertCards = [];
+            if (failedFiles.length > 0) {
+                alertCards.push(`
+                    <div class="p-3 rounded-xl bg-rose-500/[0.06] border border-rose-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+                        <div class="flex items-start gap-2.5 text-gray-200">
+                            <svg class="w-4 h-4 text-rose-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+                            <div>
+                                <strong class="text-white block">يوجد ${failedFiles.length} ملف فشل تخزينه في الكاش</strong>
+                                <span class="text-[11px] text-gray-400">يمكنك مراجعة سبب الفشل لكل ملف وإعادة المحاولة دون التأثير على باقي المقررات.</span>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <button onclick="AdminApp.switchCacheSubTab('failed')" class="btn btn-secondary text-xs py-1 px-2.5">عرض الفاشلة</button>
+                            <button onclick="AdminApp.retryFailedFiles()" class="btn btn-primary text-xs py-1 px-2.5">إعادة محاولة الكل</button>
+                        </div>
+                    </div>
+                `);
+            }
+            if (brokenCached.length > 0) {
+                alertCards.push(`
+                    <div class="p-3 rounded-xl bg-amber-500/[0.06] border border-amber-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+                        <div class="flex items-start gap-2.5 text-gray-200">
+                            <svg class="w-4 h-4 text-amber-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                            <div>
+                                <strong class="text-white block">تم رصد ${brokenCached.length} ملف كاش تالف أو فارغ (أقل من 150 حرف)</strong>
+                                <span class="text-[11px] text-gray-400">هذه الملفات مخزنة على القرص لكنها لا تحتوي نصاً صالحاً للاختبارات وتحتاج إعادة استخراج.</span>
+                            </div>
+                        </div>
+                        <button onclick="AdminApp.reextractBrokenFiles()" class="btn btn-secondary text-xs py-1 px-2.5 shrink-0">إعادة استخراج التالفة</button>
+                    </div>
+                `);
+            }
+            const failedFoldersCount = Number(summary.failed_folders_count || 0);
+            const scraperErr = data.drive_scraper_error;
+            if (failedFoldersCount > 0 || scraperErr) {
+                const detail = failedFoldersCount > 0
+                    ? `تعذر قراءة ${failedFoldersCount} مجلد من Google Drive في آخر فحص — تم الحفاظ على الكاش الحالي تلقائياً دون حذف أي ملف.`
+                    : `آخر تنبيه من Google Drive (${this.escapeHtml(String(scraperErr.http_code || 'خطأ'))}) بتاريخ ${this.escapeHtml(String(scraperErr.timestamp || ''))}.`;
+                alertCards.push(`
+                    <div class="p-3 rounded-xl bg-white/[0.03] border border-white/15 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+                        <div class="flex items-start gap-2.5 text-gray-200">
+                            <svg class="w-4 h-4 text-amber-300 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                            <div>
+                                <strong class="text-white block">تنبيه فحص مجلدات Google Drive</strong>
+                                <span class="text-[11px] text-gray-400">${detail}</span>
+                            </div>
+                        </div>
+                        <button onclick="AdminApp.scanDriveCatalog()" class="btn btn-secondary text-xs py-1 px-2.5 shrink-0">إعادة الفحص الآن</button>
+                    </div>
+                `);
+            }
+            if (data.has_gemini_keys === false) {
+                alertCards.push(`
+                    <div class="p-3 rounded-xl bg-amber-500/[0.06] border border-amber-500/20 text-xs text-gray-200 flex items-center gap-2.5">
+                        <svg class="w-4 h-4 text-amber-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"></path></svg>
+                        <span>لا توجد مفاتيح Gemini مفعلة — الملفات المصوّرة (Scanned PDF) لن تتم معالجتها حتى إضافة مفتاح API.</span>
+                    </div>
+                `);
+            }
+            if (alertCards.length > 0) {
+                healthAlertsEl.innerHTML = alertCards.join('');
+                healthAlertsEl.classList.remove('hidden');
             } else {
-                uncachedTableCount.classList.remove('text-amber-300', 'bg-amber-500/20');
-                uncachedTableCount.classList.add('text-gray-400', 'bg-white/5');
+                healthAlertsEl.innerHTML = '';
+                healthAlertsEl.classList.add('hidden');
             }
         }
 
@@ -8932,15 +9081,15 @@ window.AdminApp = {
         if (scheduleSel) scheduleSel.value = settings.periodic_schedule || 'daily_12pm';
 
         if (lastScanLbl) {
-            lastScanLbl.innerText = summary.last_scan_time ? `آخر فحص: ${summary.last_scan_time}` : 'فهرس نشط';
+            lastScanLbl.innerText = summary.last_scan_time ? `آخر فحص: ${summary.last_scan_time}` : 'آخر فحص: نشط';
+        }
+        if (lastCronLbl) {
+            const cronTime = settings.last_cron_sync_time || settings.last_prewarm_time || '-';
+            lastCronLbl.innerText = `آخر مزامنة تلقائية: ${cronTime}`;
         }
 
-        // Ensure proper sub-tab display
         this.switchCacheSubTab(this.cacheSubTab || 'cached');
-
-        // Render both lists
-        this.renderCachedFilesListOnly();
-        this.renderUncachedFilesList(uncachedFiles, isFocused);
+        this.renderCacheActiveLists();
     },
 
     renderCachedFilesListOnly() {
@@ -8951,64 +9100,62 @@ window.AdminApp = {
 
         const rawCachedFiles = this.lastCacheData.cached_files || [];
         const isFocused = Boolean(this.focusMode && this.focusMode.enabled);
-        let cachedFiles = rawCachedFiles.filter(f => this.matchesFocusTrack(f));
-
-        // Filter by subject
-        if (this.cacheSubjectFilter && this.cacheSubjectFilter !== 'all') {
-            cachedFiles = cachedFiles.filter(f => f.subject_name === this.cacheSubjectFilter);
-        }
-
-        // Filter by search query
-        if (this.cacheSearchQuery) {
-            const q = this.cacheSearchQuery;
-            cachedFiles = cachedFiles.filter(f => {
-                const sName = (f.subject_name || '').toLowerCase();
-                const fName = (f.file_name || '').toLowerCase();
-                const fId = (f.file_id || '').toLowerCase();
-                const relPath = (f.rel_path || '').toLowerCase();
-                return sName.includes(q) || fName.includes(q) || fId.includes(q) || relPath.includes(q);
-            });
-        }
+        const scopedFiles = rawCachedFiles.filter(f => this.matchesFocusTrack(f));
+        const cachedFiles = this.filterCacheItems(scopedFiles);
+        this._renderedCachedFiles = cachedFiles;
 
         if (showingCountEl) {
-            const totalInScope = rawCachedFiles.filter(f => this.matchesFocusTrack(f)).length;
-            showingCountEl.innerText = `عرض ${cachedFiles.length} من أصل ${totalInScope} ملف مخزن`;
+            showingCountEl.innerText = `عرض ${cachedFiles.length} من أصل ${scopedFiles.length} ملف مخزن`;
         }
 
         if (cachedFiles.length === 0) {
-            cachedTbody.innerHTML = `<tr><td colspan="5" class="p-8 text-center text-gray-500">${this.cacheSearchQuery ? 'لا توجد نتائج مطابقة لبحثك في ملفات الكاش.' : (isFocused ? 'لا توجد ملفات مخزنة في الكاش لهذا المسار المحدد حالياً.' : 'لا توجد ملفات مخزنة حالياً في الكاش.')}</td></tr>`;
+            cachedTbody.innerHTML = `<tr><td colspan="6" class="p-8 text-center text-gray-500">${this.cacheSearchQuery ? 'لا توجد نتائج مطابقة لبحثك في ملفات الكاش.' : (isFocused ? 'لا توجد ملفات مخزنة في الكاش لهذا المسار المحدد حالياً.' : 'لا توجد ملفات مخزنة حالياً في الكاش.')}</td></tr>`;
             return;
         }
 
-        cachedTbody.innerHTML = cachedFiles.map(f => {
+        cachedTbody.innerHTML = cachedFiles.map((f, idx) => {
             const sName = this.escapeHtml(f.subject_name || 'مادة دراسية');
             const fName = this.escapeHtml(f.file_name || f.file_id);
             const fId = this.escapeHtml(f.file_id || '');
             const fSize = this.escapeHtml(f.size_formatted || '');
             const relPath = this.escapeHtml(f.rel_path || '');
             const trackBadge = this.getTrackBadge(f.specialty, f.year, f.semester);
+            let statusBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-lg text-[10px] font-medium bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">صالح</span>`;
+            let extraAction = '';
+            if (f.health_status === 'broken_empty') {
+                statusBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-lg text-[10px] font-medium bg-rose-500/15 text-rose-300 border border-rose-500/25">تالف / فارغ</span>`;
+                extraAction = `<button onclick="AdminApp.reextractBrokenByIndex(${idx})" class="text-amber-300 hover:bg-amber-500/10 border border-amber-500/20 px-2 py-1 rounded-lg text-xs transition" title="إعادة استخراج الملف">إصلاح</button>`;
+            } else if (f.health_status === 'scanned_pdf') {
+                statusBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-lg text-[10px] font-medium bg-white/[0.06] text-gray-300 border border-white/15">PDF مصوّر</span>`;
+            }
             return `
                 <tr class="hover:bg-white/[0.02] transition">
-                    <td class="p-2.5 text-white font-medium max-w-[220px]">
+                    <td class="p-2.5 text-white font-medium">
                         <div class="flex items-center gap-1.5 flex-wrap">
                             ${trackBadge}
-                            <span class="truncate font-semibold text-xs text-gray-200" title="${sName}">${sName}</span>
+                            <span class="break-words font-semibold text-xs text-gray-200 leading-snug">${sName}</span>
                         </div>
                     </td>
-                    <td class="p-2.5 text-gray-300 max-w-[240px]">
-                        <div class="truncate font-medium text-xs text-gray-200" title="${fName}">${fName}</div>
-                        <div class="text-[10px] text-gray-500 font-mono select-all">${fId}</div>
+                    <td class="p-2.5 text-gray-300">
+                        <div class="break-words font-medium text-xs text-gray-200 leading-snug">${fName}</div>
+                        <div class="text-[10px] text-gray-500 font-mono select-all break-all">${fId}</div>
                     </td>
-                    <td class="p-2.5 text-gray-400 font-mono text-[10px] hidden md:table-cell max-w-[200px]" dir="ltr">
-                        <div class="truncate" title="${relPath}">${relPath || '-'}</div>
+                    <td class="p-2.5 text-gray-400 font-mono text-[10px] hidden xl:table-cell break-all" dir="ltr">
+                        <div>${relPath || '-'}</div>
+                    </td>
+                    <td class="p-2.5 text-center whitespace-nowrap">
+                        ${statusBadge}
                     </td>
                     <td class="p-2.5 text-center text-gray-300 font-mono text-xs whitespace-nowrap">
                         ${fSize}
                     </td>
                     <td class="p-2.5 text-center whitespace-nowrap">
-                        <button onclick="AdminApp.clearCache('${fId}')" class="text-gray-400 hover:text-red-400 hover:bg-red-500/10 border border-white/5 hover:border-red-500/20 px-2.5 py-1 rounded-lg text-xs transition inline-flex items-center gap-1" title="حذف من الكاش">
-                            <span>حذف</span>
-                        </button>
+                        <div class="inline-flex items-center gap-1.5">
+                            ${extraAction}
+                            <button onclick="AdminApp.clearCache('${fId}')" class="text-gray-400 hover:text-red-400 hover:bg-red-500/10 border border-white/5 hover:border-red-500/20 px-2.5 py-1 rounded-lg text-xs transition inline-flex items-center gap-1" title="حذف من الكاش">
+                                <span>حذف</span>
+                            </button>
+                        </div>
                     </td>
                 </tr>
             `;
@@ -9017,11 +9164,17 @@ window.AdminApp = {
 
     renderUncachedFilesList(uncachedFiles, isFocused) {
         const uncachedTbody = document.getElementById('uncached-files-list');
+        const showingEl = document.getElementById('uncached-showing-count');
         if (!uncachedTbody) return;
-        this._renderedUncachedFiles = Array.isArray(uncachedFiles) ? uncachedFiles : [];
+        const scoped = Array.isArray(uncachedFiles) ? uncachedFiles : [];
+        this._renderedUncachedFiles = this.filterCacheItems(scoped);
+
+        if (showingEl) {
+            showingEl.innerText = `عرض ${this._renderedUncachedFiles.length} من أصل ${scoped.length} ملف معلق`;
+        }
 
         if (this._renderedUncachedFiles.length === 0) {
-            uncachedTbody.innerHTML = `<tr><td colspan="4" class="p-8 text-center text-gray-500">${isFocused ? 'جميع ملفات هذا المسار مخزنة وجاهزة في الكاش.' : 'جميع ملفات قوقل درايف مخزنة وجاهزة في الكاش.'}</td></tr>`;
+            uncachedTbody.innerHTML = `<tr><td colspan="4" class="p-8 text-center text-gray-500">${this.cacheSearchQuery ? 'لا توجد ملفات معلقة مطابقة لبحثك.' : (isFocused ? 'جميع ملفات هذا المسار مخزنة وجاهزة في الكاش.' : 'جميع ملفات قوقل درايف مخزنة وجاهزة في الكاش.')}</td></tr>`;
             return;
         }
 
@@ -9030,29 +9183,115 @@ window.AdminApp = {
             const fName = this.escapeHtml(u.file_name || u.file_id);
             const fId = this.escapeHtml(u.file_id || '');
             const trackBadge = this.getTrackBadge(u.specialty, u.year, u.semester);
+            const hasPrevErr = Boolean(u.last_error);
+            const statusHtml = hasPrevErr
+                ? `<span class="bg-rose-500/10 text-rose-300 border border-rose-500/20 text-[11px] px-2 py-0.5 rounded-lg inline-block" title="${this.escapeHtml(u.last_error)}">فشل سابقاً (${Number(u.attempts || 1)})</span>`
+                : `<span class="bg-white/[0.05] text-neutral-300 border border-white/10 text-[11px] px-2 py-0.5 rounded-lg font-mono">بانتظار الاستخراج</span>`;
+            const errNoteHtml = hasPrevErr
+                ? `<div class="text-[10px] text-rose-300/90 mt-0.5 break-words leading-snug" title="${this.escapeHtml(u.last_error)}">${this.escapeHtml(u.last_error)}</div>`
+                : '';
             return `
                 <tr class="hover:bg-white/[0.02] transition">
-                    <td class="p-2.5 text-white font-medium max-w-[220px]">
+                    <td class="p-2.5 text-white font-medium">
                         <div class="flex items-center gap-1.5 flex-wrap">
                             ${trackBadge}
-                            <span class="truncate font-semibold text-xs text-gray-200" title="${sName}">${sName}</span>
+                            <span class="break-words font-semibold text-xs text-gray-200 leading-snug">${sName}</span>
                         </div>
                     </td>
-                    <td class="p-2.5 text-gray-300 max-w-[240px]">
-                        <div class="truncate font-medium text-xs text-gray-200" title="${fName}">${fName}</div>
-                        <div class="text-[10px] text-gray-500 font-mono select-all">${fId}</div>
+                    <td class="p-2.5 text-gray-300">
+                        <div class="break-words font-medium text-xs text-gray-200 leading-snug">${fName}</div>
+                        <div class="text-[10px] text-gray-500 font-mono select-all break-all">${fId}</div>
+                        ${errNoteHtml}
                     </td>
-                    <td class="p-2.5 text-center whitespace-nowrap">
-                        <span class="bg-white/[0.05] text-neutral-300 border border-white/10 text-[11px] px-2 py-0.5 rounded font-mono">بانتظار الاستخراج</span>
+                    <td class="p-2.5 text-center">
+                        ${statusHtml}
                     </td>
                     <td class="p-2.5 text-center whitespace-nowrap">
                         <button onclick="AdminApp.prewarmUncachedByIndex(${idx})" class="btn btn-secondary text-xs py-1 px-3">
-                            تجهيز الآن
+                            ${hasPrevErr ? 'إعادة المحاولة' : 'تجهيز الآن'}
                         </button>
                     </td>
                 </tr>
             `;
         }).join('');
+    },
+
+    renderFailedFilesList(failedFiles, isFocused) {
+        const failedTbody = document.getElementById('failed-files-list');
+        const showingEl = document.getElementById('failed-showing-count');
+        if (!failedTbody) return;
+        const scoped = Array.isArray(failedFiles) ? failedFiles : [];
+        this._renderedFailedFiles = this.filterCacheItems(scoped);
+
+        if (showingEl) {
+            showingEl.innerText = `عرض ${this._renderedFailedFiles.length} من أصل ${scoped.length} ملف يحتاج مراجعة`;
+        }
+
+        if (this._renderedFailedFiles.length === 0) {
+            failedTbody.innerHTML = `<tr><td colspan="5" class="p-8 text-center text-gray-500">${this.cacheSearchQuery ? 'لا توجد ملفات فاشلة مطابقة لبحثك.' : (isFocused ? 'لا توجد ملفات فاشلة في هذا المسار.' : 'لا توجد أي أخطاء في تخزين الكاش حالياً.')}</td></tr>`;
+            return;
+        }
+
+        failedTbody.innerHTML = this._renderedFailedFiles.map((f, idx) => {
+            const sName = this.escapeHtml(f.subject_name || 'مادة دراسية');
+            const fName = this.escapeHtml(f.file_name || f.file_id);
+            const fId = this.escapeHtml(f.file_id || '');
+            const errText = this.escapeHtml(f.error || 'تعذر استخراج الملف');
+            const lastAt = this.escapeHtml(f.last_attempt_at || '-');
+            const attempts = Number(f.attempts || 1);
+            const trackBadge = this.getTrackBadge(f.specialty, f.year, f.semester);
+            return `
+                <tr class="hover:bg-white/[0.02] transition">
+                    <td class="p-2.5 text-white font-medium max-w-[210px]">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            ${trackBadge}
+                            <span class="truncate font-semibold text-xs text-gray-200" title="${sName}">${sName}</span>
+                        </div>
+                    </td>
+                    <td class="p-2.5 text-gray-300 max-w-[220px]">
+                        <div class="truncate font-medium text-xs text-gray-200" title="${fName}">${fName}</div>
+                        <div class="text-[10px] text-gray-500 font-mono select-all">${fId}</div>
+                    </td>
+                    <td class="p-2.5 text-rose-300 max-w-[280px]">
+                        <div class="text-xs leading-relaxed break-words">${errText}</div>
+                        <div class="text-[10px] text-gray-500 font-mono mt-0.5">${lastAt}</div>
+                    </td>
+                    <td class="p-2.5 text-center font-mono text-gray-300 whitespace-nowrap">
+                        <span class="px-2 py-0.5 rounded-lg bg-white/[0.05] border border-white/10 text-[11px]">${attempts}</span>
+                    </td>
+                    <td class="p-2.5 text-center whitespace-nowrap">
+                        <button onclick="AdminApp.retryFailedByIndex(${idx})" class="btn btn-secondary text-xs py-1 px-3">
+                            إعادة المحاولة
+                        </button>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+    },
+
+    async retryFailedFiles() {
+        let failed = (this.lastCacheData && this.lastCacheData.failed_files) ? this.lastCacheData.failed_files : [];
+        if (this.focusMode && this.focusMode.enabled) {
+            failed = failed.filter(f => this.matchesFocusTrack(f));
+        }
+        if (!failed || failed.length === 0) {
+            this.showToast('لا توجد ملفات فاشلة لإعادة محاولتها');
+            return;
+        }
+        await this.prewarmFileBatch(failed, 'إعادة محاولة الملفات الفاشلة');
+    },
+
+    async reextractBrokenFiles() {
+        let cached = (this.lastCacheData && this.lastCacheData.cached_files) ? this.lastCacheData.cached_files : [];
+        if (this.focusMode && this.focusMode.enabled) {
+            cached = cached.filter(f => this.matchesFocusTrack(f));
+        }
+        const broken = cached.filter(f => f.health_status === 'broken_empty');
+        if (broken.length === 0) {
+            this.showToast('لا توجد ملفات تالفة في الكاش');
+            return;
+        }
+        await this.prewarmFileBatch(broken, 'إعادة استخراج الملفات التالفة');
     },
 
     saveCacheSettings() {
@@ -9096,10 +9335,6 @@ window.AdminApp = {
     },
 
     async prewarmPendingFilesOnly() {
-        if (this._prewarmRunning) {
-            this.showToast('عملية تجهيز جارية بالفعل، يرجى الانتظار حتى انتهائها', true);
-            return;
-        }
         let uncached = (this.lastCacheData && this.lastCacheData.uncached_files) ? this.lastCacheData.uncached_files : [];
         if (this.focusMode && this.focusMode.enabled) {
             uncached = uncached.filter(u => this.matchesFocusTrack(u));
@@ -9108,9 +9343,20 @@ window.AdminApp = {
             this.showToast('جميع ملفات هذا المسار مخزنة مسبقاً في الكاش ولا توجد ملفات معلقة');
             return;
         }
+        await this.prewarmFileBatch(uncached, 'تجهيز الملفات المعلقة');
+    },
+
+    async prewarmFileBatch(fileList, titleLabel = 'تجهيز الملفات') {
+        if (this._prewarmRunning) {
+            this.showToast('عملية تجهيز جارية بالفعل، يرجى الانتظار حتى انتهائها', true);
+            return;
+        }
+        const items = Array.isArray(fileList) ? fileList : [];
+        if (items.length === 0) return;
 
         const btn = document.getElementById('btn-prewarm-pending');
         const alertBtn = document.getElementById('btn-prewarm-pending-alert');
+        const retryBtn = document.getElementById('btn-retry-failed');
         const allBtn = document.getElementById('btn-prewarm-now');
         const pBox = document.getElementById('prewarm-progress-box');
         const pBar = document.getElementById('prewarm-bar');
@@ -9121,31 +9367,32 @@ window.AdminApp = {
         this._prewarmRunning = true;
         if (btn) { btn.disabled = true; btn.innerHTML = 'جاري التجهيز...'; }
         if (alertBtn) { alertBtn.disabled = true; alertBtn.innerHTML = 'جاري التجهيز...'; }
+        if (retryBtn) { retryBtn.disabled = true; retryBtn.innerHTML = 'جاري المحاولة...'; }
         if (allBtn) allBtn.disabled = true;
 
         if (pBox) pBox.classList.remove('hidden');
         if (pBar) pBar.style.width = '2%';
         if (pPct) pPct.innerText = '2%';
-        if (pMsg) pMsg.innerText = `جاري تجهيز ${uncached.length} ملف معلق مباشرة...`;
+        if (pMsg) pMsg.innerText = `${titleLabel}: جاري معالجة ${items.length} ملف...`;
 
         if (consoleEl) {
-            consoleEl.innerHTML = `<div class="text-white font-medium">[${new Date().toLocaleTimeString()}] بدء تجهيز الملفات المعلقة (${uncached.length} ملف)...</div>`;
+            consoleEl.innerHTML = `<div class="text-white font-medium">[${new Date().toLocaleTimeString()}] بدء ${this.escapeHtml(titleLabel)} (${items.length} ملف)...</div>`;
         }
 
         let successCount = 0;
         let failCount = 0;
 
         try {
-            for (let i = 0; i < uncached.length; i++) {
-                const u = uncached[i];
+            for (let i = 0; i < items.length; i++) {
+                const u = items[i];
                 const num = i + 1;
-                const pct = Math.round((num / uncached.length) * 100);
+                const pct = Math.round((num / items.length) * 100);
                 const safeFName = this.escapeHtml(u.file_name || u.file_id);
                 const safeSName = this.escapeHtml(u.subject_name || '');
 
                 if (pBar) pBar.style.width = pct + '%';
                 if (pPct) pPct.innerText = pct + '%';
-                if (pMsg) pMsg.innerText = `(${num}/${uncached.length}) جاري استخراج: ${u.file_name || u.file_id}...`;
+                if (pMsg) pMsg.innerText = `(${num}/${items.length}) جاري استخراج: ${u.file_name || u.file_id}...`;
 
                 try {
                     const res = await fetch(this.aiExamUrl('prewarm_single_file'), {
@@ -9154,7 +9401,7 @@ window.AdminApp = {
                             'Content-Type': 'application/json',
                             'X-Admin-Pass': this.pass || ''
                         },
-                        signal: (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) ? AbortSignal.timeout(45000) : undefined,
+                        signal: (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) ? AbortSignal.timeout(55000) : undefined,
                         body: JSON.stringify({
                             password: this.pass,
                             file_id: u.file_id,
@@ -9171,7 +9418,7 @@ window.AdminApp = {
                     if (data.success) {
                         successCount++;
                         if (consoleEl) {
-                            consoleEl.innerHTML += `<div class="text-emerald-400 font-medium">[${new Date().toLocaleTimeString()}] (${num}/${uncached.length}) ${safeSName}: ${safeFName}</div>`;
+                            consoleEl.innerHTML += `<div class="text-emerald-400 font-medium">[${new Date().toLocaleTimeString()}] (${num}/${items.length}) ${safeSName}: ${safeFName}</div>`;
                             consoleEl.scrollTop = consoleEl.scrollHeight;
                         }
                         if (data.data && data.data.stats) {
@@ -9180,16 +9427,20 @@ window.AdminApp = {
                         }
                     } else {
                         failCount++;
-                        const errMsg = this.escapeHtml(data.message || data.data?.message || 'خطأ');
+                        const errMsg = this.escapeHtml(data.data?.message || data.message || 'خطأ');
                         if (consoleEl) {
-                            consoleEl.innerHTML += `<div class="text-red-400">[${new Date().toLocaleTimeString()}] (${num}/${uncached.length}) ${safeFName}: ${errMsg}</div>`;
+                            consoleEl.innerHTML += `<div class="text-rose-400">[${new Date().toLocaleTimeString()}] (${num}/${items.length}) ${safeFName}: ${errMsg}</div>`;
                             consoleEl.scrollTop = consoleEl.scrollHeight;
+                        }
+                        if (data.data && data.data.stats) {
+                            this.cacheStatsData = data.data.stats;
+                            this.renderCacheTab(data.data.stats);
                         }
                     }
                 } catch (err) {
                     failCount++;
                     if (consoleEl) {
-                        consoleEl.innerHTML += `<div class="text-red-400">[${new Date().toLocaleTimeString()}] (${num}/${uncached.length}) ${safeFName}: تعذر المعالجة (${this.escapeHtml(err.message)})</div>`;
+                        consoleEl.innerHTML += `<div class="text-rose-400">[${new Date().toLocaleTimeString()}] (${num}/${items.length}) ${safeFName}: تعذر المعالجة (${this.escapeHtml(err.message)})</div>`;
                         consoleEl.scrollTop = consoleEl.scrollHeight;
                     }
                 }
@@ -9197,14 +9448,15 @@ window.AdminApp = {
 
             if (pBar) pBar.style.width = '100%';
             if (pPct) pPct.innerText = '100%';
-            if (pMsg) pMsg.innerText = `اكتمل تجهيز الملفات المعلقة: تم تخزين ${successCount} ملف (${failCount} تعذر).`;
+            if (pMsg) pMsg.innerText = `اكتمل ${titleLabel}: نجح ${successCount} ملف${failCount > 0 ? ` وتعذر ${failCount} ملف` : ''}.`;
 
-            this.showToast(`اكتملت المعالجة: تم تخزين ${successCount} ملف` + (failCount > 0 ? ` (${failCount} فشل)` : ''), failCount > 0 && successCount === 0);
+            this.showToast(`اكتملت المعالجة: تم تخزين ${successCount} ملف` + (failCount > 0 ? ` (${failCount} تعذر — راجع تبويب الملفات الفاشلة)` : ''), failCount > 0);
             this.loadCacheStats();
         } finally {
             this._prewarmRunning = false;
             if (btn) { btn.disabled = false; btn.innerHTML = 'بدء تجهيز المعلقة الآن'; }
             if (alertBtn) { alertBtn.disabled = false; alertBtn.innerHTML = 'تجهيز المعلقة الآن'; }
+            if (retryBtn) { retryBtn.disabled = false; retryBtn.innerHTML = 'إعادة محاولة الكل'; }
             if (allBtn) allBtn.disabled = false;
         }
     },
