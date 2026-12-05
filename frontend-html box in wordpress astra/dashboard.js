@@ -592,6 +592,102 @@ async function dentFetchFolderFiles(folderId, forceRefresh = false) {
     return fetchPromise;
 }
 
+window._dentNativeFilesState = window._dentNativeFilesState || {};
+
+// Natural chronological / lecture-sequence sorting (fixes e.g. Lecture 10 before 2, or Microbiology-6 at the end)
+function dentChapterSortKey(fileName) {
+    return String(fileName || '')
+        .replace(/\.[^/.]{1,6}$/, '')
+        .toLowerCase()
+        .replace(/[-_–—]+/g, ' ')
+        .replace(/\b(?:part|lec(?:ture)?|ch(?:apter)?|week|session)\s*(\d+)/gi, '$1')
+        .replace(/(?:المحاضرة|محاضرة|الشابتر|شابتر)\s*(\d+)/g, '$1')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+function dentSortChapterFiles(files, descending = false) {
+    const sorted = [...files].sort((a, b) => {
+        const keyA = dentChapterSortKey(a.name);
+        const keyB = dentChapterSortKey(b.name);
+        const cmp = keyA.localeCompare(keyB, undefined, { numeric: true, sensitivity: 'base' });
+        if (cmp !== 0) return cmp;
+        return String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true, sensitivity: 'base' });
+    });
+    return descending ? sorted.reverse() : sorted;
+}
+
+function dentBuildNativeFileItemsHtml(items) {
+    if (!items || items.length === 0) {
+        return `<div style="padding: 18px 12px; text-align: center; color: #71717a; font-size: 0.82rem; border: 1px dashed rgba(255,255,255,0.12); border-radius: 8px;">لا توجد ملفات مطابقة للبحث.</div>`;
+    }
+    return items.map(f => {
+        const rawName = String(f.name || '');
+        const dotIdx = rawName.lastIndexOf('.');
+        const rawExt = (dotIdx > 0 && rawName.length - dotIdx <= 7) ? rawName.slice(dotIdx + 1) : '';
+        const safeExt = rawExt.replace(/[^a-zA-Z0-9]/g, '').slice(0, 4).toUpperCase();
+        const displayName = (dotIdx > 0 && rawExt) ? rawName.slice(0, dotIdx) : rawName;
+        const safeFileId = encodeURIComponent(String(f.id || '').replace(/[^a-zA-Z0-9_-]/g, ''));
+        const rawViewUrl = f.url || `https://drive.google.com/file/d/${safeFileId}/view`;
+        const viewUrl = dentEscapeHtml(dentSafeUrl(rawViewUrl));
+        const downloadUrl = dentEscapeHtml(`https://drive.google.com/uc?export=download&id=${safeFileId}`);
+        const extTag = safeExt ? `<span class="dent-file-ext-tag">${safeExt}</span>` : '';
+        return `
+            <div class="dent-file-item">
+                <a href="${viewUrl}" target="_blank" rel="noopener noreferrer" class="dent-file-link" title="${dentEscapeHtml(rawName)}">
+                    <span class="dent-file-title" dir="auto">${dentEscapeHtml(displayName)}</span>
+                    ${extTag ? `<span class="dent-file-sub">${extTag}</span>` : ''}
+                </a>
+                <div class="dent-file-actions">
+                    <a href="${viewUrl}" target="_blank" rel="noopener noreferrer" class="dent-file-btn dent-file-preview-btn" title="معاينة">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                        <span>معاينة</span>
+                    </a>
+                    <a href="${downloadUrl}" target="_blank" rel="noopener noreferrer" class="dent-file-btn dent-file-download-btn" title="تحميل">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                    </a>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+window.dentFilterNativeFiles = function(containerId, queryVal) {
+    const state = window._dentNativeFilesState[containerId];
+    if (!state) return;
+    state.query = String(queryVal || '');
+    dentRefreshNativeFilesView(containerId);
+};
+
+window.dentToggleNativeFilesOrder = function(containerId) {
+    const state = window._dentNativeFilesState[containerId];
+    if (!state) return;
+    state.descending = !state.descending;
+    const labelEl = document.getElementById(`${containerId}-order-label`);
+    if (labelEl) {
+        labelEl.textContent = state.descending ? 'الأخير ← الأول' : 'الأول ← الأخير';
+    }
+    dentRefreshNativeFilesView(containerId);
+};
+
+function dentRefreshNativeFilesView(containerId) {
+    const state = window._dentNativeFilesState[containerId];
+    const listEl = document.getElementById(`${containerId}-list`);
+    if (!state || !listEl) return;
+
+    const q = state.query.trim().toLowerCase();
+    const filtered = q
+        ? state.files.filter(f => String(f.name || '').toLowerCase().includes(q))
+        : state.files;
+    const ordered = dentSortChapterFiles(filtered, state.descending);
+
+    const countEl = document.getElementById(`${containerId}-count`);
+    if (countEl) {
+        countEl.textContent = `${ordered.length} ملف — ${state.descending ? 'من الأخير للأول' : 'مرتبة تسلسلياً'}`;
+    }
+    listEl.innerHTML = dentBuildNativeFileItemsHtml(ordered);
+}
+
 // Render native files container content
 window.dentRenderNativeFiles = async function(containerId, folderId, forceRefresh = false) {
     const container = document.getElementById(containerId);
@@ -652,50 +748,38 @@ window.dentRenderNativeFiles = async function(containerId, folderId, forceRefres
         return;
     }
 
-    const renderListItems = (items) => {
-        return items.map(f => {
-            const safeExt = (f.name || '').split('.').pop().replace(/[^a-zA-Z0-9]/g, '').slice(0, 4).toUpperCase();
-            const safeFileId = encodeURIComponent(String(f.id || '').replace(/[^a-zA-Z0-9_-]/g, ''));
-            const rawViewUrl = f.url || `https://drive.google.com/file/d/${safeFileId}/view`;
-            const viewUrl = dentEscapeHtml(dentSafeUrl(rawViewUrl));
-            const downloadUrl = dentEscapeHtml(`https://drive.google.com/uc?export=download&id=${safeFileId}`);
-            const extTag = safeExt ? `<span class="dent-file-ext-tag">${safeExt}</span>` : '';
-            return `
-                <div class="dent-file-item">
-                    <div class="dent-file-main">
-                        <svg class="dent-file-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
-                        <div class="dent-file-title" dir="auto" title="${dentEscapeHtml(f.name)}">
-                            ${dentEscapeHtml(f.name)}
-                        </div>
-                        ${extTag}
-                    </div>
-                    <div class="dent-file-actions">
-                        <a href="${viewUrl}" target="_blank" rel="noopener noreferrer" class="dent-file-btn" title="معاينة">
-                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
-                            <span>معاينة</span>
-                        </a>
-                        <a href="${downloadUrl}" target="_blank" rel="noopener noreferrer" class="dent-file-btn" title="تحميل">
-                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                            <span>تحميل</span>
-                        </a>
-                    </div>
-                </div>
-            `;
-        }).join('');
+    const prevState = window._dentNativeFilesState[containerId] || {};
+    window._dentNativeFilesState[containerId] = {
+        files: files,
+        query: prevState.query || '',
+        descending: Boolean(prevState.descending)
     };
+    const state = window._dentNativeFilesState[containerId];
+    const safeCid = dentEscapeHtml(containerId);
+    const safeFid = dentEscapeHtml(folderId);
 
     container.innerHTML = `
-        <div class="dent-files-header">
-            <span class="dent-files-count">${files.length} ملف</span>
-            <button type="button" class="dent-files-refresh-btn" onclick="dentRenderNativeFiles('${containerId}', '${folderId}', true)" title="تحديث الملفات">
-                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"></path><path d="M1 20v-6h6"></path><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
-                <span>تحديث</span>
+        <div class="dent-files-toolbar">
+            <div class="dent-files-search-wrap">
+                <svg class="dent-files-search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                <input type="search" class="dent-files-search-input" placeholder="ابحث عن شابتر..." value="${dentEscapeHtml(state.query)}" oninput="dentFilterNativeFiles('${safeCid}', this.value)" />
+            </div>
+            <button type="button" class="dent-files-order-btn" onclick="dentToggleNativeFilesOrder('${safeCid}')" title="عكس الترتيب">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5h10M11 9h7M11 13h4M3 17l3 3 3-3M6 18V4"></path></svg>
+                <span id="${safeCid}-order-label">${state.descending ? 'الأخير ← الأول' : 'الأول ← الأخير'}</span>
+            </button>
+            <button type="button" class="dent-files-refresh-btn dent-files-refresh-icon-only" onclick="dentRenderNativeFiles('${safeCid}', '${safeFid}', true)" title="تحديث الملفات">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"></path><path d="M1 20v-6h6"></path><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
             </button>
         </div>
-        <div class="dent-files-list">
-            ${renderListItems(files)}
+        <div class="dent-files-meta-bar">
+            <span class="dent-files-count" id="${safeCid}-count"></span>
+            <span>اضغط على الشابتر للمعاينة</span>
         </div>
+        <div class="dent-files-list" id="${safeCid}-list"></div>
     `;
+
+    dentRefreshNativeFilesView(containerId);
 };
 
 // Toggle between Native 1-Click Files List and Classic Iframe
