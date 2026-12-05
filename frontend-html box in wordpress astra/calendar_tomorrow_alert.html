@@ -235,6 +235,26 @@
     }
 
     function getTomorrow() {
+        try {
+            // Always match server timezone (Asia/Riyadh) so SSR banner never hides for visitors/crawlers in other timezones
+            var parts = new Intl.DateTimeFormat('en-CA', {
+                timeZone: 'Asia/Riyadh',
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit'
+            }).formatToParts(new Date());
+            var y = 0, m = 0, d = 0;
+            for (var i = 0; i < parts.length; i++) {
+                if (parts[i].type === 'year') y = Number(parts[i].value);
+                else if (parts[i].type === 'month') m = Number(parts[i].value);
+                else if (parts[i].type === 'day') d = Number(parts[i].value);
+            }
+            if (y && m && d) {
+                var riyadhTomorrow = new Date(y, m - 1, d + 1);
+                riyadhTomorrow.setHours(0, 0, 0, 0);
+                return riyadhTomorrow;
+            }
+        } catch (e) {}
         var tomorrow = new Date();
         tomorrow.setHours(0, 0, 0, 0);
         tomorrow.setDate(tomorrow.getDate() + 1);
