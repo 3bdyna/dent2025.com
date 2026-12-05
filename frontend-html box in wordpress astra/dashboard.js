@@ -84,6 +84,26 @@ function dentEnsureIframeSrc(iframe) {
     return false;
 }
 
+// Lazily create classic Google Drive iframe ONLY when user switches to classic viewer (eliminates 18 upfront iframes & ~380ms TBT)
+function dentEnsureContainerIframe(iframeContainer) {
+    if (!iframeContainer) return null;
+    let iframe = iframeContainer.querySelector('iframe');
+    if (!iframe) {
+        const src = iframeContainer.getAttribute('data-iframe-src');
+        if (!src) return null;
+        iframe = document.createElement('iframe');
+        iframe.style.colorScheme = 'light';
+        iframe.setAttribute('data-src', src);
+        iframe.title = iframeContainer.getAttribute('data-iframe-title') || 'Google Drive Folder';
+        iframe.loading = 'lazy';
+        iframe.src = src;
+        iframeContainer.appendChild(iframe);
+        return iframe;
+    }
+    dentEnsureIframeSrc(iframe);
+    return iframe;
+}
+
 // Safe cohort selection reader
 function dentGetSelection() {
     try {
@@ -351,20 +371,67 @@ function loadDashboardData(forceRefresh = false) {
         loadClassesData(selection);
     }
 
-    const cacheKey = `dent2025_dashboard_data_${selection.specialty}_${selection.year}_${selection.semester}`;
+    const cohortKey = `${selection.specialty}_${selection.year}_${selection.semester}`;
+    const cacheKey = `dent2025_dashboard_data_${cohortKey}`;
     const cacheBuster = forceRefresh ? `&nocache=1&_t=${Date.now()}` : '';
 
     if (forceRefresh) {
         localStorage.removeItem(cacheKey);
     }
 
-    const cachedData = forceRefresh ? null : localStorage.getItem(cacheKey);
-
     const processData = (data) => {
         currentSubjectsData = data.subjects || [];
         window.currentSubjectsData = currentSubjectsData;
         renderChapters(currentSubjectsData);
     };
+
+    // Zero-CLS SSR Hydration fast path: if PHP already pre-rendered this exact cohort, bind listeners without replacing DOM
+    const chaptersContainer = document.getElementById('dynamic-chapters-container');
+    const ssrPayload = window.__DENT_SSR_SUBJECTS;
+    const hasMatchingSSR = !forceRefresh && !isAdmin() &&
+        chaptersContainer &&
+        chaptersContainer.dataset &&
+        chaptersContainer.dataset.ssrCohort === cohortKey &&
+        ssrPayload && ssrPayload.cohort === cohortKey && Array.isArray(ssrPayload.subjects);
+
+    if (hasMatchingSSR) {
+        currentSubjectsData = ssrPayload.subjects;
+        window.currentSubjectsData = currentSubjectsData;
+        dentBindChapterCardEvents(chaptersContainer);
+        const ssrSnapshot = JSON.stringify({ subjects: ssrPayload.subjects });
+        try { localStorage.setItem(cacheKey, ssrSnapshot); } catch (e) {}
+
+        // Background freshness check after page load/idle (re-renders ONLY if server data actually changed)
+        const runBgRefresh = () => {
+            if (_inFlightDashboardPromise && _inFlightDashboardPromise._key === cacheKey) return;
+            _inFlightDashboardPromise = fetch(`${API_BASE_URL}?action=data&specialty=${selection.specialty}&year=${selection.year}&semester=${selection.semester}`)
+                .then(res => res.json())
+                .then(data => {
+                    if (data.success && data.data && Array.isArray(data.data.subjects)) {
+                        const freshJson = JSON.stringify({ subjects: data.data.subjects });
+                        if (freshJson !== ssrSnapshot) {
+                            try { localStorage.setItem(cacheKey, JSON.stringify(data.data)); } catch (e) {}
+                            processData(data.data);
+                        }
+                    }
+                })
+                .catch(() => {})
+                .finally(() => { _inFlightDashboardPromise = null; });
+            _inFlightDashboardPromise._key = cacheKey;
+        };
+        if (document.readyState === 'complete') {
+            if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(runBgRefresh, { timeout: 2500 });
+            else setTimeout(runBgRefresh, 1500);
+        } else {
+            window.addEventListener('load', () => {
+                if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(runBgRefresh, { timeout: 2500 });
+                else setTimeout(runBgRefresh, 1500);
+            }, { once: true });
+        }
+        return;
+    }
+
+    const cachedData = forceRefresh ? null : localStorage.getItem(cacheKey);
 
     if (cachedData) {
         try {
@@ -808,8 +875,7 @@ window.toggleDriveViewMode = function(tabType, subId, btn) {
         // Switch to Iframe
         nativeContainer.style.display = 'none';
         iframeContainer.style.display = 'block';
-        const iframe = iframeContainer.querySelector('iframe');
-        if (iframe) dentEnsureIframeSrc(iframe);
+        dentEnsureContainerIframe(iframeContainer);
         const toggleBtn = btn || (card ? card.querySelector(`.dent-view-toggle-btn`) : null);
         if (toggleBtn) {
             const span = toggleBtn.querySelector('span');
@@ -853,9 +919,9 @@ window.switchDentTab = function(subId, tabType, event) {
             dentRenderNativeFiles(nativeContainer.id, nativeContainer.dataset.folderId);
         }
 
-        const iframe = activePanel.querySelector('iframe');
-        if (iframe && iframe.closest('.dent-chapter-iframe-container') && iframe.closest('.dent-chapter-iframe-container').style.display !== 'none') {
-            dentEnsureIframeSrc(iframe);
+        const iframeContainer = activePanel.querySelector('.dent-chapter-iframe-container');
+        if (iframeContainer && iframeContainer.style.display !== 'none') {
+            dentEnsureContainerIframe(iframeContainer);
         }
     }
 };
@@ -930,10 +996,8 @@ function renderChapters(subjects) {
                         <!-- Native 1-Click Files List -->
                         <div class="dent-native-files-container" id="dent-native-files-chapters-${sub.id}" data-folder-id="${cleanChapFolderId}"></div>
 
-                        <!-- Classic Iframe Container (Hidden by default, toggleable) -->
-                        <div class="dent-chapter-iframe-container" id="dent-iframe-container-chapters-${sub.id}" style="display: none;">
-                            <iframe src="about:blank" style="color-scheme: light;" data-src="https://drive.google.com/embeddedfolderview?id=${cleanChapFolderId}#list" title="${dentEscapeHtml(sub.name)} Chapters"></iframe>
-                        </div>
+                        <!-- Classic Iframe Container (Hidden by default, iframe created lazily on click) -->
+                        <div class="dent-chapter-iframe-container" id="dent-iframe-container-chapters-${sub.id}" data-iframe-src="https://drive.google.com/embeddedfolderview?id=${cleanChapFolderId}#list" data-iframe-title="${dentEscapeHtml(sub.name)} Chapters" style="display: none;"></div>
                         <div class="dent-tab-footer">
                             <button type="button" class="dent-drive-action-btn dent-view-toggle-btn" onclick="toggleDriveViewMode('chapters', ${sub.id}, this)" title="التبديل بين القائمة السريعة ومستعرض درايف">
                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="9" y1="21" x2="9" y2="9"></line></svg>
@@ -961,10 +1025,8 @@ function renderChapters(subjects) {
                         <!-- Native 1-Click Files List -->
                         <div class="dent-native-files-container" id="dent-native-files-materials-${sub.id}" data-folder-id="${cleanMatFolderId}"></div>
 
-                        <!-- Classic Iframe Container (Hidden by default, toggleable) -->
-                        <div class="dent-chapter-iframe-container" id="dent-iframe-container-materials-${sub.id}" style="display: none;">
-                            <iframe src="about:blank" style="color-scheme: light;" data-src="https://drive.google.com/embeddedfolderview?id=${cleanMatFolderId}#list" title="${dentEscapeHtml(sub.name)} Materials"></iframe>
-                        </div>
+                        <!-- Classic Iframe Container (Hidden by default, iframe created lazily on click) -->
+                        <div class="dent-chapter-iframe-container" id="dent-iframe-container-materials-${sub.id}" data-iframe-src="https://drive.google.com/embeddedfolderview?id=${cleanMatFolderId}#list" data-iframe-title="${dentEscapeHtml(sub.name)} Materials" style="display: none;"></div>
                     ` : `
                         <div style="padding: 20px 15px; text-align: center; color: #94a3b8; font-size: 0.88rem; background: rgba(0,0,0,0.15);">
                             لم يتم ربط مجلد جوجل درايف للمصادر بعد.
@@ -1002,7 +1064,13 @@ function renderChapters(subjects) {
     html += '</div>';
     container.innerHTML = html;
     container.style.opacity = '1';
+    delete container.dataset.eventsBound;
+    dentBindChapterCardEvents(container);
+}
 
+function dentBindChapterCardEvents(container) {
+    if (!container || container.dataset.eventsBound === '1') return;
+    container.dataset.eventsBound = '1';
     const details = container.querySelectorAll('.dent-chapter-details');
 
     // Smart Predictive Preloader for Native Files & Lazy Hydration:
@@ -1399,9 +1467,13 @@ function renderLogo(selection) {
     else if (selection.specialty === 'medicine') { logoPath = '/logos/medicine-sm.webp?v=20261205'; logoW = 46; logoH = 54; }
     else if (selection.specialty === 'pre-med') { logoPath = '/logos/pre-med-sm.webp?v=20261205'; logoW = 46; logoH = 54; }
     
+    const baseLogoPath = logoPath.split('?')[0];
     const siteLogos = document.querySelectorAll('.site-logo img, .custom-logo');
     siteLogos.forEach(img => {
-        img.src = logoPath;
+        const currentSrc = img.getAttribute('src') || '';
+        if (!currentSrc.includes(baseLogoPath)) {
+            img.src = logoPath;
+        }
         img.width = logoW;
         img.height = logoH;
         if (!img.alt) img.alt = 'Dent 2025';

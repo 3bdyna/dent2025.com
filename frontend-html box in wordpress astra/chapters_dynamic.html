@@ -4,8 +4,40 @@
 <style>
 /* Scoped styles for the custom chapters block */
 .dent-chapters-wrapper {
-    display: flex; flex-direction: column; gap: 15px; font-family: 'Outfit', 'Noto Kufi Arabic', sans-serif;
+    display: flex; flex-direction: column; gap: 15px; font-family: 'Outfit', 'Noto Kufi Arabic', 'Noto Kufi Fallback', -apple-system, BlinkMacSystemFont, sans-serif;
     margin: 20px 0; direction: rtl;
+}
+#dynamic-chapters-container {
+    transition: opacity 0.25s ease;
+}
+#dynamic-chapters-container:empty {
+    min-height: 680px;
+    opacity: 0;
+}
+.dent-links-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 8px;
+}
+.dent-link-card {
+    background: var(--dent-bg-canvas-subtle, rgba(255, 255, 255, 0.025)); border: 1px solid var(--dent-border-subtle, rgba(255, 255, 255, 0.06));
+    border-radius: 8px; display: flex; align-items: center; justify-content: space-between;
+    gap: 8px; transition: all 0.2s ease; box-sizing: border-box;
+}
+.dent-link-card:hover {
+    background: var(--dent-bg-card-hover, rgba(255, 255, 255, 0.055)); border-color: var(--dent-border-hover, rgba(255, 255, 255, 0.12));
+    transform: translateY(-1px);
+}
+.dent-link-anchor {
+    text-decoration: none; color: var(--dent-text-secondary, #cbd5e1); display: flex; align-items: center;
+    gap: 8px; flex: 1; min-width: 0;
+}
+.dent-link-anchor:hover { color: var(--dent-text-light, #ffffff); }
+.dent-link-icon-badge {
+    border-radius: 5px; display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+}
+.dent-link-title-text {
+    flex: 1; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical; overflow: hidden; word-break: break-word;
 }
 .dent-chapter-details {
     background: #18191d;
@@ -192,7 +224,7 @@
 /* Section Header & Footer */
 .dent-section-header {
     text-align: center; direction: rtl; margin-bottom: 20px; padding: 0 10px;
-    font-family: 'Outfit', 'Noto Kufi Arabic', sans-serif;
+    font-family: 'Outfit', 'Noto Kufi Arabic', 'Noto Kufi Fallback', -apple-system, BlinkMacSystemFont, sans-serif;
 }
 .dent-section-title {
     font-size: 1.5rem; font-weight: 700; margin: 0 0 6px 0;
@@ -206,7 +238,7 @@
 }
 .dent-section-footer {
     text-align: center; direction: rtl; padding: 15px 10px; margin-top: 15px;
-    font-size: 0.85rem; color: var(--dent-text-dim, #4a5568); font-family: 'Outfit', 'Noto Kufi Arabic', sans-serif;
+    font-size: 0.85rem; color: var(--dent-text-dim, #4a5568); font-family: 'Outfit', 'Noto Kufi Arabic', 'Noto Kufi Fallback', -apple-system, BlinkMacSystemFont, sans-serif;
     border-top: 1px dashed var(--dent-border-subtle, rgba(255,255,255,0.05));
 }
 
@@ -574,26 +606,37 @@
 }
 </style>
 
-<!-- Inline Poll Slot (Loads seamlessly above course chapters) -->
+<!-- Inline Poll Slot (Loads only when an active poll or admin preview exists) -->
 <div id="dent-poll-widget-slot"></div>
 <script>
   (function() {
-    fetch('/frontend_components/poll_widget.html')
-      .then(function(r) { return r.ok ? r.text() : ''; })
-      .then(function(html) {
-        if (!html) return;
-        var slot = document.getElementById('dent-poll-widget-slot');
-        if (slot) {
+    window.dentLoadPollWidget = function() {
+      var slot = document.getElementById('dent-poll-widget-slot');
+      if (!slot || slot.dataset.loaded === '1') return;
+      slot.dataset.loaded = '1';
+      fetch('/frontend_components/poll_widget.html')
+        .then(function(r) { return r.ok ? r.text() : ''; })
+        .then(function(html) {
+          if (!html) return;
           var range = document.createRange();
           var frag = range.createContextualFragment(html);
           slot.appendChild(frag);
-        }
-      }).catch(function() {});
+        }).catch(function() { slot.dataset.loaded = '0'; });
+    };
+    var slot = document.getElementById('dent-poll-widget-slot');
+    var hasPoll = !slot || slot.dataset.hasPoll !== '0';
+    var isAdminOrTest = false;
+    try {
+      isAdminOrTest = !!sessionStorage.getItem('dent2025_admin_pass') || /[?&](test|test_poll|preview)=/i.test(window.location.search);
+    } catch (e) {}
+    if (hasPoll || isAdminOrTest) {
+      window.dentLoadPollWidget();
+    }
   })();
 </script>
 
-<!-- This container will be populated by dashboard.js -->
-<div id="dynamic-chapters-container" style="opacity:0; transition: opacity 0.3s ease;"></div>
+<!-- This container is SSR pre-rendered for default cohort and hydrated by dashboard.js -->
+<div id="dynamic-chapters-container"></div>
 
-<!-- Automatically load dashboard.js for chapters rendering -->
-<script src="/frontend_components/dashboard.js"></script>
+<!-- Automatically load dashboard.js (deferred for zero render-blocking) -->
+<script defer src="/frontend_components/dashboard.js"></script>
