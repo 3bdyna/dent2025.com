@@ -15,6 +15,8 @@ import os
 import json
 import time
 import socket
+import tarfile
+import threading
 import subprocess
 import urllib.request
 from datetime import datetime
@@ -32,7 +34,9 @@ import deploy_health
 PROJECT_ROOT = _toolkit.PROJECT_ROOT
 
 LOCAL_BACKUP_DIR = os.path.join(PROJECT_ROOT, "server_backups_dent2025_daily")
+LOCAL_UPLOADS_DIR = os.path.join(LOCAL_BACKUP_DIR, "wp_uploads_mirror")
 REMOTE_BACKUP_DIR = "/var/backups/dent2025_daily"
+REMOTE_UPLOADS_DIR = "/var/www/dent2025/wp-content/uploads"
 SSH_USER, SSH_HOST = _toolkit.get_ssh_target()
 RETENTION_DAYS = 14
 
@@ -104,11 +108,193 @@ def prune_old_local_backups():
                 log(f"[RETENTION] Failed to prune {fname}: {e}")
     return pruned_count
 
-def report_sync_telemetry(status, archive_count, total_bytes, downloaded_now, pruned_now, latest_file):
+def send_telegram_alert(title, lines):
+    """Best-effort Telegram bot notification on backup/sync errors (or --test-telegram)."""
+    cfg = _toolkit.load_deploy_config()
+    token = os.environ.get("DENT2025_TELEGRAM_BOT_TOKEN") or cfg.get("telegram_bot_token", "")
+    chat_id = os.environ.get("DENT2025_TELEGRAM_CHAT_ID") or str(cfg.get("telegram_chat_id", "") or "")
+    if not token or not chat_id:
+        return False
+
+    body_text = f"⚠️ *{title}*\nHost: `{socket.gethostname()}`\nTime: `{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}`\n\n" + "\n".join(lines)
+    payload = json.dumps({
+        "chat_id": chat_id,
+        "text": body_text[:3900],
+        "parse_mode": "Markdown",
+        "disable_web_page_preview": True
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        f"https://api.telegram.org/bot{token}/sendMessage",
+        data=payload,
+        headers={"Content-Type": "application/json"},
+        method="POST"
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            if resp.status == 200:
+                log("[TELEGRAM] Alert sent successfully.")
+                return True
+    except Exception as e:
+        log(f"[TELEGRAM] Warning: could not send alert ({e})")
+    return False
+
+def _is_safe_rel_path(rel_path):
+    if not rel_path or rel_path.startswith("/") or "\\" in rel_path:
+        return False
+    parts = rel_path.split("/")
+    return all(p and p not in (".", "..") for p in parts)
+
+def sync_wp_uploads():
+    """Incrementally mirrors /var/www/dent2025/wp-content/uploads to LOCAL_UPLOADS_DIR via SSH tar stream."""
+    os.makedirs(LOCAL_UPLOADS_DIR, exist_ok=True)
+    log("[UPLOADS] Checking remote wp-content/uploads manifest...")
+    cmd = [
+        'ssh', '-n', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10',
+        f'{SSH_USER}@{SSH_HOST}',
+        f"find {REMOTE_UPLOADS_DIR} -type f -printf '%P\\t%s\\t%T@\\n' 2>/dev/null"
+    ]
+    try:
+        res = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, errors='ignore', timeout=25, creationflags=WIN32_FLAGS)
+    except Exception as e:
+        log(f"[UPLOADS] Failed to list remote uploads ({e})")
+        return {"ok": False, "synced_now": 0, "total_files": 0, "total_bytes": 0, "error": str(e)}
+
+    if res.returncode != 0:
+        err = (res.stderr or "").strip() or f"ssh exit {res.returncode}"
+        log(f"[UPLOADS] Remote manifest query failed: {err}")
+        return {"ok": False, "synced_now": 0, "total_files": 0, "total_bytes": 0, "error": err}
+
+    to_download = []
+    remote_count = 0
+    for line in res.stdout.splitlines():
+        parts = line.split("\t")
+        if len(parts) != 3:
+            continue
+        rel_path, size_str, mtime_str = parts
+        if not _is_safe_rel_path(rel_path):
+            continue
+        remote_count += 1
+        try:
+            r_size = int(size_str)
+            r_mtime = float(mtime_str)
+        except ValueError:
+            continue
+
+        local_path = os.path.join(LOCAL_UPLOADS_DIR, *rel_path.split("/"))
+        if (not os.path.exists(local_path)
+                or os.path.getsize(local_path) != r_size
+                or abs(os.path.getmtime(local_path) - r_mtime) > 2.0):
+            to_download.append((rel_path, r_mtime))
+
+    synced_now = 0
+    stream_error = ""
+    if to_download:
+        log(f"[UPLOADS] Downloading {len(to_download)} new/changed file(s) out of {remote_count} via compressed SSH stream...")
+        tar_cmd = [
+            'ssh', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10',
+            f'{SSH_USER}@{SSH_HOST}',
+            f"tar -czf - -C {REMOTE_UPLOADS_DIR} --null -T -"
+        ]
+        proc = subprocess.Popen(
+            tar_cmd,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            creationflags=WIN32_FLAGS
+        )
+        stderr_chunks = []
+        def _drain_err():
+            try:
+                stderr_chunks.append(proc.stderr.read())
+            except Exception:
+                pass
+        err_thread = threading.Thread(target=_drain_err, daemon=True)
+        err_thread.start()
+
+        nul_paths = b"\0".join(p.encode("utf-8") for p, _ in to_download)
+        def _write_in():
+            try:
+                proc.stdin.write(nul_paths)
+                proc.stdin.close()
+            except Exception:
+                pass
+        in_thread = threading.Thread(target=_write_in, daemon=True)
+        in_thread.start()
+
+        base_real = os.path.realpath(LOCAL_UPLOADS_DIR)
+        mtime_map = {p: m for p, m in to_download}
+        try:
+            with tarfile.open(fileobj=proc.stdout, mode="r|gz") as tf:
+                for member in tf:
+                    if not member.isfile():
+                        continue
+                    rel = member.name.lstrip("./")
+                    if not _is_safe_rel_path(rel):
+                        continue
+                    dest_path = os.path.realpath(os.path.join(base_real, *rel.split("/")))
+                    if os.path.commonpath([base_real, dest_path]) != base_real:
+                        continue
+                    os.makedirs(os.path.dirname(dest_path), exist_ok=True)
+                    src_f = tf.extractfile(member)
+                    if src_f is None:
+                        continue
+                    tmp_path = dest_path + ".part"
+                    with open(tmp_path, "wb") as out_f:
+                        while True:
+                            chunk = src_f.read(65536)
+                            if not chunk:
+                                break
+                            out_f.write(chunk)
+                    os.replace(tmp_path, dest_path)
+                    target_mtime = mtime_map.get(rel, member.mtime)
+                    os.utime(dest_path, (target_mtime, target_mtime))
+                    synced_now += 1
+        except Exception as e:
+            stream_error = str(e)
+            log(f"[UPLOADS] Stream extract error: {e}")
+        finally:
+            try:
+                proc.stdout.close()
+            except Exception:
+                pass
+            in_thread.join(timeout=5)
+            err_thread.join(timeout=5)
+            rc = proc.wait(timeout=15)
+            if rc != 0 and not stream_error:
+                err_txt = b"".join(stderr_chunks).decode("utf-8", errors="ignore").strip()
+                stream_error = err_txt or f"tar ssh exit {rc}"
+                log(f"[UPLOADS] Remote tar error: {stream_error}")
+    else:
+        log(f"[UPLOADS] All {remote_count} uploads are already up to date locally.")
+
+    total_files = 0
+    total_bytes = 0
+    for root_dir, _, files in os.walk(LOCAL_UPLOADS_DIR):
+        for fn in files:
+            if fn.endswith(".part"):
+                continue
+            fp = os.path.join(root_dir, fn)
+            try:
+                total_bytes += os.path.getsize(fp)
+                total_files += 1
+            except OSError:
+                pass
+
+    log(f"[UPLOADS] Local mirror status: {total_files} file(s) ({total_bytes / (1024 * 1024):.2f} MB), synced {synced_now} now.")
+    return {
+        "ok": (not stream_error),
+        "synced_now": synced_now,
+        "total_files": total_files,
+        "total_bytes": total_bytes,
+        "error": stream_error
+    }
+
+def report_sync_telemetry(status, archive_count, total_bytes, downloaded_now, pruned_now, latest_file, uploads_info=None):
     """Best-effort telemetry ping to Dent2025 Admin Dashboard."""
     passkey = deploy_health._load_health_passkey()
     if not passkey:
         return
+    u = uploads_info or {}
     payload = json.dumps({
         "action": "report_backup_ping",
         "password": passkey,
@@ -120,7 +306,10 @@ def report_sync_telemetry(status, archive_count, total_bytes, downloaded_now, pr
         "pruned_now": pruned_now,
         "retention_days": RETENTION_DAYS,
         "latest_file": latest_file,
-        "host": socket.gethostname()
+        "host": socket.gethostname(),
+        "uploads_files_count": int(u.get("total_files", 0)),
+        "uploads_total_bytes": int(u.get("total_bytes", 0)),
+        "uploads_synced_now": int(u.get("synced_now", 0))
     }).encode("utf-8")
     req = urllib.request.Request(
         "https://dent2025.com/history_api.php",
@@ -178,6 +367,11 @@ def sync_backups():
         if pruned == 0:
             log("All existing backups are within the 14-day retention window.")
 
+    # Sync wp-content/uploads incrementally to local PC mirror
+    uploads_info = sync_wp_uploads()
+    if not uploads_info.get("ok") and sync_status == "ok":
+        sync_status = "partial_error"
+
     # Show summary
     local_files = [f for f in os.listdir(LOCAL_BACKUP_DIR) if os.path.isfile(os.path.join(LOCAL_BACKUP_DIR, f)) and f != "sync.log"]
     total_sz_bytes = sum(os.path.getsize(os.path.join(LOCAL_BACKUP_DIR, f)) for f in local_files)
@@ -190,14 +384,24 @@ def sync_backups():
     if len(local_files) > 6:
         log(f"  ... and {len(local_files) - 6} more file(s)")
 
+    if sync_status != "ok":
+        alert_lines = [f"Status: `{sync_status}`", f"Local archives: `{len(local_files)}`"]
+        if uploads_info.get("error"):
+            alert_lines.append(f"Uploads error: `{uploads_info['error'][:200]}`")
+        send_telegram_alert("Dent2025 PC Backup Sync Error", alert_lines)
+
     report_sync_telemetry(
         sync_status,
         len(local_files),
         total_sz_bytes,
         downloaded,
         pruned,
-        sorted_files[0] if sorted_files else ""
+        sorted_files[0] if sorted_files else "",
+        uploads_info=uploads_info
     )
 
 if __name__ == '__main__':
+    if '--test-telegram' in sys.argv:
+        ok = send_telegram_alert("Dent2025 PC Sync Test Alert", ["Telegram bot alerts from your Windows PC backup sync are working!"])
+        sys.exit(0 if ok else 1)
     sync_backups()
