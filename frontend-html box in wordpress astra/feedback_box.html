@@ -1,0 +1,185 @@
+<style>
+.dent-feedback-container {
+    background: var(--dent-bg-card, rgba(30, 30, 30, 0.55));
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--dent-border-card, rgba(255, 255, 255, 0.1));
+    border-radius: 12px;
+    padding: 14px 20px;
+    width: 100%;
+    max-width: 850px;
+    margin: 24px auto;
+    color: var(--dent-text-primary, #f8fafc);
+    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+    direction: rtl;
+    font-family: 'Outfit', 'Noto Kufi Arabic', sans-serif;
+    box-sizing: border-box;
+    transition: all 0.3s ease;
+}
+#dent-feedback-form-box {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    align-items: center;
+}
+.dent-feedback-header {
+    flex: 1 1 200px;
+}
+.dent-feedback-title {
+    font-size: 1rem;
+    font-weight: 700;
+    margin: 0 0 2px 0;
+    text-align: right;
+    color: var(--dent-text-primary, #f8fafc);
+}
+.dent-feedback-subtitle {
+    display: block;
+    font-size: 0.75rem;
+    color: var(--dent-text-secondary, #a1a1aa);
+}
+#dent-feedback-form {
+    flex: 2 1 400px;
+    margin: 0;
+}
+.dent-feedback-input-group {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+}
+.dent-feedback-textarea {
+    flex: 1;
+    background: rgba(0, 0, 0, 0.25);
+    border: 1px solid var(--dent-border-card, rgba(255, 255, 255, 0.12));
+    color: var(--dent-text-primary, #f8fafc);
+    padding: 8px 12px;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 0.9rem;
+    resize: none;
+    height: 38px;
+    box-sizing: border-box;
+    direction: rtl;
+    text-align: right;
+    transition: all 0.25s ease;
+    overflow-y: hidden;
+}
+.dent-feedback-textarea:focus,
+.dent-feedback-textarea:not(:placeholder-shown) {
+    height: 96px;
+    outline: none;
+    border-color: var(--dent-border-focus, rgba(255, 255, 255, 0.35));
+    background: rgba(0, 0, 0, 0.4);
+    resize: vertical;
+    overflow-y: auto;
+}
+.dent-feedback-btn {
+    background: var(--dent-accent, #27272a);
+    color: #ffffff;
+    border: 1px solid var(--dent-border-card, rgba(255, 255, 255, 0.14));
+    padding: 0 20px;
+    height: 38px;
+    border-radius: 8px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    white-space: nowrap;
+}
+.dent-feedback-btn:hover:not(:disabled) {
+    background: #3f3f46;
+    border-color: var(--dent-border-hover, rgba(255, 255, 255, 0.25));
+}
+.dent-feedback-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+.dent-feedback-success {
+    text-align: center;
+    color: #a7f3d0;
+    font-weight: 600;
+    font-size: 0.95rem;
+    display: none;
+    padding: 12px;
+    background: rgba(16, 185, 129, 0.1);
+    border: 1px dashed rgba(16, 185, 129, 0.3);
+    border-radius: 8px;
+}
+@media (max-width: 600px) {
+    .dent-feedback-input-group {
+        flex-direction: column;
+    }
+    .dent-feedback-btn {
+        width: 100%;
+    }
+}
+</style>
+<div class="dent-feedback-container" id="dent-feedback-wrapper">
+    <div id="dent-feedback-form-box">
+        <div class="dent-feedback-header">
+            <h3 class="dent-feedback-title">للأفكار والإبلاغ عن المشاكل</h3>
+            <span class="dent-feedback-subtitle">يمكنك إرسال رسالة واحدة يومياً.</span>
+        </div>
+        <form id="dent-feedback-form" action="https://formspree.io/f/mbdekane" method="POST">
+            <div class="dent-feedback-input-group">
+                <textarea aria-label="ملاحظاتك واقتراحاتك" name="User Feedback" class="dent-feedback-textarea" placeholder="اكتب فكرتك أو المشكلة هنا..." required></textarea>
+                <button type="submit" class="dent-feedback-btn" id="dent-feedback-submit">إرسال</button>
+            </div>
+        </form>
+    </div>
+    <div id="dent-feedback-success" class="dent-feedback-success">
+        تم إرسال رسالتك بنجاح. شكراً لك.
+    </div>
+</div>
+<script>
+(function() {
+    if (window._dentFeedbackInit) return;
+    window._dentFeedbackInit = true;
+    const ENDPOINT = "https://formspree.io/f/mbdekane";
+    const COOLDOWN_MS = 24 * 60 * 60 * 1000;
+    function initFeedback() {
+        const form = document.getElementById('dent-feedback-form');
+        const box = document.getElementById('dent-feedback-form-box');
+        const ok = document.getElementById('dent-feedback-success');
+        const btn = document.getElementById('dent-feedback-submit');
+        if (!form || !box || !ok || !btn) return;
+        const last = localStorage.getItem('dent2025_feedback_last_submitted') || localStorage.getItem('dentFeedbackLastSubmitted');
+        if (last && (Date.now() - parseInt(last, 10)) < COOLDOWN_MS) {
+            box.style.display = 'none';
+            ok.style.display = 'block';
+            return;
+        }
+        form.addEventListener('submit', function(e) {
+            e.preventDefault();
+            const originalText = btn.textContent;
+            btn.textContent = 'جاري الإرسال...';
+            btn.disabled = true;
+            fetch(ENDPOINT, {
+                method: 'POST',
+                body: new FormData(form),
+                headers: { 'Accept': 'application/json' }
+            }).then(function(response) {
+                if (response.ok) {
+                    const now = Date.now().toString();
+                    localStorage.setItem('dent2025_feedback_last_submitted', now);
+                    localStorage.setItem('dentFeedbackLastSubmitted', now);
+                    box.style.display = 'none';
+                    ok.style.display = 'block';
+                } else {
+                    alert('حدث خطأ في الاتصال بالسيرفر. يرجى المحاولة مرة أخرى.');
+                    btn.textContent = originalText;
+                    btn.disabled = false;
+                }
+            }).catch(function() {
+                alert('خطأ في الشبكة. يرجى التحقق من اتصالك بالإنترنت.');
+                btn.textContent = originalText;
+                btn.disabled = false;
+            });
+        });
+    }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initFeedback);
+    } else {
+        initFeedback();
+    }
+})();
+</script>

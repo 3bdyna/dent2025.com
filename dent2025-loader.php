@@ -140,6 +140,22 @@ add_filter('the_content', function($content) {
     $content = preg_replace('/<p>\s*(<script\b[^>]*>.*?<\/script>)\s*<\/p>/is', '$1', $content);
     $content = preg_replace('/<br\s*\/?>\s*(<style\b[^>]*>.*?<\/style>)/is', '$1', $content);
 
+    // Auto-heal feedback block if WordPress KSES stripped its <style>/<form>/<script> tags
+    if (strpos($content, 'dent-feedback-container') !== false && strpos($content, 'FEEDBACK_SETTINGS') !== false) {
+        $fb_file = ABSPATH . 'frontend_components/feedback_box.html';
+        if (file_exists($fb_file)) {
+            $fb_html = (string) @file_get_contents($fb_file);
+            if ($fb_html !== '') {
+                $content = preg_replace(
+                    '/\.dent-feedback-container\s*\{[\s\S]*?dent-feedback-wrapper[\s\S]*?FEEDBACK_SETTINGS[\s\S]*?\}\s*\)\s*;\s*\}\s*\)\s*;/u',
+                    $fb_html,
+                    $content,
+                    1
+                );
+            }
+        }
+    }
+
     // Ensure feedback textarea has an accessible label & defer below-fold feedback container layout
     if (strpos($content, 'dent-feedback-textarea') !== false) {
         $content = preg_replace_callback('/<textarea\b([^>]*class=["\'][^"\']*dent-feedback-textarea[^"\']*["\'][^>]*)>/i', function($m) {
