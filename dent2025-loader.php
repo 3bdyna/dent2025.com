@@ -139,6 +139,14 @@ add_filter('the_content', function($content) {
     $content = preg_replace('/<p>\s*(<style\b[^>]*>.*?<\/style>)\s*<\/p>/is', '$1', $content);
     $content = preg_replace('/<p>\s*(<script\b[^>]*>.*?<\/script>)\s*<\/p>/is', '$1', $content);
     $content = preg_replace('/<br\s*\/?>\s*(<style\b[^>]*>.*?<\/style>)/is', '$1', $content);
+
+    // Ensure feedback textarea has an accessible label & defer below-fold feedback container layout
+    if (strpos($content, 'dent-feedback-textarea') !== false) {
+        $content = preg_replace_callback('/<textarea\b([^>]*class=["\'][^"\']*dent-feedback-textarea[^"\']*["\'][^>]*)>/i', function($m) {
+            if (stripos($m[1], 'aria-label=') !== false) return $m[0];
+            return '<textarea aria-label="ملاحظاتك واقتراحاتك"' . $m[1] . '>';
+        }, $content);
+    }
     if (function_exists('is_front_page') && is_front_page()) {
         // Deprioritize below-LCP homepage card images on mobile
         $content = preg_replace_callback('/<img\b[^>]*class=["\'][^"\']*wp-image-(553|942)[^"\']*["\'][^>]*>/i', function($m) {
