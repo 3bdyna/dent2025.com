@@ -8975,6 +8975,8 @@ window.AdminApp = {
         let failedFiles = rawFailedFiles.filter(f => this.matchesFocusTrack(f));
         let brokenCached = cachedFiles.filter(f => f.health_status === 'broken_empty' || f.health_status === 'broken_corrupt');
         let partialCached = cachedFiles.filter(f => f.health_status === 'partial_warning');
+        let fullPdfCached = cachedFiles.filter(f => f.health_status === 'scanned_pdf');
+        let localTextCached = cachedFiles.filter(f => f.health_status !== 'scanned_pdf');
 
         let totalBytes = 0;
         cachedFiles.forEach(f => { totalBytes += (f.size_bytes || 0); });
@@ -8988,6 +8990,10 @@ window.AdminApp = {
         failedFiles.forEach(f => { if (f.subject_name) distinctSubjects.add(f.subject_name); });
 
         if (countEl) countEl.innerText = cachedFiles.length;
+        const localTextEl = document.getElementById('cache-local-text-count');
+        const fullPdfEl = document.getElementById('cache-full-pdf-count');
+        if (localTextEl) localTextEl.innerText = localTextCached.length;
+        if (fullPdfEl) fullPdfEl.innerText = fullPdfCached.length;
         if (sizeEl) sizeEl.innerText = `${isFocused ? sizeFormatted : (data.text_cache_size_formatted || '0 KB')} نصوص مستخرجة`;
         if (healthMiniEl) {
             if (brokenCached.length > 0) {
