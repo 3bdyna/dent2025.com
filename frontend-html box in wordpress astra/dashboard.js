@@ -709,8 +709,10 @@ function dentBuildNativeFileItemsHtml(items) {
         const extTag = safeExt ? `<span class="dent-file-ext-tag">${safeExt}</span>` : '';
         const newTag = f.is_new ? `<span class="dent-file-ext-tag" style="background: rgba(16, 185, 129, 0.12); color: #a7f3d0; border-color: rgba(16, 185, 129, 0.25);">جديد</span>` : '';
         const subTags = `${extTag}${newTag}`;
+        const seqNum = typeof f._seqNum === 'number' ? String(f._seqNum).padStart(2, '0') : '';
         return `
             <div class="dent-file-item">
+                ${seqNum ? `<span class="dent-file-num">${seqNum}</span>` : ''}
                 <a href="${viewUrl}" target="_blank" rel="noopener noreferrer" class="dent-file-link" title="${dentEscapeHtml(rawName)}">
                     <span class="dent-file-title">${dentEscapeHtml(displayName)}</span>
                     ${subTags ? `<span class="dent-file-sub">${subTags}</span>` : ''}
@@ -752,11 +754,12 @@ function dentRefreshNativeFilesView(containerId) {
     const listEl = document.getElementById(`${containerId}-list`);
     if (!state || !listEl) return;
 
+    const fullAsc = dentSortChapterFiles(state.files, false).map((f, idx) => ({ ...f, _seqNum: idx + 1 }));
     const q = state.query.trim().toLowerCase();
     const filtered = q
-        ? state.files.filter(f => String(f.name || '').toLowerCase().includes(q) || String(f.display_name || '').toLowerCase().includes(q))
-        : state.files;
-    const ordered = dentSortChapterFiles(filtered, state.descending);
+        ? fullAsc.filter(f => String(f.name || '').toLowerCase().includes(q) || String(f.display_name || '').toLowerCase().includes(q))
+        : fullAsc;
+    const ordered = state.descending ? [...filtered].reverse() : filtered;
 
     const countEl = document.getElementById(`${containerId}-count`);
     if (countEl) {
