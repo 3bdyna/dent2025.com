@@ -129,6 +129,34 @@ const ScheduleApp = {
         }
         return DENT_EVENT_TYPES.defaultEvent;
     },
+    getEventDisplayPriority: function(ev) {
+        if (!ev) return 99;
+        const typeKey = String(ev.type || '').toLowerCase();
+        const typeOrder = {
+            final: 0,
+            midterm: 1,
+            exam: 2,
+            quiz: 3,
+            assessment: 3,
+            deadline: 4,
+            research: 4,
+            homework: 4,
+            custom: 5,
+            other: 6,
+            start: 7,
+            holiday: 8,
+            payment: 9
+        };
+        const base = (typeKey in typeOrder) ? typeOrder[typeKey] : 5;
+        return base + (ev.is_global ? 20 : 0);
+    },
+    sortDayEvents: function(events) {
+        return [...events].sort((a, b) => {
+            const diff = this.getEventDisplayPriority(a) - this.getEventDisplayPriority(b);
+            if (diff !== 0) return diff;
+            return (a.date || '').localeCompare(b.date || '');
+        });
+    },
     toggleCustomTypeInput: function(val) {
         const wrap = document.getElementById('ev-custom-type-wrap');
         const input = document.getElementById('ev-custom-type');
@@ -458,8 +486,9 @@ const ScheduleApp = {
                 let cardsHtml = '';
                 let allPassed = true;
                 let hasHighlight = false;
+                const sortedDayEvents = this.sortDayEvents(dayData.events);
                 
-                dayData.events.forEach((ev, index) => {
+                sortedDayEvents.forEach((ev, index) => {
                     // Calculate countdown badge
                     let badgeHtml = '';
                     let badgeClass = '';
@@ -567,7 +596,7 @@ const ScheduleApp = {
                             <div class="event-badges">
                                 ${hiddenBadge}
                                 ${typeBadgeHtml}
-                                <span class="badge ${extraBadgeClass}">${badgeHtml}</span>
+                                ${index === 0 ? `<span class="badge ${extraBadgeClass}">${badgeHtml}</span>` : ''}
                                 ${adminButtons}
                             </div>
                         </div>
@@ -2212,7 +2241,8 @@ const ScheduleApp = {
                     if (dayData.events.length >= 2) {
                         // Multi-event day (2+ events): compact side-by-side card grid
                         let cardsHtml = '';
-                        dayData.events.forEach(ev => {
+                        const sortedDayEvents = this.sortDayEvents(dayData.events);
+                        sortedDayEvents.forEach((ev, index) => {
                             const targetDate = this.parseLocalDate(ev.date) || new Date();
                             targetDate.setHours(0,0,0,0);
                             const diffDays = Math.ceil((targetDate - today) / (1000 * 60 * 60 * 24));
@@ -2247,7 +2277,7 @@ const ScheduleApp = {
                                     <div class="m1-card-title"><bdi dir="auto">${this.formatEventTitleHtml(ev.title)}</bdi></div>
                                     <div class="m1-card-badges">
                                         <span class="m1-type-badge ${badgeClass}">${dentEscapeHtml(typeLabel)}</span>
-                                        <span class="m1-countdown-badge ${countdownClass}">${dentEscapeHtml(countdownText)}</span>
+                                        ${index === 0 ? `<span class="m1-countdown-badge ${countdownClass}">${dentEscapeHtml(countdownText)}</span>` : ''}
                                     </div>
                                 </div>
                             `;
