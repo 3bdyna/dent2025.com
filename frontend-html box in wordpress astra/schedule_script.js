@@ -596,7 +596,7 @@ const ScheduleApp = {
                             <div class="event-badges">
                                 ${hiddenBadge}
                                 ${typeBadgeHtml}
-                                ${index === 0 ? `<span class="badge ${extraBadgeClass}">${badgeHtml}</span>` : ''}
+                                ${index === sortedDayEvents.length - 1 ? `<span class="badge ${extraBadgeClass}">${badgeHtml}</span>` : ''}
                                 ${adminButtons}
                             </div>
                         </div>
@@ -2277,7 +2277,7 @@ const ScheduleApp = {
                                     <div class="m1-card-title"><bdi dir="auto">${this.formatEventTitleHtml(ev.title)}</bdi></div>
                                     <div class="m1-card-badges">
                                         <span class="m1-type-badge ${badgeClass}">${dentEscapeHtml(typeLabel)}</span>
-                                        ${index === 0 ? `<span class="m1-countdown-badge ${countdownClass}">${dentEscapeHtml(countdownText)}</span>` : ''}
+                                        ${index === sortedDayEvents.length - 1 ? `<span class="m1-countdown-badge ${countdownClass}">${dentEscapeHtml(countdownText)}</span>` : ''}
                                     </div>
                                 </div>
                             `;
