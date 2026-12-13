@@ -1615,13 +1615,13 @@
 
         const toast = document.createElement('div');
         toast.id = 'dent-quiz-copy-toast';
-        toast.style.cssText = 'position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 99999999; background: rgba(18, 20, 26, 0.96); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 999px; padding: 7px 16px; box-shadow: 0 12px 36px rgba(0, 0, 0, 0.75); color: #f8fafc; font-family: "Outfit", "Noto Kufi Arabic", sans-serif; direction: rtl; display: flex; align-items: center; gap: 10px; max-width: min(540px, calc(100vw - 24px)); box-sizing: border-box; transition: opacity 0.25s ease, transform 0.25s ease;';
+        toast.style.cssText = 'position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 99999999; background: rgba(24, 24, 24, 0.72); backdrop-filter: var(--dent-backdrop-blur, blur(12px)); -webkit-backdrop-filter: var(--dent-backdrop-blur, blur(12px)); border: 1px solid var(--dent-border-hover, rgba(255, 255, 255, 0.14)); border-radius: 10px; padding: 8px 14px; box-shadow: var(--dent-shadow-card, 0 8px 24px rgba(0, 0, 0, 0.45)); color: var(--dent-text-primary, #f4f4f5); font-family: "Outfit", "Noto Kufi Arabic", sans-serif; direction: rtl; display: flex; align-items: center; gap: 10px; max-width: min(540px, calc(100vw - 24px)); box-sizing: border-box; transition: opacity 0.25s ease, transform 0.25s ease;';
 
         const displayLink = link ? link.replace(/^https?:\/\//, '') : '';
         toast.innerHTML = `
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><polyline points="20 6 9 17 4 12"></polyline></svg>
-            <span style="font-weight: 600; font-size: 0.82rem; color: #f8fafc; white-space: nowrap;">${message}</span>
-            ${displayLink ? `<span style="font-size: 0.72rem; color: #cbd5e1; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 6px; padding: 2px 7px; direction: ltr; font-family: monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px;">${displayLink}</span>` : ''}
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--dent-accent-success, #10b981)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><polyline points="20 6 9 17 4 12"></polyline></svg>
+            <span style="font-weight: 600; font-size: 0.82rem; color: var(--dent-text-primary, #f4f4f5); white-space: nowrap;">${message}</span>
+            ${displayLink ? `<span style="font-size: 0.72rem; color: var(--dent-text-secondary, #a1a1aa); background: var(--dent-bg-pill, rgba(255, 255, 255, 0.06)); border: 1px solid var(--dent-border-card, rgba(255, 255, 255, 0.08)); border-radius: 8px; padding: 2px 7px; direction: ltr; font-family: monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px;">${displayLink}</span>` : ''}
         `;
 
         document.body.appendChild(toast);
@@ -4003,17 +4003,17 @@
 
         const toast = document.createElement('div');
         toast.id = 'dent-quiz-toast';
-        toast.style.cssText = 'position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); z-index: 9999999; background: rgba(13, 15, 20, 0.96); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 999px; padding: 7px 14px 7px 16px; box-shadow: 0 12px 36px rgba(0, 0, 0, 0.65), 0 2px 8px rgba(0, 0, 0, 0.4); color: #f8fafc; font-family: "Outfit", "Noto Kufi Arabic", sans-serif; direction: rtl; display: flex; align-items: center; justify-content: space-between; gap: 10px; max-width: min(540px, calc(100vw - 20px)); width: max-content; box-sizing: border-box; opacity: 1; transition: opacity 0.25s ease, transform 0.25s ease;';
+        toast.style.cssText = 'position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); z-index: 9999999; background: rgba(24, 24, 24, 0.72); backdrop-filter: var(--dent-backdrop-blur, blur(12px)); -webkit-backdrop-filter: var(--dent-backdrop-blur, blur(12px)); border: 1px solid var(--dent-border-hover, rgba(255, 255, 255, 0.14)); border-radius: 10px; padding: 8px 12px; box-shadow: var(--dent-shadow-card, 0 8px 24px rgba(0, 0, 0, 0.45)); color: var(--dent-text-primary, #f4f4f5); font-family: "Outfit", "Noto Kufi Arabic", sans-serif; direction: rtl; display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: min(540px, calc(100vw - 20px)); width: max-content; box-sizing: border-box; opacity: 1; transition: opacity 0.25s ease, transform 0.25s ease;';
 
         toast.innerHTML = `
             <style>
                 #dent-quiz-toast .dent-toast-btn {
-                    padding: 4px 9px;
-                    background: rgba(255, 255, 255, 0.04);
-                    border: 1px solid rgba(255, 255, 255, 0.08);
-                    color: #cbd5e1;
+                    padding: 5px 10px;
+                    background: var(--dent-bg-pill, rgba(255, 255, 255, 0.06));
+                    border: 1px solid var(--dent-border-card, rgba(255, 255, 255, 0.08));
+                    color: var(--dent-text-secondary, #a1a1aa);
                     text-decoration: none;
-                    border-radius: 7px;
+                    border-radius: 8px;
                     font-family: inherit;
                     font-size: 0.74rem;
                     font-weight: 500;
@@ -4021,29 +4021,29 @@
                     align-items: center;
                     gap: 4px;
                     cursor: pointer;
-                    transition: all 0.15s ease;
+                    transition: all 0.2s ease;
                     white-space: nowrap;
                     line-height: 1.3;
                     box-sizing: border-box;
                 }
                 #dent-quiz-toast .dent-toast-btn:hover {
-                    background: rgba(255, 255, 255, 0.09);
-                    border-color: rgba(255, 255, 255, 0.16);
-                    color: #ffffff;
+                    background: var(--dent-bg-pill-hover, rgba(255, 255, 255, 0.12));
+                    border-color: var(--dent-border-hover, rgba(255, 255, 255, 0.18));
+                    color: var(--dent-text-light, #ffffff);
                 }
                 #dent-quiz-toast .dent-toast-actions {
                     display: flex;
                     align-items: center;
                     gap: 6px;
                     flex-shrink: 0;
-                    padding-left: 2px;
                 }
                 @media (max-width: 500px) {
                     #dent-quiz-toast {
                         bottom: 16px !important;
-                        padding: 6px 12px 6px 15px !important;
+                        padding: 7px 10px !important;
                         gap: 8px !important;
                         max-width: calc(100vw - 16px) !important;
+                        border-radius: 9px !important;
                     }
                     #dent-quiz-toast .dent-toast-subtext {
                         display: none !important;
@@ -4052,19 +4052,18 @@
                         font-size: 0.78rem !important;
                     }
                     #dent-quiz-toast .dent-toast-btn {
-                        padding: 4px 7px !important;
+                        padding: 4px 8px !important;
                         font-size: 0.71rem !important;
                         gap: 3px !important;
-                        border-radius: 6px !important;
+                        border-radius: 7px !important;
                     }
                     #dent-quiz-toast .dent-toast-actions {
                         gap: 5px !important;
-                        padding-left: 2px !important;
                     }
                 }
                 @media (max-width: 360px) {
                     #dent-quiz-toast {
-                        padding: 5px 10px 5px 13px !important;
+                        padding: 6px 9px !important;
                         gap: 6px !important;
                     }
                     #dent-quiz-toast .dent-toast-btn {
@@ -4074,9 +4073,9 @@
                 }
             </style>
             <div onclick="document.getElementById('dent-quiz-toast')?.remove()" style="display: flex; align-items: center; gap: 7px; min-width: 0; flex-shrink: 0; cursor: pointer;" title="إغلاق التنبيه">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0;"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                <span class="dent-toast-title" style="font-weight: 600; font-size: 0.82rem; color: #f8fafc; white-space: nowrap;">${mainTitle}</span>
-                ${subText ? `<span class="dent-toast-subtext" style="font-size: 0.72rem; color: #64748b; white-space: nowrap;">${subText}</span>` : ''}
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--dent-accent-success, #10b981)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0;"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span class="dent-toast-title" style="font-weight: 600; font-size: 0.82rem; color: var(--dent-text-primary, #f4f4f5); white-space: nowrap;">${mainTitle}</span>
+                ${subText ? `<span class="dent-toast-subtext" style="font-size: 0.72rem; color: var(--dent-text-muted, #71717a); white-space: nowrap;">${subText}</span>` : ''}
             </div>
             <div class="dent-toast-actions">
                 ${canShareNative ? `
