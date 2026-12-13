@@ -2039,9 +2039,7 @@ const ScheduleApp = {
         let weeksBadgeText = '';
         if (startWeekNum > 0) {
             const weekNums = Array.from({ length: weekCount }, (_, i) => startWeekNum + i).join('، ');
-            weeksBadgeText = `الأسابيع (${weekNums}) • تقويم أم القرى`;
-        } else {
-            weeksBadgeText = 'تقويم أم القرى';
+            weeksBadgeText = `الأسابيع (${weekNums})`;
         }
 
         // Filter events strictly across the chosen week span
@@ -2433,7 +2431,7 @@ const ScheduleApp = {
             </div>
             <div class="doc-meta-badge">
                 <span class="period" dir="ltr">${dentEscapeHtml(rangeStr)}</span>
-                <span class="subperiod" dir="rtl"><bdi>${dentEscapeHtml(weeksBadgeText)}</bdi></span>
+                ${weeksBadgeText ? `<span class="subperiod" dir="rtl"><bdi>${dentEscapeHtml(weeksBadgeText)}</bdi></span>` : ''}
             </div>
         </div>
 
