@@ -855,15 +855,15 @@ if (dent2025_is_frontend_head()) {
         line-height: 1.5 !important;
         height: auto !important;
     }
-    body:not(.home) .ast-header-break-point .main-header-menu > .menu-item.current-menu-item > .menu-link,
-    body:not(.home) .ast-header-break-point .main-header-menu > .menu-item.current_page_item > .menu-link,
-    body:not(.home) .ast-header-break-point .main-header-menu > .menu-item.current-menu-ancestor > .menu-link {
+    body:not(.home).ast-header-break-point .main-header-menu > .menu-item.current-menu-item > .menu-link,
+    body:not(.home).ast-header-break-point .main-header-menu > .menu-item.current_page_item > .menu-link,
+    body:not(.home).ast-header-break-point .main-header-menu > .menu-item.current-menu-ancestor > .menu-link {
         color: var(--dent-text-light, #ffffff) !important;
         background: rgba(255, 255, 255, 0.04) !important;
     }
-    body:not(.home) .ast-header-break-point .main-header-menu > .menu-item.current-menu-item > .menu-link::after,
-    body:not(.home) .ast-header-break-point .main-header-menu > .menu-item.current_page_item > .menu-link::after,
-    body:not(.home) .ast-header-break-point .main-header-menu > .menu-item.current-menu-ancestor > .menu-link::after {
+    body:not(.home).ast-header-break-point .main-header-menu > .menu-item.current-menu-item > .menu-link::after,
+    body:not(.home).ast-header-break-point .main-header-menu > .menu-item.current_page_item > .menu-link::after,
+    body:not(.home).ast-header-break-point .main-header-menu > .menu-item.current-menu-ancestor > .menu-link::after {
         content: "";
         display: inline-block;
         width: 6px;
