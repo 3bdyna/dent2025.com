@@ -877,6 +877,17 @@ if (dent2025_is_frontend_head()) {
         background: transparent !important;
         border: none !important;
         color: var(--dent-text-primary, #f4f4f5) !important;
+        outline: none !important;
+        box-shadow: none !important;
+    }
+    .ast-button-wrap .menu-toggle:focus,
+    .ast-button-wrap .menu-toggle:active {
+        outline: none !important;
+        box-shadow: none !important;
+    }
+    .ast-button-wrap .menu-toggle:focus-visible {
+        outline: 2px solid rgba(255, 255, 255, 0.35) !important;
+        outline-offset: 2px !important;
     }
 }
 #dynamic-announcements-container:empty {
