@@ -75,3 +75,14 @@ figure.dent-weekly-meme-figure,
              alt="Weekly Community Meme" />
     </figure>
 </div>
+<script>
+(function () {
+    var img = document.getElementById('dent-weekly-meme-img');
+    if (!img) return;
+    // Switch automatically after the last final exam in schedule_events_dentistry_y3_s1.json (2026-12-29 11:30 KSA)
+    var switchAt = Date.parse('2026-12-29T11:30:00+03:00');
+    if (!isNaN(switchAt) && Date.now() >= switchAt) {
+        img.src = '/frontend_components/weekly_meme_after_final.webp';
+    }
+})();
+</script>
