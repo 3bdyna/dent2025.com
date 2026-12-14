@@ -698,47 +698,166 @@ if (dent2025_is_frontend_head()) {
     } catch(e) {}
 })();
 </script>' . "\n";
-        // Compact navigation header bar to fit logo with balanced breathing room (64px bar)
+        // Minimal translucent hairline header bar with enlarged logo (70px desktop / 60px mobile)
         $head .= '<style id="dent-compact-header-css">
-#masthead,
+#masthead {
+    position: relative !important;
+    z-index: 30 !important;
+    background: transparent !important;
+    background-image: none !important;
+}
 #ast-desktop-header,
 #ast-mobile-header,
 .ast-main-header-wrap,
-.ast-primary-header-bar,
-.site-primary-header-wrap,
-.main-header-bar,
-.ast-builder-grid-row {
-    min-height: 64px !important;
-    height: 64px !important;
+.site-primary-header-wrap {
+    background: transparent !important;
+    background-image: none !important;
+    min-height: 70px !important;
+    height: auto !important;
 }
-.main-header-menu,
-.main-header-bar-navigation,
-.ast-desktop:not(:has(.ast-header-sticked)) .ast-primary-header-bar .main-header-menu > .menu-item,
-.main-header-menu > .menu-item,
-.main-header-menu > .menu-item > .menu-link {
-    height: 64px !important;
-    line-height: 64px !important;
+.ast-primary-header-bar,
+.main-header-bar {
+    background: rgba(18, 18, 20, 0.72) !important;
+    background-image: none !important;
+    backdrop-filter: blur(12px) !important;
+    -webkit-backdrop-filter: blur(12px) !important;
+    border-top: none !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+    box-shadow: none !important;
+    min-height: 70px !important;
+    height: 70px !important;
+}
+.ast-builder-grid-row {
+    min-height: 70px !important;
+    height: 70px !important;
 }
 .site-branding,
 .ast-site-identity,
 .site-header-primary-section-left,
 .site-header-primary-section-right {
-    height: 64px !important;
+    height: 70px !important;
     display: flex !important;
     align-items: center !important;
+}
+.site-title,
+.site-description,
+.ast-site-title-wrap {
+    display: none !important;
 }
 .site-logo-img,
 .custom-logo-link {
     display: flex !important;
     align-items: center !important;
     height: 100% !important;
-    min-width: 40px;
+    min-width: 44px;
+    padding: 4px 2px;
+    transition: transform 0.2s ease, opacity 0.2s ease;
+}
+.custom-logo-link:hover,
+.custom-logo-link:focus-visible {
+    transform: translateY(-1px);
+    opacity: 0.92;
+    outline: none;
 }
 .custom-logo-link img,
 .custom-logo {
-    max-height: 54px !important;
+    max-height: 58px !important;
+    height: 58px !important;
     width: auto !important;
-    height: auto !important;
+    filter: drop-shadow(0 3px 10px rgba(0, 0, 0, 0.68));
+}
+@media (min-width: 922px) {
+    .main-header-menu,
+    .main-header-bar-navigation,
+    .ast-desktop:not(:has(.ast-header-sticked)) .ast-primary-header-bar .main-header-menu > .menu-item,
+    .main-header-menu > .menu-item,
+    .main-header-menu > .menu-item > .menu-link {
+        height: 70px !important;
+        line-height: 70px !important;
+    }
+    .main-header-menu {
+        gap: 6px;
+    }
+    .main-header-menu > .menu-item > .menu-link {
+        position: relative !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        padding: 0 14px !important;
+        font-size: 0.9rem !important;
+        font-weight: 600 !important;
+        color: var(--dent-text-secondary, #a1a1aa) !important;
+        background: transparent !important;
+        transition: color 0.2s ease !important;
+    }
+    .main-header-menu > .menu-item > .menu-link:hover,
+    .main-header-menu > .menu-item > .menu-link:focus-visible {
+        color: var(--dent-text-light, #ffffff) !important;
+        background: transparent !important;
+        outline: none !important;
+    }
+    body:not(.home) .main-header-menu > .menu-item.current-menu-item > .menu-link,
+    body:not(.home) .main-header-menu > .menu-item.current_page_item > .menu-link,
+    body:not(.home) .main-header-menu > .menu-item.current-menu-ancestor > .menu-link {
+        color: var(--dent-text-light, #ffffff) !important;
+    }
+    body:not(.home) .main-header-menu > .menu-item.current-menu-item > .menu-link::after,
+    body:not(.home) .main-header-menu > .menu-item.current_page_item > .menu-link::after,
+    body:not(.home) .main-header-menu > .menu-item.current-menu-ancestor > .menu-link::after {
+        content: "";
+        position: absolute;
+        bottom: 0;
+        left: 10px;
+        right: 10px;
+        height: 2px;
+        background: var(--dent-text-light, #ffffff);
+        border-radius: 2px 2px 0 0;
+    }
+}
+@media (max-width: 921px) {
+    #ast-mobile-header,
+    .ast-mobile-header-wrap {
+        min-height: 60px !important;
+        height: auto !important;
+    }
+    #ast-mobile-header .ast-primary-header-bar,
+    #ast-mobile-header .main-header-bar,
+    #ast-mobile-header .ast-builder-grid-row,
+    #ast-mobile-header .site-branding,
+    #ast-mobile-header .ast-site-identity,
+    #ast-mobile-header .site-header-primary-section-left,
+    #ast-mobile-header .site-header-primary-section-right {
+        min-height: 60px !important;
+        height: 60px !important;
+    }
+    #ast-mobile-header .custom-logo-link img,
+    #ast-mobile-header .custom-logo {
+        max-height: 48px !important;
+        height: 48px !important;
+    }
+    .ast-header-break-point .main-header-bar-navigation {
+        background: rgba(18, 18, 20, 0.94) !important;
+        backdrop-filter: blur(14px) !important;
+        -webkit-backdrop-filter: blur(14px) !important;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+    }
+    .ast-header-break-point .main-header-menu > .menu-item > .menu-link {
+        color: var(--dent-text-secondary, #a1a1aa) !important;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.04) !important;
+        padding: 12px 18px !important;
+        line-height: 1.5 !important;
+        height: auto !important;
+    }
+    body:not(.home) .ast-header-break-point .main-header-menu > .menu-item.current-menu-item > .menu-link,
+    body:not(.home) .ast-header-break-point .main-header-menu > .menu-item.current_page_item > .menu-link {
+        color: var(--dent-text-light, #ffffff) !important;
+        background: rgba(255, 255, 255, 0.05) !important;
+    }
+    .ast-button-wrap .menu-toggle {
+        border-radius: 8px !important;
+        background: rgba(255, 255, 255, 0.06) !important;
+        border: 1px solid rgba(255, 255, 255, 0.10) !important;
+        color: var(--dent-text-primary, #f4f4f5) !important;
+    }
 }
 #dynamic-announcements-container:empty {
     min-height: 118px;
