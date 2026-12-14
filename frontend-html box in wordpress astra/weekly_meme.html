@@ -29,7 +29,7 @@ figure.dent-weekly-meme-figure,
     display: block !important;
     margin: 0 auto !important;
     text-align: center !important;
-    max-width: 656px !important;
+    max-width: 480px !important;
     width: 100% !important;
     float: none !important;
     clear: both !important;
@@ -42,7 +42,7 @@ figure.dent-weekly-meme-figure,
     display: block !important;
     margin: 0 auto !important;
     max-width: 100% !important;
-    width: 656px !important;
+    width: 480px !important;
     height: auto !important;
     border-radius: 16px !important;
     border: 1px solid rgba(255, 255, 255, 0.18) !important;
@@ -83,6 +83,9 @@ figure.dent-weekly-meme-figure,
     var switchAt = Date.parse('2026-12-29T11:30:00+03:00');
     if (!isNaN(switchAt) && Date.now() >= switchAt) {
         img.src = '/frontend_components/weekly_meme_after_final.webp';
+    }
+    if (document.currentScript && document.currentScript.parentNode) {
+        document.currentScript.parentNode.removeChild(document.currentScript);
     }
 })();
 </script>
