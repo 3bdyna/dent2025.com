@@ -836,13 +836,19 @@ if (dent2025_is_frontend_head()) {
         max-height: 52px !important;
         height: 52px !important;
     }
-    .ast-header-break-point .main-header-bar-navigation {
+    .ast-header-break-point .main-header-bar-navigation,
+    .ast-mobile-popup-drawer .ast-mobile-popup-inner {
         background: rgba(18, 18, 20, 0.94) !important;
         backdrop-filter: blur(14px) !important;
         -webkit-backdrop-filter: blur(14px) !important;
         border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
     }
     .ast-header-break-point .main-header-menu > .menu-item > .menu-link {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: flex-start !important;
+        gap: 10px !important;
+        width: 100% !important;
         color: #d4d4d8 !important;
         border-bottom: 1px solid rgba(255, 255, 255, 0.04) !important;
         padding: 12px 18px !important;
@@ -850,9 +856,21 @@ if (dent2025_is_frontend_head()) {
         height: auto !important;
     }
     body:not(.home) .ast-header-break-point .main-header-menu > .menu-item.current-menu-item > .menu-link,
-    body:not(.home) .ast-header-break-point .main-header-menu > .menu-item.current_page_item > .menu-link {
+    body:not(.home) .ast-header-break-point .main-header-menu > .menu-item.current_page_item > .menu-link,
+    body:not(.home) .ast-header-break-point .main-header-menu > .menu-item.current-menu-ancestor > .menu-link {
         color: var(--dent-text-light, #ffffff) !important;
-        background: rgba(255, 255, 255, 0.05) !important;
+        background: rgba(255, 255, 255, 0.04) !important;
+    }
+    body:not(.home) .ast-header-break-point .main-header-menu > .menu-item.current-menu-item > .menu-link::after,
+    body:not(.home) .ast-header-break-point .main-header-menu > .menu-item.current_page_item > .menu-link::after,
+    body:not(.home) .ast-header-break-point .main-header-menu > .menu-item.current-menu-ancestor > .menu-link::after {
+        content: "";
+        display: inline-block;
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--dent-text-light, #ffffff);
+        flex-shrink: 0;
     }
     .ast-button-wrap .menu-toggle {
         border-radius: 8px !important;
