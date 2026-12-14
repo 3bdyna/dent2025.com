@@ -814,6 +814,8 @@ if (dent2025_is_frontend_head()) {
     }
 }
 @media (max-width: 921px) {
+    #masthead,
+    .ast-main-header-wrap,
     #ast-mobile-header,
     .ast-mobile-header-wrap {
         min-height: 64px !important;
